@@ -2758,6 +2758,153 @@ l'abonnement déclarables. »
   base de production n'est jamais touchée.
 - `_VERSION_APPLI = "v7.16.6"`.
 
+### 79. v7.19.0 — Les additifs des trésoreries : la chaîne des autorisations, et le versement de l'équipe
+
+MOT DU USER : « Faire au niveau des trésoreries ces additifs — un paiement
+au-delà de son supérieur hiérarchique nécessite l'autorisation de ce
+dernier. Ainsi : un membre qui veut effectuer un versement à sa paroisse
+doit avoir l'autorisation de son responsable d'équipe ; un membre qui veut
+effectuer un versement à son diocèse doit avoir l'autorisation de son
+responsable de paroisse + celle de son responsable d'équipe ; une équipe
+qui veut effectuer un versement à son diocèse doit avoir l'autorisation de
+son responsable de paroisse. »
+
+- **LA CHAÎNE DES AUTORISATIONS (règle 1 inchangée, règle 2 en deux
+  portes)** — la règle de la v7.18.0 (une seule porte) devient une CHAÎNE
+  dans l'ordre de la hiérarchie, portée par `cotis_autorisation_requise`
+  (désormais un tuple) :
+  · membre → PAROISSE : `("equipe",)` — le responsable d'équipe accorde
+    (inchangé) ;
+  · membre → DIOCÈSE, membre AVEC équipe : `("equipe", "paroisse")` — le
+    ✋ de l'équipe D'ABORD, puis celui du responsable paroissial ; la
+    caisse du diocèse ne voit la déclaration qu'après les deux ;
+  · membre → DIOCÈSE, membre SANS équipe : `("paroisse",)` — la règle
+    d'antan (la porte paroissiale reste sur `autorisation_etat`).
+- **EN BASE (migration douce et ré-exécutable)** : trois colonnes de plus
+  sur `cotisations_diverses` ET `cotis_declarations` —
+  `autorisation2_etat` / `autorisation2_le` / `autorisation2_par` (la
+  porte du SECOND responsable). Les déclarations d'antan (NULL) ne
+  bougent jamais ; une déclaration déjà « attente » (posée avant la mise
+  à jour) repart du début de la chaîne — personne n'avait encore accordé.
+- **LES GESTES DE LA CHAÎNE** : `cotis_div_autorisation_accorder` (le ✋
+  de l'équipe) ouvre la route — et pour une déclaration destinée au
+  diocèse, il ARME la seconde porte (`autorisation2_etat` → « attente »)
+  ; NOUVEAU `cotis_div_autorisation_paroisse_accorder` (le ✋ paroissial)
+  pose `autorisation2_etat='accordee'` pour un membre avec équipe, ou
+  `autorisation_etat='accordee'` pour un membre sans équipe. Le refus
+  (équipe ou paroisse) efface la déclaration ENTÈRE (les neuf colonnes).
+  Jumeaux pour la mensuelle/l'abonnement :
+  `cotis_declaration_autorisation_accorder` ( équipe, arme la porte) et
+  NOUVEAU `cotis_declaration_autorisation_paroisse_accorder`.
+- **LE BLOCAGE RÉEL, TOUTE LA CHAÎNE** : les lecteurs des maisons qui
+  reçoivent (`cotis_declarations_attente`, `cotis_div_declarations_maison`)
+  retiennent toute déclaration qui attend un ✋ sur l'une des deux portes
+  — `COALESCE(autorisation_etat,'')!='attente'` ET
+  `COALESCE(autorisation2_etat,'')!='attente'`.
+- **LE BLOC « ✋ AUTORISATIONS DEMANDÉES » CHEZ L'ÉQUIPE** : le lecteur
+  `cotis_*_autorisations_attente("equipe", …)` porte maintenant les
+  déclarations destinées à la PAROISSE (règle 1) ET au DIOCÈSE (règle 2,
+  première porte) ; les flashs et les aides disent le mot juste (« la
+  demande remonte au responsable de ta paroisse » quand la destination
+  est le diocèse). Le bloc d'information « 🕊️ Déclarées à une autre
+  maison » lit la seconde porte (« ⏳ l'autorisation du responsable
+  paroissial est attendue » seulement quand l'équipe a déjà accordé).
+- **LE BLOC « ✋ AUTORISATIONS À ACCORDER » CHEZ LA PAROISSE** (« 💼
+  Ressources ») : le lecteur niveau « paroisse » montre la seconde porte
+  armée (l'équipe a accordé — `autorisation2_etat`='attente') OU la seule
+  porte d'un membre sans équipe ; la mention « le ✋ du responsable
+  d'équipe est déjà posé » accompagne chaque demande concernée. Le geste
+  passe par les NOUVELLES fonctions paroissiales.
+- **LE VERSEMENT DÉCLARÉ PAR L'ÉQUIPE (règle 3, LE MÉCANISME NOUVEAU)** —
+  table douce `cotis_versements_equipes` (id, equipe_id, paroisse_id,
+  annee_debut, montant, precision, mode_paiement, dest_code, declare_le,
+  declare_par, autorisation_etat/le/par, regle_le/par/dest, cree_le) et
+  sa famille `cotis_ve_*` :
+  · **CHEZ LE TRÉSORIER D'ÉQUIPE** (onglet « 💰 Versement » de la caisse,
+    rôle `tresorier` seul) : le form « 💼 Le versement de l'équipe » —
+    mode, montant, précision, « Reçu par » (⛪ la paroisse : direct, la
+    note de la maison ; 🏘️ le diocèse : naît « attente ») — la liste des
+    déclarations de l'équipe avec leur état (⏳ paroissial attendu / ✋
+    autorisée / confirmation attendue chez la caisse) et le retrait en
+    deux temps tant que rien n'est réglé ;
+  · **CHEZ LA PAROISSE** (« ✋ Autorisations à accorder », partie « 💼
+    Versements déclarés par tes équipes ») : le ✋ ouvre la route —
+    `cotis_ve_autorisation_accorder` / `cotis_ve_autorisation_refuser`
+    (deux temps, signature `accorde_par`) ;
+  · **CHEZ LA TRÉSORERIE QUI REÇOIT** (les deux maisons de
+    `maison_versement`) : partie « 💼 Versements des équipes » — la
+    déclaration parvenue (après le ✋ pour le diocèse, d'emblée pour le
+    direct paroissial) se CONFIRME (formulaire prérempli, mode + « Reçu
+    par » à la vérité de la trésorerie — `cotis_ve_confirmer`) ou se
+    REFUSE (`cotis_ve_annuler`) ; les réglés des dernières 72 h
+    s'affichent (`cotis_ve_reglees_recentes`).
+- **LA NOTE DE LA MAISON, PARTOUT AU MOT JUSTE** : le mot d'antan se
+  déplie — « un membre qui verse à sa paroisse attend le ✋ de son
+  responsable d'équipe ; un membre qui verse à son diocèse attend le ✋
+  de son responsable d'équipe puis celui du responsable de sa paroisse ;
+  une équipe qui verse à son diocèse attend le ✋ du responsable de sa
+  paroisse » (maisons `maison_versement` et caisse d'équipe).
+- **LE MEMBRE DIT LA CHAÎNE** : `_suite_declaration_membre` porte les
+  deux portes (« ⏳ l'autorisation de ta responsable d'équipe attend :
+  le responsable de ta paroisse puis la caisse du diocèse suivront » →
+  « ⏳ l'autorisation du responsable de ta paroisse attend » → « ✋
+  autorisée ») ; `cotis_div_lignes` rend la seconde porte en 17ᵉ champ,
+  `cotis_declaration_membre` la rend dans son dict
+  (`autorisation2_etat`) ; les flashs après « 📮 Déclarer » énumèrent la
+  chaîne, et le help du « Reçu par » dit la double autorisation.
+- **Banc d'épreuve** — `scripts/test_v7190.py` (86 vérifications : la
+  chaîne de la règle, les poses à deux portes, les gestes équipe puis
+  paroisse, le blocage réel chez les trois maisons, les trois règles au
+  complet — lignes, mensuelle/abonnement, versement d'équipe —, la
+  rétroactivité des déclarations en attente, les colonnes de migration,
+  la compile ×13) et `scripts/test_v7190_vue.py` (24 vérifications
+  AppTest, base NEUVE : les deux maisons se rendent avec la note au mot
+  juste et le bloc « 💼 Versements des équipes », le versement diocèse
+  N'APPARAÎT pas avant le ✋, la trésorerie d'équipe porte le form du
+  trésorier, la paroisse montre ses trois familles du bloc ✋, le circuit
+  de bout en bout accord → confirmation, et le badge du membre dit la
+  chaîne). La base de production n'est jamais touchée : la migration vit
+  dans le code, elle s'exécute chez l'hébergeur au premier démarrage.
+- `_VERSION_APPLI = "v7.19.0"`.
+
+### 78. v7.18.4 — L'Évangile du jour vient d'AELF : un clic pré-remplit la méditation
+
+MOT DU USER : « Allons avec AELF ! » — l'Évangile de la messe du jour, jusqu'ici
+recopié à la main depuis aelf.org (la référence à convertir, le sous-titre, le
+texte), arrive en un clic dans l'onglet 🙏 Prière / Méditation. Et la sentinelle
+du paquet complet retrouve sa jeunesse.
+
+- **LE BOUTON « ✨ ÉVANGILE DU JOUR (AELF) » (view_communication.py)** — en
+  tête de l'onglet 🙏 Prière / Méditation, au-dessus du formulaire. Un clic
+  interroge l'API officielle AELF (api.aelf.org — la même maison que le site
+  consulté à la main) et pré-remplit : Type passe à « Méditation », le Titre
+  devient « Évangile du Jour – jeudi 26 novembre 2026 », le Contenu porte le
+  sous-titre (« Évangile de Jésus Christ selon saint Luc »), la référence
+  convertie (« Lc 21, 20-28 » → « Luc 21, 20-28 »), le texte biblique (les
+  lignes poétiques gardées, l'acclamation finale retirée comme à la main) et
+  la ligne « Textes liturgiques © AELF — aelf.org ». La cellule relit,
+  ajuste (image, PDF, cible), soumet : le SAS diocèse et tout le circuit de
+  validation restent inchangés, rien ne se publie automatiquement.
+- **LE COMPAGNON aelf.py (fichier neuf dans le kit)** — une fonction publique
+  (`evangile_du_jour`), zéro geste database de plus. AELF injoignable → un
+  mot doux invite à saisir à la main comme d'habitude, jamais de traceback.
+  Abréviations bibliques → noms longs (les quatre évangiles et au-delà) ;
+  une abréviation inconnue reste telle quelle, jamais de référence fausse.
+- **LA SENTINELLE RETROUVE SA JEUNESSE (app.py)** — son linge datait de la
+  v7.9.12 (8 gestes, arrêtés à la caisse des cotisations) : le mixte du
+  26 octobre 2026 l'avait laissée muette. Elle compte désormais 10 gestes
+  (`maintenance_site_lire` et `maintenance_site_definir` rejoignent la
+  liste) et vérifie que le compagnon aelf.py voyage bien avec le paquet :
+  versement incomplet → la note douce « la maison se pare », jamais de mur
+  de code.
+- **Banc d'épreuve** — `scripts/test_v7184.py` (le bouton et ses clés, le
+  module aelf en statique, la sentinelle à 10 gestes + compagnon, la
+  version, la compile ×14, pyflakes) et `scripts/essai_aelf_v7184.py`
+  (en direct sur api.aelf.org : le jour même, un dimanche de l'Avent, la
+  conversion des références, les erreurs douces). Régressions : v7.18.3
+  repassé au vert. La base de production n'est jamais touchée.
+- `_VERSION_APPLI = "v7.18.4"`.
+
 ### 77. v7.18.3 — Le panneau bleu part au dépôt : la colonne « N° » apaisée, les fondations verrouillées
 
 MOT DU USER : « go » — au sortir d'un week-end d'incidents (l'app à terre :
