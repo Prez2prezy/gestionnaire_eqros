@@ -815,6 +815,64 @@ def init_tables_and_migrations():
     safe_migrate("ALTER TABLE cotis_declarations ADD COLUMN autorisation_le TEXT")
     safe_migrate("ALTER TABLE cotis_declarations ADD COLUMN autorisation_par TEXT")
 
+    # v7.19.0 — LES ADDITIFS DES TRÉSORERIES : « Un paiement au-delà de son
+    # supérieur hiérarchique nécessite l'autorisation de ce dernier. » La
+    # règle se déplie en trois gestes :
+    #   · un membre qui verse à SA PAROISSE attend le ✋ de son responsable
+    #     d'équipe (la règle de la v7.18.0, inchangée) ;
+    #   · un membre qui verse à SON DIOCÈSE attend le ✋ de son responsable
+    #     d'équipe PUIS celui du responsable de sa paroisse — la CHAÎNE
+    #     complète ; la caisse du diocèse ne voit la déclaration qu'après
+    #     les deux accords ;
+    #   · une équipe qui verse à SON DIOCÈSE attend le ✋ du responsable de
+    #     sa paroisse (la déclaration se pose chez le trésorier d'équipe —
+    #     table douce `cotis_versements_equipes`, posée plus bas).
+    # Pour la chaîne du membre, trois colonnes de plus sur les deux tables
+    # de déclarations : `autorisation2_etat` / `autorisation2_le` /
+    # `autorisation2_par` — la porte du SECOND responsable (paroissial).
+    # `autorisation_etat` reste la porte du PREMIER (l'équipe, ou la
+    # paroisse seule pour un membre sans équipe — ses déclarations
+    # d'antan ne bougent pas). Migration douce et ré-exécutable : des
+    # colonnes à NULL, rien d'existant ne bouge ; une déclaration déjà
+    # « attente » repart du début de la chaîne (l'accord de personne n'a
+    # encore été posé). La base de production n'est JAMAIS touchée par
+    # l'atelier : la migration vit dans le code, elle s'exécute chez
+    # l'hébergeur au premier démarrage, comme les précédentes.
+    safe_migrate("ALTER TABLE cotisations_diverses ADD COLUMN autorisation2_etat TEXT")
+    safe_migrate("ALTER TABLE cotisations_diverses ADD COLUMN autorisation2_le TEXT")
+    safe_migrate("ALTER TABLE cotisations_diverses ADD COLUMN autorisation2_par TEXT")
+    safe_migrate("ALTER TABLE cotis_declarations ADD COLUMN autorisation2_etat TEXT")
+    safe_migrate("ALTER TABLE cotis_declarations ADD COLUMN autorisation2_le TEXT")
+    safe_migrate("ALTER TABLE cotis_declarations ADD COLUMN autorisation2_par TEXT")
+
+    # v7.19.0 — LE VERSEMENT DÉCLARÉ PAR L'ÉQUIPE (l'additif règle 3) : la
+    # table douce qui porte les déclarations de versement posées par le
+    # TRÉSORIER D'ÉQUIPE depuis SA maison « 💰 Versement » — le mode, le
+    # montant, la précision et le « Reçu par » (la trésorerie de la
+    # paroisse, direct ; la trésorerie du diocèse, avec le ✋ du
+    # responsable paroissial). La trésorerie qui reçoit confirme dans SA
+    # maison « 💰 Versement » — le registre ne dit réglé que par elle.
+    # Ré-exécutable : rien d'existant ne bouge.
+    c.execute("""CREATE TABLE IF NOT EXISTS cotis_versements_equipes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        equipe_id INTEGER,
+        paroisse_id INTEGER,
+        annee_debut INTEGER,
+        montant INTEGER DEFAULT 0,
+        precision TEXT,
+        mode_paiement TEXT,
+        dest_code TEXT,
+        declare_le TEXT,
+        declare_par TEXT,
+        autorisation_etat TEXT,
+        autorisation_le TEXT,
+        autorisation_par TEXT,
+        regle_le TEXT,
+        regle_par TEXT,
+        regle_dest TEXT,
+        cree_le TEXT
+    )""")
+
     # v7.16.9 — LE REPORT D'ÉCHÉANCE DE L'ABONNEMENT — RÉABONNEMENT (la
     # maison : « cette cotisation est aussi à échéance puisqu'il y a une
     # date butoir… il est impérieux de faire un report d'échéance ») : la
@@ -5597,37 +5655,52 @@ def cotis_div_supprimer_groupe(equipe_id, annee_debut, type_cotisation,
             return 0
 
 
-# v7.18.0 — LA RÈGLE DE L'AUTORISATION (la Note de la maison, posée en
-# geste bloquant) : un paiement au-delà de l'entité supérieure du payeur
-# nécessite l'autorisation de son responsable direct — celui de la maison
-# juste en dessous de la trésorerie qui reçoit :
-#   · un membre qui déclare à la trésorerie de la PAROISSE → le
+# v7.18.0 → v7.19.0 — LA RÈGLE DE L'AUTORISATION (les additifs des
+# trésoreries, posés en geste bloquant) : « un paiement au-delà de son
+# supérieur hiérarchique nécessite l'autorisation de ce dernier. » La
+# règle se déplie en une CHAÎNE de ✋, dans l'ordre de la hiérarchie :
+#   · un membre qui déclare à la trésorerie de SA PAROISSE → le
 #     responsable de SON équipe accorde (le geste vit chez l'équipe) ;
-#   · un membre qui déclare à la trésorerie du DIOCÈSE → le responsable
-#     de SA paroisse accorde (le geste vit chez la paroisse, « 💼
-#     Ressources »).
-# Chez soi (l'équipe pour le membre), ou sans maison intermédiaire (le
-# membre sans équipe devant sa paroisse), rien n'est à demander : la
-# déclaration arrive chez sa maison comme avant.
+#   · un membre qui déclare à la trésorerie de SON DIOCÈSE → le
+#     responsable de SON équipe accorde D'ABORD, puis le responsable de
+#     SA paroisse (le geste vit chez la paroisse, « 💼 Ressources ») —
+#     la caisse du diocèse ne voit la déclaration qu'après les deux ;
+#   · une ÉQUIPE qui déclare à la trésorerie de SON DIOCÈSE → le
+#     responsable de SA paroisse accorde (la déclaration se pose chez le
+#     trésorier d'équipe, table `cotis_versements_equipes`).
+# Chez soi (l'équipe pour le membre), ou sans maison intermédiaire, rien
+# n'est à demander : la déclaration arrive chez sa maison comme avant.
 def cotis_autorisation_requise(dest, equipe_id=None, paroisse_id=None):
-    """La maison qui autorise une déclaration à `dest` — « equipe » (le
-    responsable d'équipe), « paroisse » (le responsable paroissial) ou
-    None (rien à demander). Lecture pure, sans la base : l'appelant porte
-    les maisons du membre."""
+    """v7.19.0 — LA CHAÎNE DES AUTORISATIONS d'une déclaration à `dest` :
+    le tuple des maisons qui doivent poser leur ✋, dans l'ordre de la
+    hiérarchie. « equipe » = le responsable d'équipe, « paroisse » = le
+    responsable paroissial. Lecture pure, sans la base : l'appelant porte
+    les maisons du membre.
+      · dest « paroisse »  → (« equipe »,) si le membre a une équipe —
+        sinon () (chez sa maison, rien à demander) ;
+      · dest « diocese »   → (« equipe », « paroisse ») si le membre a une
+        équipe ET une paroisse — la chaîne complète de l'additif ; pour un
+        membre SANS équipe, (« paroisse »,) seul (la règle de la v7.18.0,
+        inchangée) ; sans paroisse, rien n'est à demander ;
+      · ailleurs → () (chez soi, rien n'attend)."""
     _d = str(dest or "").strip().lower()
+    try:
+        _eq = (equipe_id is not None and int(equipe_id) > 0)
+    except (TypeError, ValueError):
+        _eq = False
+    try:
+        _pa = (paroisse_id is not None and int(paroisse_id) > 0)
+    except (TypeError, ValueError):
+        _pa = False
     if _d == "paroisse":
-        try:
-            return "equipe" if (equipe_id is not None
-                                and int(equipe_id) > 0) else None
-        except (TypeError, ValueError):
-            return None
+        return ("equipe",) if _eq else ()
     if _d == "diocese":
-        try:
-            return "paroisse" if (paroisse_id is not None
-                                  and int(paroisse_id) > 0) else None
-        except (TypeError, ValueError):
-            return None
-    return None
+        if _eq and _pa:
+            return ("equipe", "paroisse")
+        if _pa:
+            return ("paroisse",)
+        return ()
+    return ()
 
 
 def _membre_maisons(membre_id):
@@ -5645,13 +5718,19 @@ def _membre_maisons(membre_id):
         return (None, None)
 
 
-def _membre_autorisation_etat(membre_id, dest):
-    """L'état d'autorisation à poser pour une déclaration de CE membre à
-    CETTE destination : « attente » quand la règle demande l'accord du
-    responsable direct, None quand la déclaration arrive chez sa maison
-    sans permission (chez soi, ou sans maison intermédiaire)."""
+def _membre_autorisations_initiales(membre_id, dest):
+    """v7.19.0 — LES DEUX ÉTATS D'AUTORISATION à poser pour une
+    déclaration de CE membre à CETTE destination : (etat1, etat2) —
+    « attente » sur chaque porte que la chaîne (`cotis_autorisation_requise`)
+    demande, None ailleurs. Le membre sans équipe devant son diocèse ne
+    porte qu'une porte (« paroisse » sur etat1, la règle d'antan) ; la
+    déclaration qui arrive chez sa maison ne porte rien."""
     _eq, _pa = _membre_maisons(membre_id)
-    return ("attente" if cotis_autorisation_requise(dest, _eq, _pa) else None)
+    _chaine = cotis_autorisation_requise(dest, _eq, _pa)
+    if not _chaine:
+        return (None, None)
+    _etat2 = "attente" if len(_chaine) > 1 else None
+    return ("attente", _etat2)
 
 
 def cotis_div_regler(ligne_id, mode_paiement, regle_par=None, destination=None):
@@ -5713,11 +5792,16 @@ def cotis_div_declare(ligne_id, mode_paiement, destination=None):
     re-déclare (le membre corrige son mode). Retourne True si la
     déclaration a été posée.
     v7.18.0 — L'AUTORISATION EN GESTE BLOQUANT : une déclaration adressée
-    au-delà de la maison du membre (la paroisse pour un équipier, le
-    diocèse pour le passage suivant) naît avec `autorisation_etat`=
-    "attente" — elle ne parvient à la caisse qui reçoit QU'APRÈS l'accord
-    du responsable direct (cotis_div_autorisation_accorder). Chez soi,
-    rien n'attend."""
+    au-delà de la maison du membre naît avec `autorisation_etat`="attente"
+    — elle ne parvient à la caisse qui reçoit QU'APRÈS l'accord du
+    responsable direct (cotis_div_autorisation_accorder). Chez soi, rien
+    n'attend.
+    v7.19.0 — LA CHAÎNE COMPLÈTE : vers le DIOCÈSE, un membre avec équipe
+    porte DEUX portes — `autorisation_etat` (« equipe », d'abord) puis
+    `autorisation2_etat` (« paroisse », armée à l'accord de l'équipe) ;
+    la caisse du diocèse ne la voit qu'après les deux ✋. La chaîne vit
+    dans cotis_autorisation_requise — le membre sans équipe garde la
+    seule porte paroissiale d'antan."""
     _mode = str(mode_paiement or "").strip().lower()
     if _mode not in ("especes", "wave", "orange_money", "mtn_momo", "autre"):
         logger.warning(f"cotis_div_declare : mode de paiement inconnu {_mode!r}")
@@ -5733,14 +5817,15 @@ def cotis_div_declare(ligne_id, mode_paiement, destination=None):
                             "WHERE id=?", (int(ligne_id),)).fetchone()
             if not _ex or _ex[1]:
                 return False   # ligne inconnue ou déjà réglée : rien à déclarer
-            _aut_etat = _membre_autorisation_etat(_ex[0], _dest)
+            _aut_etat, _aut2_etat = _membre_autorisations_initiales(_ex[0], _dest)
             c.execute("""UPDATE cotisations_diverses
                          SET declare_le=?, declare_mode=?, declare_dest=?,
                              autorisation_etat=?, autorisation_le=NULL,
-                             autorisation_par=NULL
+                             autorisation_par=NULL, autorisation2_etat=?,
+                             autorisation2_le=NULL, autorisation2_par=NULL
                          WHERE id=? AND regle_le IS NULL""",
                       (datetime.now().isoformat(timespec="seconds"), _mode,
-                       _dest, _aut_etat, int(ligne_id)))
+                       _dest, _aut_etat, _aut2_etat, int(ligne_id)))
             _apres = c.execute("SELECT declare_le FROM cotisations_diverses "
                                "WHERE id=?", (int(ligne_id),)).fetchone()
             commit_and_sync()
@@ -5757,7 +5842,9 @@ def cotis_div_declaration_annuler(ligne_id):
     régler » paisible. Une ligne déjà RÉGLÉE ne bouge pas (sa déclaration
     a déjà été effacée par le règlement). v7.18.0 — l'autorisation voyage
     avec sa déclaration : les trois colonnes d'autorisation retournent à
-    NULL avec elle. Retourne True si une déclaration a été effacée."""
+    NULL avec elle. v7.19.0 — la chaîne entière s'efface avec elle (les
+    six colonnes des deux portes). Retourne True si une déclaration a
+    été effacée."""
     with _verrou_db:
         try:
             _ex = c.execute("SELECT regle_le, declare_le FROM cotisations_diverses "
@@ -5767,7 +5854,9 @@ def cotis_div_declaration_annuler(ligne_id):
             c.execute("""UPDATE cotisations_diverses
                          SET declare_le=NULL, declare_mode=NULL,
                              declare_dest=NULL, autorisation_etat=NULL,
-                             autorisation_le=NULL, autorisation_par=NULL
+                             autorisation_le=NULL, autorisation_par=NULL,
+                             autorisation2_etat=NULL, autorisation2_le=NULL,
+                             autorisation2_par=NULL
                          WHERE id=? AND regle_le IS NULL
                                AND declare_le IS NOT NULL""",
                       (int(ligne_id),))
@@ -5781,19 +5870,24 @@ def cotis_div_declaration_annuler(ligne_id):
             return False
 
 
-# v7.18.0 — LES DEUX GESTES DU RESPONSABLE DIRECT (la Note de la maison,
-# devenue un geste bloquant) : l'accord ouvre la route vers la caisse qui
-# reçoit ; le refus l'efface — la ligne reprend son « ⏳ à régler » et le
-# membre peut déclarer à nouveau. Le refus suit la maison en deux temps,
+# v7.18.0 → v7.19.0 — LES GESTES DE LA CHAÎNE (les additifs des
+# trésoreries) : l'accord du responsable d'équipe ouvre la route — vers
+# la caisse de la paroisse (règle 1), ou vers l'ÉTAPE SUIVANTE de la
+# chaîne (règle 2 : la porte du responsable paroissial s'arme, la
+# déclaration continue sa course vers le diocèse). Le refus efface la
+# déclaration ENTÈRE — la ligne reprend son « ⏳ à régler » et le membre
+# peut déclarer à nouveau. Chaque geste suit la maison en deux temps,
 # comme chaque retrait : rien ne s'efface sans un deuxième geste (les
 # confirmations d'écran vivent dans les vues).
 def cotis_div_autorisation_accorder(ligne_id, accorde_par=None):
-    """L'accord du responsable direct sur UNE déclaration en attente :
-    `autorisation_etat` passe à « accordee » (l'instant et la signature
-    voyagent) — la déclaration parvient alors à la caisse qui reçoit,
-    dans « 💰 Versement », pour sa confirmation ordinaire. Une ligne
-    réglée, sans déclaration ou pas en attente ne bouge pas. Retourne
-    True si l'accord a été posé."""
+    """v7.19.0 — L'ACCORD DU RESPONSABLE D'ÉQUIPE (la PREMIÈRE porte de la
+    chaîne) : `autorisation_etat` passe à « accordee » (l'instant et la
+    signature voyagent). Pour une déclaration adressée au DIOCÈSE par un
+    membre qui a une paroisse, la SECONDE porte s'arme aussitôt
+    (`autorisation2_etat` passe à « attente ») : la déclaration remonte
+    au responsable paroissial — la caisse du diocèse ne la verra qu'après
+    son ✋. Une ligne réglée, sans déclaration ou pas en attente ne bouge
+    pas. Retourne True si l'accord a été posé."""
     with _verrou_db:
         try:
             c.execute("""UPDATE cotisations_diverses
@@ -5808,19 +5902,76 @@ def cotis_div_autorisation_accorder(ligne_id, accorde_par=None):
             _apres = c.execute(
                 "SELECT autorisation_etat FROM cotisations_diverses "
                 "WHERE id=?", (int(ligne_id),)).fetchone()
+            if not _apres or _apres[0] != "accordee":
+                return False
+            # v7.19.0 — LA CHAÎNE : vers le diocèse, la porte du
+            # responsable paroissial s'arme aussitôt (elle n'existait pas
+            # encore : NULL → « attente »).
+            c.execute("""UPDATE cotisations_diverses
+                         SET autorisation2_etat='attente'
+                         WHERE id=? AND regle_le IS NULL
+                               AND declare_le IS NOT NULL
+                               AND declare_dest='diocese'
+                               AND autorisation_etat='accordee'
+                               AND autorisation2_etat IS NULL""",
+                      (int(ligne_id),))
             commit_and_sync()
-            return bool(_apres and _apres[0] == "accordee")
+            return True
         except Exception as e:
             logger.warning(f"cotis_div_autorisation_accorder : {e!r}")
             return False
 
 
+def cotis_div_autorisation_paroisse_accorder(ligne_id, accorde_par=None):
+    """v7.19.0 — L'ACCORD DU RESPONSABLE PAROISSIAL (le geste de la
+    paroisse, « 💼 Ressources ») : la DERNIÈRE porte de la chaîne. Pour un
+    membre AVEC équipe, la porte vit sur `autorisation2_etat` (« attente »
+    armé par l'accord de l'équipe) → passe à « accordee » : la déclaration
+    parvient enfin à la caisse du diocèse. Pour un membre SANS équipe, la
+    porte paroissiale reste sur `autorisation_etat` (la règle d'antan)
+    → passe à « accordee » directement. Une ligne réglée, sans
+    déclaration ou hors attente ne bouge pas. Retourne True si l'accord a
+    été posé."""
+    with _verrou_db:
+        try:
+            _r = c.execute("""SELECT m.equipe_id
+                              FROM cotisations_diverses d
+                              JOIN membres m ON d.membre_id=m.id
+                              WHERE d.id=? AND d.regle_le IS NULL
+                                    AND d.declare_le IS NOT NULL""",
+                           (int(ligne_id),)).fetchone()
+            if not _r:
+                return False
+            _col = ("autorisation2_etat" if (_r[0] is not None and int(_r[0]) > 0)
+                    else "autorisation_etat")
+            c.execute(f"""UPDATE cotisations_diverses
+                          SET {_col}='accordee',
+                              {('autorisation2_le' if _col == 'autorisation2_etat'
+                                else 'autorisation_le')}=?,
+                              {('autorisation2_par' if _col == 'autorisation2_etat'
+                                else 'autorisation_par')}=?
+                          WHERE id=? AND regle_le IS NULL
+                                AND declare_le IS NOT NULL
+                                AND {_col}='attente'""",
+                      (datetime.now().isoformat(timespec="seconds"),
+                       (str(accorde_par) if accorde_par else None),
+                       int(ligne_id)))
+            _apres = c.execute(
+                f"SELECT {_col} FROM cotisations_diverses "
+                "WHERE id=?", (int(ligne_id),)).fetchone()
+            commit_and_sync()
+            return bool(_apres and _apres[0] == "accordee")
+        except Exception as e:
+            logger.warning(f"cotis_div_autorisation_paroisse_accorder : {e!r}")
+            return False
+
+
 def cotis_div_autorisation_refuser(ligne_id):
-    """Le refus du responsable direct : la déclaration s'efface ENTIÈREMENT
-    (les six colonnes — déclaration et autorisation — retournent à NULL)
-    et la ligne reprend son « ⏳ à régler » paisible — le membre peut
-    déclarer à nouveau. Une ligne réglée ne bouge pas. Retourne True si
-    le refus a été posé."""
+    """Le refus d'un responsable de la chaîne (l'équipe ou la paroisse) :
+    la déclaration s'efface ENTIÈREMENT (les neuf colonnes — déclaration
+    et les deux portes — retournent à NULL) et la ligne reprend son « ⏳ à
+    régler » paisible — le membre peut déclarer à nouveau. Une ligne
+    réglée ne bouge pas. Retourne True si le refus a été posé."""
     with _verrou_db:
         try:
             _ex = c.execute(
@@ -5831,7 +5982,9 @@ def cotis_div_autorisation_refuser(ligne_id):
             c.execute("""UPDATE cotisations_diverses
                          SET declare_le=NULL, declare_mode=NULL,
                              declare_dest=NULL, autorisation_etat=NULL,
-                             autorisation_le=NULL, autorisation_par=NULL
+                             autorisation_le=NULL, autorisation_par=NULL,
+                             autorisation2_etat=NULL, autorisation2_le=NULL,
+                             autorisation2_par=NULL
                          WHERE id=? AND regle_le IS NULL""",
                       (int(ligne_id),))
             commit_and_sync()
@@ -5843,31 +5996,48 @@ def cotis_div_autorisation_refuser(ligne_id):
 
 def cotis_div_autorisations_attente(niveau, equipe_id=None, paroisse_id=None,
                                     annee_debut=None):
-    """v7.18.0 — LES DÉCLARATIONS QUI ATTENDENT L'AUTORISATION (lecture
-    pure) — le bloc « ✋ Autorisations demandées » du responsable direct :
+    """v7.18.0 → v7.19.0 — LES DÉCLARATIONS QUI ATTENDENT UN ✋ DE LA
+    CHAÎNE (lecture pure) — le bloc « ✋ Autorisations demandées » :
       · niveau « equipe »  → les lignes déclarées par SES membres à la
-        trésorerie de la PAROISSE, autorisation en attente ;
+        trésorerie de la PAROISSE (règle 1) OU du DIOCÈSE (règle 2,
+        première porte), autorisation d'équipe en attente ;
       · niveau « paroisse » → les lignes déclarées par les membres de sa
-        paroisse à la trésorerie du DIOCÈSE, autorisation en attente.
+        paroisse à la trésorerie du DIOCÈSE qui attendent SON ✋ :
+        soit la seconde porte armée (l'équipe a déjà accordé —
+        `autorisation2_etat`='attente'), soit la seule porte pour un
+        membre sans équipe (`autorisation_etat`='attente').
     Chaque entrée : (id, montant, type_cotisation, date_versement,
     precision, enregistre_par, nom, prenom, matloc, declare_le,
-    declare_mode, declare_dest, autorisation_etat, equipe, paroisse)."""
+    declare_mode, declare_dest, autorisation_etat, equipe, paroisse,
+    autorisation2_etat) — le 16ᵉ champ dit si la porte paroissiale est
+    armée (règle 2 : l'équipe a déjà posé son ✋)."""
     _n = str(niveau or "").strip().lower()
     if _n not in ("equipe", "paroisse"):
         return []
-    _dest = "paroisse" if _n == "equipe" else "diocese"
-    _sql = """SELECT d.id, d.montant, d.type_cotisation, d.date_versement,
+    if _n == "equipe":
+        _clause_dest = "d.declare_dest IN ('paroisse','diocese')"
+        _clause_att = "d.autorisation_etat='attente'"
+    else:
+        _clause_dest = "d.declare_dest='diocese'"
+        # v7.19.0 — LA PORTE PAROISSIALE : armée après l'accord de
+        # l'équipe (membre avec équipe), ou seule (membre sans équipe).
+        _clause_att = ("((m.equipe_id IS NOT NULL AND d.autorisation_etat="
+                       "'accordee' AND d.autorisation2_etat='attente') "
+                       "OR (m.equipe_id IS NULL AND d.autorisation_etat="
+                       "'attente'))")
+    _sql = f"""SELECT d.id, d.montant, d.type_cotisation, d.date_versement,
                      d.precision, d.enregistre_par, m.nom, m.prenom, m.matloc,
                      d.declare_le, d.declare_mode, d.declare_dest,
-                     d.autorisation_etat, e.nom_equipe, p.nom
+                     d.autorisation_etat, e.nom_equipe, p.nom,
+                     d.autorisation2_etat
               FROM cotisations_diverses d
               JOIN membres m ON d.membre_id=m.id
               LEFT JOIN equipes e ON m.equipe_id=e.id
               LEFT JOIN paroisses p ON m.paroisse_id=p.id
               WHERE m.statut='actif' AND d.regle_le IS NULL
-                    AND d.declare_le IS NOT NULL AND d.declare_dest=?
-                    AND d.autorisation_etat='attente'"""
-    _args = [_dest]
+                    AND d.declare_le IS NOT NULL AND {_clause_dest}
+                    AND {_clause_att}"""
+    _args = []
     if _n == "equipe" and equipe_id:
         _sql += " AND m.equipe_id=?"
         _args.append(int(equipe_id))
@@ -5882,6 +6052,345 @@ def cotis_div_autorisations_attente(niveau, equipe_id=None, paroisse_id=None,
         return c.execute(_sql, _args).fetchall()
     except Exception as e:
         logger.warning(f"cotis_div_autorisations_attente : {e!r}")
+        return []
+
+
+# ======================================================================
+# v7.19.0 — LE VERSEMENT DÉCLARÉ PAR L'ÉQUIPE (l'additif règle 3) :
+# « une équipe qui veut effectuer un versement à son diocèse doit avoir
+# l'autorisation de son responsable de paroisse. » Le TRÉSORIER D'ÉQUIPE
+# pose la déclaration depuis SA maison « 💰 Versement » (mode, montant,
+# précision, « Reçu par ») : vers la trésorerie de la PAROISSE, le
+# versement est direct (la note de la maison) — vers la trésorerie du
+# DIOCÈSE, il naît « attente » et ne parvient à la caisse du diocèse
+# qu'après le ✋ du responsable paroissial (le bloc « ✋ Autorisations à
+# accorder » de la paroisse). La trésorerie qui reçoit CONFIRME dans SA
+# maison « 💰 Versement » — le registre ne dit réglé que par elle.
+# ======================================================================
+
+_COTIS_VE_DESTS = ("paroisse", "diocese")
+
+
+def _cotis_versements_equipes_table():
+    """La table douce existe dès le premier geste — ré-exécutable, sans
+    bruit (les ateliers qui relisent une base ancienne la voient naître
+    ici plutôt qu'au démarrage)."""
+    try:
+        c.execute("""CREATE TABLE IF NOT EXISTS cotis_versements_equipes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            equipe_id INTEGER,
+            paroisse_id INTEGER,
+            annee_debut INTEGER,
+            montant INTEGER DEFAULT 0,
+            precision TEXT,
+            mode_paiement TEXT,
+            dest_code TEXT,
+            declare_le TEXT,
+            declare_par TEXT,
+            autorisation_etat TEXT,
+            autorisation_le TEXT,
+            autorisation_par TEXT,
+            regle_le TEXT,
+            regle_par TEXT,
+            regle_dest TEXT,
+            cree_le TEXT
+        )""")
+    except Exception as e:
+        logger.warning(f"_cotis_versements_equipes_table : {e!r}")
+
+
+def cotis_ve_poser(equipe_id, annee_debut, montant, mode_paiement, dest_code,
+                   precision=None, declare_par=None):
+    """v7.19.0 — LA DÉCLARATION DU TRÉSORIER D'ÉQUIPE (le geste de la règle
+    3) : l'équipe déclare son versement — le mode, le montant, la précision
+    et le « Reçu par » (la trésorerie de la paroisse ou celle du diocèse).
+    La déclaration n'écrit PAS le registre réglé : elle pose UNE ligne en
+    attente, et la trésorerie qui reçoit la confirme dans SA maison « 💰
+    Versement » — le registre ne dit réglé que par elle.
+    LA RÈGLE D'AUTORISATION : vers la PAROISSE, le versement est direct
+    (la note de la maison) — rien n'attend ; vers le DIOCÈSE par une
+    équipe qui a une paroisse, la déclaration naît « attente » et ne
+    parvient à la caisse du diocèse qu'après le ✋ du responsable
+    paroissial (cotis_ve_autorisation_accorder). Retourne (True, etat)
+    où etat vaut « attente » quand l'autorisation est demandée, None
+    sinon ; (False, None) si la pose n'a pas pu se faire."""
+    _mode = str(mode_paiement or "").strip().lower()
+    if _mode not in ("especes", "wave", "orange_money", "mtn_momo", "autre"):
+        logger.warning(f"cotis_ve_poser : mode de paiement inconnu {_mode!r}")
+        return (False, None)
+    _dest = str(dest_code or "").strip().lower()
+    if _dest not in _COTIS_VE_DESTS:
+        logger.warning(f"cotis_ve_poser : destination inconnue {_dest!r}")
+        return (False, None)
+    try:
+        _montant = max(0, int(montant or 0))
+    except Exception:
+        _montant = 0
+    _maintenant = datetime.now().isoformat(timespec="seconds")
+    _cotis_versements_equipes_table()
+    with _verrou_db:
+        try:
+            _eq = c.execute("SELECT paroisse_id FROM equipes WHERE id=?",
+                            (int(equipe_id),)).fetchone()
+            if not _eq:
+                logger.warning("cotis_ve_poser : équipe introuvable")
+                return (False, None)
+            _pid = int(_eq[0]) if _eq[0] else None
+            # LA RÈGLE 3 : au-delà de la paroisse (le diocèse), l'accord
+            # du responsable paroissial bloque la route jusqu'à son geste.
+            _aut_etat = ("attente" if (_dest == "diocese" and _pid) else None)
+            c.execute("""INSERT INTO cotis_versements_equipes
+                         (equipe_id, paroisse_id, annee_debut, montant,
+                          precision, mode_paiement, dest_code, declare_le,
+                          declare_par, autorisation_etat, cree_le)
+                         VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+                      (int(equipe_id), _pid, int(annee_debut), _montant,
+                       (str(precision or "").strip() or None), _mode, _dest,
+                       _maintenant,
+                       (str(declare_par) if declare_par else None),
+                       _aut_etat, _maintenant))
+            commit_and_sync()
+            return (True, _aut_etat)
+        except Exception as e:
+            logger.warning(f"cotis_ve_poser : {e!r}")
+            return (False, None)
+
+
+def cotis_ve_equipe_attente(equipe_id, annee_debut=None):
+    """v7.19.0 — LES DÉCLARATIONS DE VERSEMENT DE CETTE ÉQUIPE pas encore
+    réglées (lecture pure) : la maison de l'équipe les relit pour son
+    suivi (« ⏳ », « ✋ », confirmation attendue chez la caisse qui
+    reçoit). Chaque entrée : (id, montant, precision, mode_paiement,
+    dest_code, declare_le, declare_par, autorisation_etat, autorisation_le,
+    autorisation_par, regle_le)."""
+    _sql = """SELECT id, montant, precision, mode_paiement, dest_code,
+                     declare_le, declare_par, autorisation_etat,
+                     autorisation_le, autorisation_par, regle_le
+              FROM cotis_versements_equipes
+              WHERE equipe_id=? AND regle_le IS NULL"""
+    _args = [int(equipe_id)]
+    if annee_debut:
+        _sql += " AND annee_debut=?"
+        _args.append(int(annee_debut))
+    _sql += " ORDER BY declare_le DESC, id DESC"
+    try:
+        _cotis_versements_equipes_table()
+        return c.execute(_sql, _args).fetchall()
+    except Exception as e:
+        logger.warning(f"cotis_ve_equipe_attente : {e!r}")
+        return []
+
+
+def cotis_ve_autorisations_attente(paroisse_id, annee_debut=None):
+    """v7.19.0 — LES VERSEMENTS D'ÉQUIPES QUI ATTENDENT LE ✋ PAROISSIAL
+    (lecture pure, la règle 3) : les déclarations posées par les
+    trésoriers des équipes de SA paroisse vers la trésorerie du DIOCÈSE,
+    autorisation en attente — le bloc « ✋ Autorisations à accorder » de
+    la paroisse les porte. Chaque entrée : (id, equipe_id, montant,
+    precision, mode_paiement, declare_le, declare_par, annee_debut,
+    nom_equipe, paroisse)."""
+    _sql = """SELECT v.id, v.equipe_id, v.montant, v.precision,
+                     v.mode_paiement, v.declare_le, v.declare_par,
+                     v.annee_debut, e.nom_equipe, e.paroisse_id
+              FROM cotis_versements_equipes v
+              JOIN equipes e ON v.equipe_id=e.id
+              WHERE e.paroisse_id=? AND v.dest_code='diocese'
+                    AND v.regle_le IS NULL
+                    AND v.autorisation_etat='attente'"""
+    _args = [int(paroisse_id)]
+    if annee_debut:
+        _sql += " AND v.annee_debut=?"
+        _args.append(int(annee_debut))
+    _sql += " ORDER BY v.declare_le DESC"
+    try:
+        _cotis_versements_equipes_table()
+        return c.execute(_sql, _args).fetchall()
+    except Exception as e:
+        logger.warning(f"cotis_ve_autorisations_attente : {e!r}")
+        return []
+
+
+def cotis_ve_autorisation_accorder(versement_id, accorde_par=None):
+    """v7.19.0 — L'ACCORD DU RESPONSABLE PAROISSIAL sur le versement
+    déclaré par une équipe vers le diocèse : `autorisation_etat` passe à
+    « accordee » (l'instant et la signature voyagent) — la déclaration
+    parvient alors à la caisse du diocèse, dans « 💰 Versement », pour sa
+    confirmation ordinaire. Un versement réglé, inconnu ou pas en attente
+    ne bouge pas. Retourne True si l'accord a été posé."""
+    _cotis_versements_equipes_table()
+    with _verrou_db:
+        try:
+            c.execute("""UPDATE cotis_versements_equipes
+                         SET autorisation_etat='accordee', autorisation_le=?,
+                             autorisation_par=?
+                         WHERE id=? AND regle_le IS NULL
+                               AND declare_le IS NOT NULL
+                               AND autorisation_etat='attente'""",
+                      (datetime.now().isoformat(timespec="seconds"),
+                       (str(accorde_par) if accorde_par else None),
+                       int(versement_id)))
+            _apres = c.execute(
+                "SELECT autorisation_etat FROM cotis_versements_equipes "
+                "WHERE id=?", (int(versement_id),)).fetchone()
+            commit_and_sync()
+            return bool(_apres and _apres[0] == "accordee")
+        except Exception as e:
+            logger.warning(f"cotis_ve_autorisation_accorder : {e!r}")
+            return False
+
+
+def cotis_ve_autorisation_refuser(versement_id):
+    """v7.19.0 — Le refus du responsable paroissial : la déclaration de
+    l'équipe s'efface ENTIÈREMENT — l'équipe peut déclarer à nouveau.
+    Un versement réglé ne bouge pas. Retourne True si le refus a été
+    posé."""
+    _cotis_versements_equipes_table()
+    with _verrou_db:
+        try:
+            _ex = c.execute(
+                "SELECT regle_le, declare_le FROM cotis_versements_equipes "
+                "WHERE id=?", (int(versement_id),)).fetchone()
+            if not _ex or _ex[0] or not _ex[1]:
+                return False   # inconnu, réglé, ou rien déclaré
+            c.execute("DELETE FROM cotis_versements_equipes WHERE id=?",
+                      (int(versement_id),))
+            commit_and_sync()
+            return True
+        except Exception as e:
+            logger.warning(f"cotis_ve_autorisation_refuser : {e!r}")
+            return False
+
+
+def cotis_ve_declarations_attente(dest="diocese", paroisse_id=None,
+                                  annee_debut=None):
+    """v7.19.0 — LES VERSEMENTS D'ÉQUIPES QUI ATTENDENT UNE MAISON
+    (lecture pure) : les déclarations des trésoriers d'équipes adressées
+    à la trésorerie `dest` (« diocese » par défaut — après le ✋ du
+    responsable paroissial pour la règle 3 ; « paroisse » pour le direct),
+    bornées à la paroisse si `paroisse_id` est donné et à l'année si
+    `annee_debut` est donné. Celles qui attendent encore l'autorisation
+    (`autorisation_etat`='attente') ne parviennent PAS ici — la maison
+    qui reçoit ne les voit qu'après le geste (ou d'antan, NULL).
+    Chaque entrée : (id, equipe_id, annee_debut, montant, precision,
+    mode_paiement, dest_code, declare_le, declare_par, nom_equipe,
+    paroisse)."""
+    _d = str(dest or "diocese").strip().lower()
+    if _d not in _COTIS_VE_DESTS:
+        return []
+    _sql = """SELECT v.id, v.equipe_id, v.annee_debut, v.montant, v.precision,
+                     v.mode_paiement, v.dest_code, v.declare_le, v.declare_par,
+                     e.nom_equipe, e.paroisse_id
+              FROM cotis_versements_equipes v
+              JOIN equipes e ON v.equipe_id=e.id
+              WHERE v.regle_le IS NULL AND v.declare_le IS NOT NULL
+                    AND v.dest_code=?
+                    AND COALESCE(v.autorisation_etat,'')!='attente'"""
+    _args = [_d]
+    if paroisse_id:
+        _sql += " AND e.paroisse_id=?"
+        _args.append(int(paroisse_id))
+    if annee_debut:
+        _sql += " AND v.annee_debut=?"
+        _args.append(int(annee_debut))
+    _sql += " ORDER BY v.declare_le DESC"
+    try:
+        _cotis_versements_equipes_table()
+        return c.execute(_sql, _args).fetchall()
+    except Exception as e:
+        logger.warning(f"cotis_ve_declarations_attente : {e!r}")
+        return []
+
+
+def cotis_ve_confirmer(versement_id, mode_paiement, regle_par=None,
+                       destination=None):
+    """v7.19.0 — LA CONFIRMATION DU VERSEMENT D'ÉQUIPE (le geste de la
+    trésorerie qui reçoit, dans SA maison « 💰 Versement ») : la
+    trésorerie pose SON mode de paiement et SON « Reçu par » (la
+    vérité de la trésorerie, à la manière de cotis_div_regler) — la
+    déclaration passe réglée (`regle_le` à l'instant du geste). Une ligne
+    déjà réglée ou sans déclaration ne bouge pas. Retourne True si la
+    confirmation a été posée."""
+    _mode = str(mode_paiement or "").strip().lower()
+    if _mode not in ("especes", "wave", "orange_money", "mtn_momo", "autre"):
+        logger.warning(f"cotis_ve_confirmer : mode de paiement inconnu {_mode!r}")
+        return False
+    _dest = str(destination or "").strip().lower()
+    if _dest and _dest not in _COTIS_DEST_CODES:
+        logger.warning(f"cotis_ve_confirmer : destination inconnue {_dest!r}")
+        return False
+    _dest = (_dest or None)
+    _cotis_versements_equipes_table()
+    with _verrou_db:
+        try:
+            _ex = c.execute(
+                "SELECT regle_le, declare_le FROM cotis_versements_equipes "
+                "WHERE id=?", (int(versement_id),)).fetchone()
+            if not _ex or _ex[0] or not _ex[1]:
+                return False   # inconnu, déjà réglé, ou rien déclaré
+            c.execute("""UPDATE cotis_versements_equipes
+                         SET mode_paiement=?, regle_le=?, regle_par=?,
+                             regle_dest=?
+                         WHERE id=? AND regle_le IS NULL""",
+                      (_mode, datetime.now().isoformat(timespec="seconds"),
+                       (str(regle_par) if regle_par else None), _dest,
+                       int(versement_id)))
+            _apres = c.execute(
+                "SELECT regle_le FROM cotis_versements_equipes "
+                "WHERE id=?", (int(versement_id),)).fetchone()
+            commit_and_sync()
+            return bool(_apres and _apres[0])
+        except Exception as e:
+            logger.warning(f"cotis_ve_confirmer : {e!r}")
+            return False
+
+
+def cotis_ve_annuler(versement_id):
+    """v7.19.0 — LA DÉCLARATION DE L'ÉQUIPE S'EFFACE : le trésorier retire
+    sa déclaration (✖ Retirer, tant qu'elle n'est pas réglée) ou la
+    trésorerie qui reçoit la refuse (✖ dans sa maison « 💰 Versement »).
+    Un versement réglé ne bouge jamais. Retourne True si une déclaration
+    a été effacée."""
+    _cotis_versements_equipes_table()
+    with _verrou_db:
+        try:
+            _ex = c.execute(
+                "SELECT regle_le, declare_le FROM cotis_versements_equipes "
+                "WHERE id=?", (int(versement_id),)).fetchone()
+            if not _ex or _ex[0] or not _ex[1]:
+                return False   # inconnu, réglé, ou rien déclaré
+            c.execute("DELETE FROM cotis_versements_equipes WHERE id=?",
+                      (int(versement_id),))
+            commit_and_sync()
+            return True
+        except Exception as e:
+            logger.warning(f"cotis_ve_annuler : {e!r}")
+            return False
+
+
+def cotis_ve_reglees_recentes(dest, heures=72):
+    """v7.19.0 — LES VERSEMENTS D'ÉQUIPES RÉGLÉS RÉCEMMENT (lecture pure) :
+    la fenêtre des dernières `heures` heures (72 par défaut, comme les
+    maisons le font pour leurs lignes) — la preuve de ce qui est passé
+    chez la trésorerie qui reçoit. Chaque entrée : (id, montant,
+    precision, mode_paiement, dest_code, regle_le, regle_par, regle_dest,
+    declare_le, nom_equipe)."""
+    _d = str(dest or "").strip().lower()
+    if _d not in _COTIS_VE_DESTS:
+        return []
+    _sql = """SELECT v.id, v.montant, v.precision, v.mode_paiement,
+                     v.dest_code, v.regle_le, v.regle_par, v.regle_dest,
+                     v.declare_le, e.nom_equipe
+              FROM cotis_versements_equipes v
+              JOIN equipes e ON v.equipe_id=e.id
+              WHERE v.regle_le IS NOT NULL AND v.dest_code=?
+                    AND v.regle_le >= datetime('now',
+                        '-' || ? || ' hours')
+              ORDER BY v.regle_le DESC"""
+    try:
+        _cotis_versements_equipes_table()
+        return c.execute(_sql, (_d, int(max(1, int(heures))))).fetchall()
+    except Exception as e:
+        logger.warning(f"cotis_ve_reglees_recentes : {e!r}")
         return []
 
 
@@ -5902,7 +6411,9 @@ def _cotis_declarations_table():
     bruit (les ateliers qui relisent une base ancienne la voient naître
     ici plutôt qu'au démarrage). v7.18.0 — les trois colonnes de
     l'autorisation naissent avec elle (les bases antérieures les reçoivent
-    par la migration douce du démarrage)."""
+    par la migration douce du démarrage). v7.19.0 — les trois colonnes de
+    la SECONDE porte (la chaîne vers le diocèse) naissent avec elle, et
+    les bases antérieures les reçoivent par la même migration douce."""
     try:
         c.execute("""CREATE TABLE IF NOT EXISTS cotis_declarations (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -5917,8 +6428,17 @@ def _cotis_declarations_table():
             cree_le TEXT,
             autorisation_etat TEXT,
             autorisation_le TEXT,
-            autorisation_par TEXT
+            autorisation_par TEXT,
+            autorisation2_etat TEXT,
+            autorisation2_le TEXT,
+            autorisation2_par TEXT
         )""")
+        safe_migrate("ALTER TABLE cotis_declarations ADD COLUMN "
+                     "autorisation2_etat TEXT")
+        safe_migrate("ALTER TABLE cotis_declarations ADD COLUMN "
+                     "autorisation2_le TEXT")
+        safe_migrate("ALTER TABLE cotis_declarations ADD COLUMN "
+                     "autorisation2_par TEXT")
     except Exception as e:
         logger.warning(f"_cotis_declarations_table : {e!r}")
 
@@ -5953,7 +6473,11 @@ def cotis_declaration_poser(membre_id, annee_debut, cible, montant,
     `mois` : les mois de calendrier couverts (mensuelle seulement). Le
     « Reçu par » voyage avec la déclaration : la maison qui le porte est
     celle qui confirme — le registre ne dit réglé que par elle. Retourne
-    True si la déclaration a été posée."""
+    True si la déclaration a été posée.
+    v7.19.0 — LA CHAÎNE COMPLÈTE, la même que pour les lignes : vers le
+    diocèse, un membre avec équipe porte les deux portes (autorisation_etat
+    « équipe » d'abord, autorisation2_etat « paroisse » armée à l'accord
+    de l'équipe) — cotis_autorisation_requise dit la chaîne."""
     _cib = str(cible or "").strip().lower()
     if _cib not in _COTIS_DECL_CIBLES:
         logger.warning(f"cotis_declaration_poser : cible inconnue {_cib!r}")
@@ -5982,10 +6506,12 @@ def cotis_declaration_poser(membre_id, annee_debut, cible, montant,
     _cotis_declarations_table()
     with _verrou_db:
         try:
-            # v7.18.0 — LA RÈGLE D'AUTORISATION, la même que pour les
-            # lignes : au-delà de la maison du membre, l'accord du
-            # responsable direct bloque la route jusqu'à son geste.
-            _aut_etat = _membre_autorisation_etat(int(membre_id), _dest)
+            # v7.19.0 — LA CHAÎNE D'AUTORISATION, la même que pour les
+            # lignes : au-delà de la maison du membre, chaque porte que
+            # la chaîne demande naît « attente » et bloque la route
+            # jusqu'à son geste.
+            _aut_etat, _aut2_etat = _membre_autorisations_initiales(
+                int(membre_id), _dest)
             _ex = c.execute("""SELECT id FROM cotis_declarations
                                WHERE membre_id=? AND annee_debut=? AND cible=?""",
                             (int(membre_id), int(annee_debut), _cib)).fetchone()
@@ -5993,19 +6519,21 @@ def cotis_declaration_poser(membre_id, annee_debut, cible, montant,
                 c.execute("""UPDATE cotis_declarations
                              SET montant=?, mois=?, declare_le=?, declare_mode=?,
                                  declare_dest=?, autorisation_etat=?,
-                                 autorisation_le=NULL, autorisation_par=NULL
+                                 autorisation_le=NULL, autorisation_par=NULL,
+                                 autorisation2_etat=?, autorisation2_le=NULL,
+                                 autorisation2_par=NULL
                              WHERE id=?""",
                           (_montant, _mois_txt, _maintenant, _mode, _dest,
-                           _aut_etat, _ex[0]))
+                           _aut_etat, _aut2_etat, _ex[0]))
             else:
                 c.execute("""INSERT INTO cotis_declarations
                              (membre_id, annee_debut, cible, montant, mois,
                               declare_le, declare_mode, declare_dest, cree_le,
-                              autorisation_etat)
-                             VALUES (?,?,?,?,?,?,?,?,?,?)""",
+                              autorisation_etat, autorisation2_etat)
+                             VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
                           (int(membre_id), int(annee_debut), _cib, _montant,
                            _mois_txt, _maintenant, _mode, _dest, _maintenant,
-                           _aut_etat))
+                           _aut_etat, _aut2_etat))
             commit_and_sync()
             return True
         except Exception as e:
@@ -6018,14 +6546,18 @@ def cotis_declaration_membre(membre_id, annee_debut, cible):
     (lecture pure) : dict {id, montant, mois (liste), declare_le,
     declare_mode, declare_dest} ou None si rien n'attend.
     v7.18.0 — l'état de l'autorisation voyage avec elle
-    (autorisation_etat, autorisation_le, autorisation_par)."""
+    (autorisation_etat, autorisation_le, autorisation_par).
+    v7.19.0 — l'état de la SECONDE porte voyage avec elle aussi
+    (autorisation2_etat, autorisation2_le, autorisation2_par)."""
     _cib = str(cible or "").strip().lower()
     if _cib not in _COTIS_DECL_CIBLES:
         return None
     try:
         _r = c.execute("""SELECT id, montant, mois, declare_le, declare_mode,
                                  declare_dest, autorisation_etat,
-                                 autorisation_le, autorisation_par
+                                 autorisation_le, autorisation_par,
+                                 autorisation2_etat, autorisation2_le,
+                                 autorisation2_par
                           FROM cotis_declarations
                           WHERE membre_id=? AND annee_debut=? AND cible=?""",
                        (int(membre_id), int(annee_debut), _cib)).fetchone()
@@ -6041,7 +6573,9 @@ def cotis_declaration_membre(membre_id, annee_debut, cible):
     return {"id": _r[0], "montant": int(_r[1] or 0), "mois": _mois or [],
             "declare_le": _r[3], "declare_mode": _r[4],
             "declare_dest": _r[5], "autorisation_etat": _r[6],
-            "autorisation_le": _r[7], "autorisation_par": _r[8]}
+            "autorisation_le": _r[7], "autorisation_par": _r[8],
+            "autorisation2_etat": _r[9], "autorisation2_le": _r[10],
+            "autorisation2_par": _r[11]}
 
 
 def cotis_declaration_retirer(declaration_id):
@@ -6062,16 +6596,19 @@ def cotis_declaration_retirer(declaration_id):
             return False
 
 
-# v7.18.0 — LES GESTES DU RESPONSABLE PAROISSIAL (l'autorisation de la
-# mensuelle et de l'abonnement déclarés au diocèse) — jumeaux de ceux des
-# lignes : l'accord ouvre la route vers la caisse du diocèse, le refus
-# efface la déclaration (le dû reprend son « ⏳ à régler »).
+# v7.18.0 → v7.19.0 — LES GESTES DE LA CHAÎNE pour la mensuelle et
+# l'abonnement (les additifs des trésoreries) — jumeaux de ceux des
+# lignes : l'accord du responsable d'équipe ouvre la route (et arme la
+# porte paroissiale vers le diocèse), l'accord du responsable paroissial
+# la termine ; le refus efface la déclaration (le dû reprend son « ⏳ à
+# régler »).
 def cotis_declaration_autorisation_accorder(declaration_id, accorde_par=None):
-    """L'accord du responsable paroissial sur la déclaration d'une
-    mensuelle ou d'un abonnement adressée au diocèse : `autorisation_etat`
-    passe à « accordee » (instant et signature) — la déclaration parvient
-    alors à la caisse du diocèse pour sa confirmation ordinaire. Retourne
-    True si l'accord a été posé."""
+    """v7.19.0 — L'ACCORD DU RESPONSABLE D'ÉQUIPE (la PREMIÈRE porte) sur
+    la déclaration d'une mensuelle ou d'un abonnement : `autorisation_etat`
+    passe à « accordee » (instant et signature). Vers le DIOCÈSE par un
+    membre qui a une paroisse, la SECONDE porte s'arme aussitôt
+    (`autorisation2_etat` → « attente ») — la déclaration remonte au
+    responsable paroissial. Retourne True si l'accord a été posé."""
     _cotis_declarations_table()
     with _verrou_db:
         try:
@@ -6086,10 +6623,66 @@ def cotis_declaration_autorisation_accorder(declaration_id, accorde_par=None):
             _apres = c.execute(
                 "SELECT autorisation_etat FROM cotis_declarations "
                 "WHERE id=?", (int(declaration_id),)).fetchone()
+            if not _apres or _apres[0] != "accordee":
+                return False
+            # v7.19.0 — LA CHAÎNE : vers le diocèse, la porte du
+            # responsable paroissial s'arme aussitôt.
+            c.execute("""UPDATE cotis_declarations
+                         SET autorisation2_etat='attente'
+                         WHERE id=? AND declare_le IS NOT NULL
+                               AND declare_dest='diocese'
+                               AND autorisation_etat='accordee'
+                               AND autorisation2_etat IS NULL""",
+                      (int(declaration_id),))
+            commit_and_sync()
+            return True
+        except Exception as e:
+            logger.warning(f"cotis_declaration_autorisation_accorder : {e!r}")
+            return False
+
+
+def cotis_declaration_autorisation_paroisse_accorder(declaration_id,
+                                                     accorde_par=None):
+    """v7.19.0 — L'ACCORD DU RESPONSABLE PAROISSIAL (la DERNIÈRE porte) sur
+    la déclaration d'une mensuelle ou d'un abonnement adressée au diocèse :
+    pour un membre AVEC équipe, `autorisation2_etat` (« attente » armé par
+    l'accord de l'équipe) passe à « accordee » ; pour un membre SANS équipe,
+    `autorisation_etat` passe à « accordee » directement (la règle d'antan).
+    La déclaration parvient alors à la caisse du diocèse. Retourne True si
+    l'accord a été posé."""
+    _cotis_declarations_table()
+    with _verrou_db:
+        try:
+            _r = c.execute("""SELECT m.equipe_id
+                              FROM cotis_declarations d
+                              JOIN membres m ON d.membre_id=m.id
+                              WHERE d.id=? AND d.declare_le IS NOT NULL""",
+                           (int(declaration_id),)).fetchone()
+            if not _r:
+                return False
+            _col = ("autorisation2_etat"
+                    if (_r[0] is not None and int(_r[0]) > 0)
+                    else "autorisation_etat")
+            _col_le = ("autorisation2_le" if _col == "autorisation2_etat"
+                       else "autorisation_le")
+            _col_par = ("autorisation2_par" if _col == "autorisation2_etat"
+                        else "autorisation_par")
+            c.execute(f"""UPDATE cotis_declarations
+                          SET {_col}='accordee', {_col_le}=?,
+                              {_col_par}=?
+                          WHERE id=? AND declare_le IS NOT NULL
+                                AND {_col}='attente'""",
+                      (datetime.now().isoformat(timespec="seconds"),
+                       (str(accorde_par) if accorde_par else None),
+                       int(declaration_id)))
+            _apres = c.execute(
+                f"SELECT {_col} FROM cotis_declarations "
+                "WHERE id=?", (int(declaration_id),)).fetchone()
             commit_and_sync()
             return bool(_apres and _apres[0] == "accordee")
         except Exception as e:
-            logger.warning(f"cotis_declaration_autorisation_accorder : {e!r}")
+            logger.warning(
+                f"cotis_declaration_autorisation_paroisse_accorder : {e!r}")
             return False
 
 
@@ -6103,30 +6696,43 @@ def cotis_declaration_autorisation_refuser(declaration_id):
 
 def cotis_declaration_autorisations_attente(niveau, equipe_id=None,
                                             paroisse_id=None, annee_debut=None):
-    """v7.18.0 — LES DÉCLARATIONS DE LA MENSUELLE ET DE L'ABONNEMENT QUI
-    ATTENDENT L'AUTORISATION (lecture pure) — la part du bloc « ✋
-    Autorisations demandées » qui porte ces deux dus :
-      · niveau « equipe »  → déclarées à la trésorerie de la PAROISSE par
-        les membres de l'équipe ;
-      · niveau « paroisse » → déclarées à la trésorerie du DIOCÈSE par
-        les membres de la paroisse.
+    """v7.18.0 → v7.19.0 — LES DÉCLARATIONS DE LA MENSUELLE ET DE
+    L'ABONNEMENT QUI ATTENDENT UN ✋ DE LA CHAÎNE (lecture pure) — la part
+    du bloc « ✋ Autorisations demandées » qui porte ces deux dus :
+      · niveau « equipe »  → déclarées à la trésorerie de la PAROISSE
+        (règle 1) OU du DIOCÈSE (règle 2, première porte) par les membres
+        de l'équipe, autorisation d'équipe en attente ;
+      · niveau « paroisse » → déclarées à la trésorerie du DIOCÈSE par les
+        membres de la paroisse qui attendent SON ✋ : la seconde porte
+        armée (l'équipe a déjà accordé) ou la seule porte d'un membre
+        sans équipe.
     Chaque entrée : (id, membre_id, annee_debut, cible, montant,
     mois [liste], declare_le, declare_mode, declare_dest, nom, prenom,
-    matloc, equipe, paroisse_id, paroisse)."""
+    matloc, equipe, paroisse_id, paroisse, autorisation2_etat) — le 16ᵉ
+    champ dit si la porte paroissiale est armée."""
     _n = str(niveau or "").strip().lower()
     if _n not in ("equipe", "paroisse"):
         return []
-    _dest = "paroisse" if _n == "equipe" else "diocese"
-    _sql = """SELECT d.id, d.membre_id, d.annee_debut, d.cible, d.montant,
+    if _n == "equipe":
+        _clause_dest = "d.declare_dest IN ('paroisse','diocese')"
+        _clause_att = "d.autorisation_etat='attente'"
+    else:
+        _clause_dest = "d.declare_dest='diocese'"
+        _clause_att = ("((m.equipe_id IS NOT NULL AND d.autorisation_etat="
+                       "'accordee' AND d.autorisation2_etat='attente') "
+                       "OR (m.equipe_id IS NULL AND d.autorisation_etat="
+                       "'attente'))")
+    _sql = f"""SELECT d.id, d.membre_id, d.annee_debut, d.cible, d.montant,
                      d.mois, d.declare_le, d.declare_mode, d.declare_dest,
-                     m.nom, m.prenom, m.matloc, e.nom_equipe, p.id, p.nom
+                     m.nom, m.prenom, m.matloc, e.nom_equipe, p.id, p.nom,
+                     d.autorisation2_etat
               FROM cotis_declarations d
               JOIN membres m ON d.membre_id=m.id
               LEFT JOIN equipes e ON m.equipe_id=e.id
               LEFT JOIN paroisses p ON m.paroisse_id=p.id
               WHERE m.statut='actif' AND d.declare_le IS NOT NULL
-                    AND d.declare_dest=? AND d.autorisation_etat='attente'"""
-    _args = [_dest]
+                    AND {_clause_dest} AND {_clause_att}"""
+    _args = []
     if _n == "equipe" and equipe_id:
         _sql += " AND m.equipe_id=?"
         _args.append(int(equipe_id))
@@ -6147,7 +6753,7 @@ def cotis_declaration_autorisations_attente(niveau, equipe_id=None,
                 _mois = []
             _res.append((_r[0], _r[1], _r[2], _r[3], int(_r[4] or 0),
                          _mois or [], _r[6], _r[7], _r[8], _r[9], _r[10],
-                         _r[11], _r[12], _r[13], _r[14]))
+                         _r[11], _r[12], _r[13], _r[14], _r[15]))
         return _res
     except Exception as e:
         logger.warning(f"cotis_declaration_autorisations_attente : {e!r}")
@@ -6170,7 +6776,11 @@ def cotis_declarations_attente(dest="equipe", paroisse_id=None,
     v7.18.0 — LE BLOCAGE RÉEL : celles qui attendent encore l'accord du
     responsable direct (`autorisation_etat`='attente') ne parviennent PAS
     ici — la maison qui reçoit ne les voit qu'après son geste (ou d'antan,
-    état NULL, arrivées comme avant)."""
+    état NULL, arrivées comme avant).
+    v7.19.0 — LA CHAÎNE ENTIERE : celles qui attendent encore un ✋ sur
+    n'importe quelle porte (`autorisation_etat` ou `autorisation2_etat`
+    = 'attente') ne parviennent pas ici — la maison qui reçoit ne les voit
+    qu'après la chaîne complète."""
     _d = str(dest or "equipe").strip().lower()
     _clause_dest = ("(d.declare_dest IS NULL OR d.declare_dest='equipe')"
                     if _d == "equipe" else "d.declare_dest=?")
@@ -6183,7 +6793,8 @@ def cotis_declarations_attente(dest="equipe", paroisse_id=None,
                LEFT JOIN equipes e ON m.equipe_id=e.id
                LEFT JOIN paroisses p ON m.paroisse_id=p.id
                WHERE m.statut='actif' AND {_clause_dest}
-                     AND COALESCE(d.autorisation_etat,'')!='attente'"""
+                     AND COALESCE(d.autorisation_etat,'')!='attente'
+                     AND COALESCE(d.autorisation2_etat,'')!='attente'"""
     if paroisse_id:
         _sql += " AND m.paroisse_id=?"
         _args.append(int(paroisse_id))
@@ -6352,7 +6963,10 @@ def cotis_div_declarations_maison(dest, paroisse_id=None, annee_debut=None):
     v7.18.0 — LE BLOCAGE RÉEL : celles qui attendent encore l'accord du
     responsable direct (`autorisation_etat`='attente') ne parviennent PAS
     ici — la maison qui reçoit ne les voit qu'après son geste (ou
-    d'antan, état NULL, arrivées comme avant)."""
+    d'antan, état NULL, arrivées comme avant).
+    v7.19.0 — LA CHAÎNE ENTIERE : celles qui attendent encore un ✋ sur
+    n'importe quelle porte (`autorisation_etat` ou `autorisation2_etat`
+    = 'attente') ne parviennent pas ici."""
     _d = str(dest or "").strip().lower()
     if _d not in _COTIS_DEST_CODES:
         return []
@@ -6368,6 +6982,7 @@ def cotis_div_declarations_maison(dest, paroisse_id=None, annee_debut=None):
                WHERE m.statut='actif' AND d.regle_le IS NULL
                      AND d.declare_le IS NOT NULL AND d.declare_dest=?
                      AND COALESCE(d.autorisation_etat,'')!='attente'
+                     AND COALESCE(d.autorisation2_etat,'')!='attente'
                      AND {COTIS_DIV_CHOIX_VIVANT_SQL}"""
     if paroisse_id:
         _sql += " AND m.paroisse_id=?"
@@ -6461,7 +7076,7 @@ def cotis_div_lignes(membre_id, annee_debut, type_cotisation=None):
     (id, type_cotisation, montant, date_versement, mode_paiement,
     enregistre_par, origine, precision, regle_le, destination,
     type_expedition, echeance, declare_le, declare_mode, declare_dest,
-    autorisation_etat)
+    autorisation_etat, autorisation2_etat)
     — v7.16.0 : la précision (le nom libre de la cotisation) voyage avec
     chaque ligne, None si absente. v7.16.1 : `regle_le` (None = ⏳ à
     régler) en 9ᵉ champ. v7.16.4 : `destination` (None = les lignes
@@ -6469,12 +7084,14 @@ def cotis_div_lignes(membre_id, annee_debut, type_cotisation=None):
     obligatoire), l'échéance des « à choix », puis la déclaration du
     membre (instant, mode, « Reçu par ») en 11ᵉ à 15ᵉ champs.
     v7.18.0 : l'état de l'autorisation (« attente », « accordee » ou
-    None) en 16ᵉ champ — le membre le relit dans son état."""
+    None) en 16ᵉ champ — le membre le relit dans son état.
+    v7.19.0 : l'état de la SECONDE porte (la chaîne vers le diocèse) en
+    17ᵉ champ — None tant que l'équipe n'a pas accordé."""
     _sql = """SELECT id, type_cotisation, montant, date_versement,
                      mode_paiement, enregistre_par, origine, precision,
                      regle_le, destination, type_expedition, echeance,
                      declare_le, declare_mode, declare_dest,
-                     autorisation_etat
+                     autorisation_etat, autorisation2_etat
               FROM cotisations_diverses
               WHERE membre_id=? AND annee_debut=?"""
     _args = [membre_id, annee_debut]
