@@ -183,7 +183,7 @@ from mysteres import get_mysteres_du_jour, COULEURS_TYPES, MYSTERES, get_mystere
 # v7.9.8 — UNE SEULE version pour TOUTE la vue : la carte d'accueil affichait
 # encore « v7.6 » (jamais suivie à chaque livraison) — désormais la carte et
 # le pied de page lisent la MÊME constante, mise à jour à chaque version.
-_VERSION_APPLI = "v7.18.3"
+_VERSION_APPLI = "v7.19.0"
 
 # v7.9.9 — la page Facebook du Mouvement / du diocèse : renseignée, l'icône
 # apparaît dans la barre de copyright du pied de page (même disposition que
@@ -198,7 +198,7 @@ LIEN_FACEBOOK = ""
 # la vidéo reste disponible à la demande), avec le lecteur incorporé et un
 # lien d'ouverture. Mettre "" dans la constante pour retirer la carte d'un
 # seul geste, sans toucher au reste.
-LIEN_YOUTUBE_VIDÉO_A_LA_DEMANDE = "https://www.youtube.com/watch?v=lfQkOIukZME&list=RDKf_ErCeNmAs&index=23"
+LIEN_YOUTUBE_VIDÉO_A_LA_DEMANDE = "https://www.youtube.com/watch?v=hYv04JVIALI&list=RDhYv04JVIALI&start_radio=1"
 
 # v7.9.19 — L'ADRESSE DE LA CHAÎNE YOUTUBE (demande : « le lien de la
 # chaîne youtube.com à ajouter comme adresse dans le pied de page ») :
@@ -5356,24 +5356,34 @@ def _dues_expeditions_membre(_lignes):
     return _dues
 
 
-def _suite_declaration_membre(dest_code, aut_etat):
-    """v7.18.0 — LA SUITE DU BADGE AMBRE du membre, au mot juste selon la
-    destination et l'état de l'autorisation : chez sa maison, le mot
-    d'antan ; au-delà, l'autorisation du responsable direct se dit —
-    attendue (« ⏳ »), accordée (« ✋ »), ou d'antan sans état."""
+def _suite_declaration_membre(dest_code, aut_etat, aut2_etat=None):
+    """v7.18.0 → v7.19.0 — LA SUITE DU BADGE AMBRE du membre, au mot juste
+    selon la destination et l'état de la CHAÎNE d'autorisation : chez sa
+    maison, le mot d'antan ; au-delà, les autorisations se disent dans
+    leur ordre — l'équipe d'abord (« ⏳ »), puis le responsable paroissial
+    (vers le diocèse, la porte armée « ⏳ »), puis l'accord complet (« ✋ »),
+    ou d'antan sans état."""
     _d = str(dest_code or "").strip().lower()
     _a = str(aut_etat or "").strip().lower()
-    if _d in ("paroisse", "diocese"):
-        _caisse = ("la caisse de la paroisse" if _d == "paroisse"
-                   else "la caisse du diocèse")
+    _a2 = str(aut2_etat or "").strip().lower()
+    if _d == "paroisse":
         if _a == "attente":
-            _qui = ("ta responsable d'équipe" if _d == "paroisse"
-                    else "le responsable de ta paroisse")
-            return (f" — ⏳ l'autorisation de {_qui} attend : "
-                    f"{_caisse} confirmera après son ✋")
+            return (" — ⏳ l'autorisation de ta responsable d'équipe attend : "
+                    "la caisse de la paroisse confirmera après son ✋")
         if _a == "accordee":
-            return f" — ✋ autorisée : {_caisse} confirmera"
-        return f" — {_caisse} confirme"
+            return " — ✋ autorisée : la caisse de la paroisse confirmera"
+        return " — la caisse de la paroisse confirme"
+    if _d == "diocese":
+        if _a == "attente":
+            return (" — ⏳ l'autorisation de ta responsable d'équipe attend : "
+                    "le responsable de ta paroisse puis la caisse du "
+                    "diocèse suivront après")
+        if _a == "accordee" and _a2 == "attente":
+            return (" — ⏳ l'autorisation du responsable de ta paroisse "
+                    "attend : la caisse du diocèse confirmera après son ✋")
+        if _a == "accordee":
+            return " — ✋ autorisée : la caisse du diocèse confirmera"
+        return " — la caisse du diocèse confirme"
     return " — ta responsable d'équipe confirme"
 
 
@@ -5478,9 +5488,11 @@ def _etat_cotisations_membre(membre, _du=None):
                 _dest_decl = (cotis_destination_label(_l[14])
                               if (len(_l) > 14 and _l[14]) else None)
                 # v7.18.0 — la suite dit l'autorisation au mot juste
+                # v7.19.0 — la chaîne entière (les deux portes) voyage
                 _suite_l = _suite_declaration_membre(
                     _l[14] if len(_l) > 14 else None,
-                    _l[15] if len(_l) > 15 else None)
+                    _l[15] if len(_l) > 15 else None,
+                    _l[16] if len(_l) > 16 else None)
                 st.markdown(
                     "<span style='font-size:0.8rem; color:#8a6d1a;"
                     " background:#fff8e1; border:1px solid #ffe082;"
@@ -5551,9 +5563,11 @@ def _etat_cotisations_membre(membre, _du=None):
                 _mois_decl_m = _fr_liste([_mois_lbls_z1.get(_m, str(_m))
                                           for _m in _decl_mens["mois"]])
                 # v7.18.0 — la suite dit l'autorisation au mot juste
+                # v7.19.0 — la chaîne entière (les deux portes) voyage
                 _suite_m = _suite_declaration_membre(
                     _decl_mens.get("declare_dest"),
-                    _decl_mens.get("autorisation_etat"))
+                    _decl_mens.get("autorisation_etat"),
+                    _decl_mens.get("autorisation2_etat"))
                 st.markdown(
                     "<span style='font-size:0.8rem; color:#8a6d1a;"
                     " background:#fff8e1; border:1px solid #ffe082;"
@@ -5642,9 +5656,11 @@ def _etat_cotisations_membre(membre, _du=None):
                     _decl_abo["declare_dest"])
                     if _decl_abo["declare_dest"] else None)
                 # v7.18.0 — la suite dit l'autorisation au mot juste
+                # v7.19.0 — la chaîne entière (les deux portes) voyage
                 _suite_a = _suite_declaration_membre(
                     _decl_abo.get("declare_dest"),
-                    _decl_abo.get("autorisation_etat"))
+                    _decl_abo.get("autorisation_etat"),
+                    _decl_abo.get("autorisation2_etat"))
                 st.markdown(
                     "<span style='font-size:0.8rem; color:#8a6d1a;"
                     " background:#fff8e1; border:1px solid #ffe082;"
@@ -6001,8 +6017,9 @@ def _panneau_declaration_membre(membre):
                                       "(espèces ou Wave), ⛪ la paroisse avec "
                                       "l'accord de ton responsable d'équipe "
                                       "(espèces ou Wave), 🏘️ le diocèse avec "
-                                      "l'accord du responsable paroissial "
-                                      "(Wave).")
+                                      "l'accord de ton responsable d'équipe "
+                                      "puis celui du responsable de ta "
+                                      "paroisse (Wave).")
         _pc1, _pc2 = st.columns(2)
         with _pc1:
             if st.button("📮 Déclarer mon versement", key="cotis_decl_go_cible",
@@ -6030,12 +6047,18 @@ def _panneau_declaration_membre(membre):
                     # v7.18.0 — LE MOT JUSTE : au-delà de ta maison, la
                     # déclaration attend l'accord du responsable direct
                     # avant d'arriver à la caisse qui reçoit.
-                    _aut_niv = cotis_autorisation_requise(
+                    # v7.19.0 — LA CHAÎNE : chaque porte se dit dans son
+                    # ordre — l'équipe d'abord, puis la paroisse (diocèse).
+                    _chaine_c = cotis_autorisation_requise(
                         _dest_code, membre[10], membre[11])
-                    if _aut_niv:
-                        _qui = ("ta responsable d'équipe"
-                                if _aut_niv == "equipe"
-                                else "le responsable de ta paroisse")
+                    if _chaine_c:
+                        _etapes_c = []
+                        if "equipe" in _chaine_c:
+                            _etapes_c.append("ta responsable d'équipe")
+                        if "paroisse" in _chaine_c:
+                            _etapes_c.append("le responsable de ta paroisse")
+                        _qui_c = (" ; puis ".join(
+                            ["l'autorisation de " + _q for _q in _etapes_c]))
                         _caisse = ("la caisse de la paroisse"
                                    if _dest_code == "paroisse"
                                    else "la caisse du diocèse")
@@ -6044,8 +6067,8 @@ def _panneau_declaration_membre(membre):
                                         if _cible == "mensuelle"
                                         else "déclaration d'abonnement est posée")
                             + " à " + _caisse + " — elle attend d'abord "
-                            "l'autorisation de " + _qui + " : une fois "
-                            "accordée, " + _caisse + " confirmera.")
+                            + _qui_c + " : une fois les accords posés, "
+                            + _caisse + " confirmera.")
                     else:
                         st.session_state['cotis_decl_flash'] = (
                             ("🕊️ Ta mensuelle est déclarée — ta trésorerie la "
@@ -6108,7 +6131,8 @@ def _panneau_declaration_membre(membre):
                                   "(espèces ou Wave), ⛪ la paroisse avec "
                                   "l'accord de ton responsable d'équipe "
                                   "(espèces ou Wave), 🏘️ le diocèse avec "
-                                  "l'accord du responsable paroissial "
+                                  "l'accord de ton responsable d'équipe puis "
+                                  "celui du responsable de ta paroisse "
                                   "(Wave).")
     _pc1, _pc2 = st.columns(2)
     with _pc1:
@@ -6131,20 +6155,26 @@ def _panneau_declaration_membre(membre):
                 # v7.18.0 — LE MOT JUSTE : au-delà de ta maison, la
                 # déclaration attend l'accord du responsable direct avant
                 # d'arriver à la caisse qui reçoit.
-                _aut_niv = cotis_autorisation_requise(
+                # v7.19.0 — LA CHAÎNE : chaque porte se dit dans son ordre —
+                # l'équipe d'abord, puis la paroisse (diocèse).
+                _chaine_n = cotis_autorisation_requise(
                     _dest_code, membre[10], membre[11])
-                if _aut_niv:
-                    _qui = ("ta responsable d'équipe"
-                            if _aut_niv == "equipe"
-                            else "le responsable de ta paroisse")
-                    _caisse = ("la caisse de la paroisse"
-                               if _dest_code == "paroisse"
-                               else "la caisse du diocèse")
+                if _chaine_n:
+                    _etapes_n = []
+                    if "equipe" in _chaine_n:
+                        _etapes_n.append("ta responsable d'équipe")
+                    if "paroisse" in _chaine_n:
+                        _etapes_n.append("le responsable de ta paroisse")
+                    _qui_n = " ; puis ".join(
+                        ["l'autorisation de " + _q for _q in _etapes_n])
+                    _caisse_n = ("la caisse de la paroisse"
+                                 if _dest_code == "paroisse"
+                                 else "la caisse du diocèse")
                     st.session_state['cotis_decl_flash'] = (
-                        "🕊️ Ton versement est déclaré à " + _caisse
+                        "🕊️ Ton versement est déclaré à " + _caisse_n
                         + f" ({_ok_n} ligne{_plur}) — il attend d'abord "
-                        "l'autorisation de " + _qui + " : une fois accordée, "
-                        + _caisse + " confirmera.")
+                        + _qui_n + " : une fois les accords posés, "
+                        + _caisse_n + " confirmera.")
                 else:
                     st.session_state['cotis_decl_flash'] = (
                         "🕊️ Ton versement est déclaré — ta responsable d'équipe "
