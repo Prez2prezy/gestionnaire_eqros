@@ -37,6 +37,9 @@ from database import (c, commit_and_sync, safe_migrate,
                       cotis_div_parametres_lire, cotis_div_parametres_ecrire,
                       # v7.16.7 — le suivi de près de la caisse (lecture pure)
                       cotis_div_declarations_maison, cotis_declarations_attente,
+                      # v7.19.0 — les versements d'équipes qui attendent la
+                      # maison (après le ✋ paroissial, la règle 3)
+                      cotis_ve_declarations_attente,
                       # v7.17.0 — LE LIVRE DES REPORTS DU DIOCÈSE (lecture pure)
                       cotis_reports_abo_livre, cotis_arrieres_annee)
 from services import (hash_password, generer_mot_de_passe, safe_date, afficher_situation,
@@ -1419,7 +1422,10 @@ def show_diocese():
                                                         annee_debut=_annee_dio_ca)
         _att_dio_cibles = cotis_declarations_attente(dest="diocese",
                                                      annee_debut=_annee_dio_ca)
-        _n_dio_att = len(_att_dio_lignes) + len(_att_dio_cibles)
+        # v7.19.0 — les versements des équipes parvenus après le ✋ paroissial
+        _att_dio_ve = cotis_ve_declarations_attente(dest="diocese",
+                                                    annee_debut=_annee_dio_ca)
+        _n_dio_att = len(_att_dio_lignes) + len(_att_dio_cibles) + len(_att_dio_ve)
         _n_dio_recus = c.execute("""SELECT
                 (SELECT COUNT(*) FROM cotisations_diverses d
                  JOIN membres m ON d.membre_id=m.id
