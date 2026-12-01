@@ -3275,7 +3275,9 @@ def maison_versement(dest_code, titre, annee, paroisse_id=None,
                           cotis_declaration_confirmer_mensuelle,
                           cotis_declaration_confirmer_abonnement,
                           cotis_declaration_retirer,
-                          cotis_destination_label, COTIS_DESTINATIONS)
+                          cotis_destination_label, COTIS_DESTINATIONS,
+                          cotis_ve_declarations_attente, cotis_ve_confirmer,
+                          cotis_ve_annuler, cotis_ve_reglees_recentes)
     _lbl_maison = cotis_destination_label(dest_code) or "Trésorerie"
     _modes_lbls = {"especes": "💵 Espèces", "wave": "🌊 Wave",
                    "orange_money": "📱 Orange Money", "mtn_momo": "🟡 MTN MoMo",
@@ -3298,11 +3300,19 @@ def maison_versement(dest_code, titre, annee, paroisse_id=None,
                "à l'autre maison se confirment dans leur caisse à elles.")
     # v7.16.8 — LA NOTE DE LA MAISON (omise jusqu'ici) : le chemin des fonds,
     # posé là où la confirmation se fait — chez le trésorier qui confirme.
+    # v7.19.0 — LES ADDITIFS DES TRÉSORERIES : la règle se déplie en trois
+    # gestes, celle des membres qui s'enchaîne (équipe → paroisse) et celle
+    # des équipes (le ✋ du responsable paroissial).
     st.info("💡 **La note de la maison** — un membre paie directement à la "
             "trésorerie de son équipe ; une équipe paie directement à la "
             "trésorerie de sa paroisse ; une paroisse paie directement à la "
-            "trésorerie de son diocèse. Un paiement au-delà de son entité "
-            "supérieure nécessite une autorisation de son responsable direct.")
+            "trésorerie de son diocèse. Un paiement au-delà de son supérieur "
+            "hiérarchique nécessite l'autorisation de ce dernier : "
+            "un membre qui verse à sa paroisse attend le ✋ de son "
+            "responsable d'équipe ; un membre qui verse à son diocèse attend "
+            "le ✋ de son responsable d'équipe puis celui du responsable de "
+            "sa paroisse ; une équipe qui verse à son diocèse attend le ✋ du "
+            "responsable de sa paroisse.")
 
     _lignes_decl = cotis_div_declarations_maison(dest_code,
                                                  paroisse_id=paroisse_id,
@@ -3310,6 +3320,14 @@ def maison_versement(dest_code, titre, annee, paroisse_id=None,
     _decls_ma = cotis_declarations_attente(dest=dest_code,
                                            paroisse_id=paroisse_id,
                                            annee_debut=annee)
+    # v7.19.0 — LES VERSEMENTS D'ÉQUIPES ADRESSÉS ICI (la règle 3 et le
+    # direct paroissial) : la maison qui reçoit ne les voit qu'après la
+    # chaîne d'autorisation complète.
+    _vers_eq = cotis_ve_declarations_attente(
+        dest=dest_code,
+        paroisse_id=(paroisse_id if dest_code == "paroisse" else None),
+        annee_debut=annee)
+    _vers_eq_regles = cotis_ve_reglees_recentes(dest_code)
 
     # ── LE REFUS EN DEUX TEMPS (ligne ou cible) ──────────────────────────
     if st.session_state.get(f'{key_prefix}_refus_id'):
@@ -3531,6 +3549,96 @@ def maison_versement(dest_code, titre, annee, paroisse_id=None,
         else:
             del st.session_state[f'{key_prefix}_declma_id']
 
+    # ── v7.19.0 — LE REFUS D'UN VERSEMENT D'ÉQUIPE (en deux temps) ───────
+    if st.session_state.get(f'{key_prefix}_ve_refus_id'):
+        _ve_r = next((_v for _v in _vers_eq
+                      if _v[0] == st.session_state[f'{key_prefix}_ve_refus_id']),
+                     None)
+        if _ve_r:
+            _lbl_ve_r = (f"{cotis_destination_label(_ve_r[6]) or _ve_r[6]}"
+                         if dest_code != (_ve_r[6] or "") else _lbl_maison)
+            st.warning(f"🕊️ Refuser le versement déclaré par l'équipe "
+                       f"**{_ve_r[9]}** — {_lbl_ve_r}"
+                       + (f" — {_ve_r[4]}" if _ve_r[4] else "")
+                       + f" · {_fr(_ve_r[3])} FCFA du {_ve_r[7] or '?'} ? "
+                       "La déclaration s'efface et l'équipe peut déclarer "
+                       "à nouveau.")
+            _rv1, _rv2 = st.columns(2)
+            with _rv1:
+                if st.button("✔️ Oui, refuser ce versement",
+                             key=f"{key_prefix}_ve_refus_ok"):
+                    cotis_ve_annuler(
+                        st.session_state[f'{key_prefix}_ve_refus_id'])
+                    del st.session_state[f'{key_prefix}_ve_refus_id']
+                    st.session_state[f'{key_prefix}_flash'] = (
+                        "🕊️ Versement d'équipe refusé — la déclaration "
+                        "s'efface, le trésorier peut déclarer à nouveau.")
+                    st.rerun()
+            with _rv2:
+                if st.button("✖ Annuler",
+                             key=f"{key_prefix}_ve_refus_non"):
+                    del st.session_state[f'{key_prefix}_ve_refus_id']
+                    st.rerun()
+        else:
+            del st.session_state[f'{key_prefix}_ve_refus_id']
+
+    # ── v7.19.0 — LA CONFIRMATION OUVERTE D'UN VERSEMENT D'ÉQUIPE ────────
+    if st.session_state.get(f'{key_prefix}_ve_id'):
+        _ve_c = next((_v for _v in _vers_eq
+                      if _v[0] == st.session_state[f'{key_prefix}_ve_id']),
+                     None)
+        if _ve_c:
+            _lbl_ve_c = cotis_destination_label(dest_code) or _lbl_maison
+            st.info(f"🕊️ L'équipe **{_ve_c[9]}** déclare avoir versé à "
+                    f"{_lbl_ve_c}"
+                    + (f" — {_ve_c[4]}" if _ve_c[4] else "")
+                    + f" · {_fr(_ve_c[3])} FCFA du {_ve_c[7] or '?'} "
+                    f"({_modes_lbls.get(_ve_c[5] or '', _ve_c[5] or '—')}). "
+                    "Vérifie et confirme : le formulaire arrive prérempli "
+                    "avec sa déclaration.")
+            with st.form(f"{key_prefix}_ve_form"):
+                _modes_ve = list(_modes_lbls.values())
+                _idx_mode_ve = (list(_modes_ve).index(
+                    _modes_lbls[_ve_c[5]]) if _ve_c[5] in _modes_lbls else 0)
+                _mode_ve = st.selectbox("Mode de paiement", _modes_ve,
+                                        index=_idx_mode_ve,
+                                        key=f"{key_prefix}_ve_mode")
+                _dests_ve = list(_dest_lbls.keys())
+                _lbl_maison_ve = (cotis_destination_label(dest_code)
+                                  or _lbl_maison)
+                _idx_dest_ve = (list(_dests_ve).index(_lbl_maison_ve)
+                                if _lbl_maison_ve in _dests_ve else 0)
+                _dest_ve = st.selectbox("Reçu par", _dests_ve,
+                                        index=_idx_dest_ve,
+                                        key=f"{key_prefix}_ve_dest",
+                                        help="Là où le versement a été reçu.")
+                if st.form_submit_button("💾 Noter le versement",
+                                         key=f"{key_prefix}_ve_go",
+                                         help="La déclaration de l'équipe "
+                                              "passe réglée — le trésorier "
+                                              "la voit aussitôt ✅."):
+                    _mode_code_ve = ({v: k for k, v in _modes_lbls.items()}
+                                     [_mode_ve])
+                    if cotis_ve_confirmer(
+                            st.session_state[f'{key_prefix}_ve_id'],
+                            _mode_code_ve,
+                            regle_par=st.session_state.get('username'),
+                            destination=_dest_lbls[_dest_ve]):
+                        st.session_state[f'{key_prefix}_flash'] = (
+                            f"Versement de l'équipe {_ve_c[9]} réglé — le "
+                            "trésorier la voit aussitôt ✅ à jour.")
+                    else:
+                        st.session_state[f'{key_prefix}_flash'] = (
+                            "Le règlement n'a pas pu être posé — réessaie.")
+                    del st.session_state[f'{key_prefix}_ve_id']
+                    st.rerun()
+            if st.button("✖ Ne rien régler pour l'instant",
+                         key=f"{key_prefix}_ve_ann"):
+                del st.session_state[f'{key_prefix}_ve_id']
+                st.rerun()
+        else:
+            del st.session_state[f'{key_prefix}_ve_id']
+
     # ── LE MOT DE LA MAISON (flash) ──────────────────────────────────────
     if st.session_state.get(f'{key_prefix}_flash'):
         st.success(st.session_state[f'{key_prefix}_flash'])
@@ -3599,6 +3707,62 @@ def maison_versement(dest_code, titre, annee, paroisse_id=None,
                                       "« ⏳ à régler » paisible."):
                         st.session_state[f'{key_prefix}_declma_refus_id'] = _d_ma[0]
                         st.rerun()
+
+    # ── v7.19.0 — LES VERSEMENTS DES ÉQUIPES ADRESSÉS ICI (la règle 3 et
+    #    le direct paroissial) : la déclaration du trésorier d'équipe
+    #    parvenue chez SA maison — confirmée ou refusée à son geste. ─────
+    st.markdown(f"#### 💼 Versements des équipes — {len(_vers_eq):02d} "
+                "déclaration(s)")
+    if not _vers_eq:
+        st.success("🎉 Rien en attente ici — aucun versement d'équipe "
+                   f"adressé à « {_lbl_maison} » pour cette année.")
+    for _v_eq in _vers_eq:
+        (_id_ve, _eqid_ve, _an_ve, _mont_ve, _prec_ve, _mode_ve, _dest_ve,
+         _decl_ve, _decl_par_ve, _nom_eq_ve, _pid_ve) = _v_eq
+        _seg_par_ve = ""
+        if dest_code == "diocese":
+            _par_ve_nom = c.execute("SELECT nom FROM paroisses WHERE id=?",
+                                    (_pid_ve,)).fetchone()
+            if _pid_ve:
+                _nom_par_ve = (_par_ve_nom[0] if (_par_ve_nom and _par_ve_nom[0])
+                               else "—")
+                _seg_par_ve = f" · paroisse {_nom_par_ve}"
+        _lcol_ve, _xcol_ve = st.columns([7, 1])
+        with _lcol_ve:
+            st.warning(f"🕊️ L'équipe **{_nom_eq_ve}** déclare avoir versé à "
+                       f"{cotis_destination_label(_dest_ve) or _dest_ve}"
+                       + (f" — {_prec_ve}" if _prec_ve else "")
+                       + f" · {_fr(_mont_ve)} FCFA du {_decl_ve or '?'} · "
+                       f"{_modes_lbls.get(_mode_ve or '', _mode_ve or '—')}"
+                       + _seg_par_ve)
+        with _xcol_ve:
+            _bv1, _bv2 = st.columns(2)
+            with _bv1:
+                if st.button("✅", key=f"{key_prefix}_ve_go_{_id_ve}",
+                             help="Confirmer ce versement — le formulaire "
+                                  "arrive prérempli avec la déclaration de "
+                                  "l'équipe."):
+                    st.session_state[f'{key_prefix}_ve_id'] = _id_ve
+                    st.rerun()
+            with _bv2:
+                if st.button("✖", key=f"{key_prefix}_ve_ref_{_id_ve}",
+                             help="Refuser ce versement (avec confirmation) "
+                                  "— la déclaration s'efface et l'équipe "
+                                  "peut déclarer à nouveau."):
+                    st.session_state[f'{key_prefix}_ve_refus_id'] = _id_ve
+                    st.rerun()
+    if _vers_eq_regles:
+        st.caption("🕊️ Versements d'équipes réglés ici ces dernières "
+                   "72 heures :")
+        for _vr_eq in _vers_eq_regles:
+            st.markdown(
+                f"<span style='font-size:0.8rem; color:#1b5e20;'>"
+                f"{str(_vr_eq[5] or '')[:16].replace('T', ' à ')} · équipe "
+                f"{_vr_eq[9]}"
+                + (f" — {_vr_eq[2]}" if _vr_eq[2] else "")
+                + f" · {_fr(_vr_eq[1])} FCFA · "
+                f"{_modes_lbls.get(_vr_eq[3] or '', _vr_eq[3] or '—')} ✅"
+                "</span>", unsafe_allow_html=True)
 
     # ── LES VERSEMENTS RÉGLÉS ICI (les dernières 24 heures — trois jours
     #    sous les yeux, la fenêtre reste de trois jours) ─────────────────
