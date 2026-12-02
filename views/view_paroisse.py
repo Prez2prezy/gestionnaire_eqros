@@ -23,16 +23,23 @@ from database import (c, commit_and_sync, verifier_reparer_intentions,
                       # v7.17.0 — LES CONTRÔLES DU RESPONSABLE (lecture pure) :
                       # le livre des reports de ses équipes, les arriérés
                       cotis_reports_abo_livre, cotis_arrieres_annee,
-                      # v7.18.0 — L'AUTORISATION EN GESTE BLOQUANT : les
+                      # v7.18.0 → v7.19.0 — L'AUTORISATION EN GESTE BLOQUANT : les
                       # déclarations de SES membres adressées à la trésorerie
-                      # du diocèse attendent SON accord (le responsable
-                      # paroissial est le responsable direct du passage)
+                      # du diocèse attendent SON ✋ — après celui de l'équipe
+                      # pour un membre avec équipe (la chaîne des additifs)
+                      # ou d'emblée pour un membre sans équipe
                       cotis_div_autorisations_attente,
-                      cotis_div_autorisation_accorder,
+                      cotis_div_autorisation_paroisse_accorder,
                       cotis_div_autorisation_refuser,
                       cotis_declaration_autorisations_attente,
-                      cotis_declaration_autorisation_accorder,
+                      cotis_declaration_autorisation_paroisse_accorder,
                       cotis_declaration_autorisation_refuser,
+                      # v7.19.0 — LE VERSEMENT DÉCLARÉ PAR UNE ÉQUIPE (la
+                      # règle 3) : vers le diocèse, le ✋ du responsable
+                      # paroissial ouvre la route vers la caisse du diocèse
+                      cotis_ve_autorisations_attente,
+                      cotis_ve_autorisation_accorder,
+                      cotis_ve_autorisation_refuser,
                       cotis_div_type_label)
 from services import (hash_password, generer_mot_de_passe, sauvegarder_photo, supprimer_photo,
                       archiver_membre, safe_date, afficher_situation, sans_accents, 
@@ -562,8 +569,15 @@ def show_paroisse():
         return
     nom_p = p_info[0]
     
-    _rubriques_par = ["🏘️ Ma paroisse", "👥 Mes équipes", "👤 Membres", "📊 Statistiques",
-                      "💼 Ressources", "📌 Suivi", "💬 WhatsApp", "📥 Export Excel", "📦 Archives"]
+    # v7.20.0 — LA NOUVELLE NAVIGATION PAROISSE (la disposition demandée) :
+    # « 👤 Membres » quitte le menu (les listes se lisent dans « 👥 Mes
+    # équipes », la saisie des membres reste dans la maison d'équipe,
+    # « 👤 Mes membres ») ; « 📌 Suivi » monte avant « 💼 Ressources » ;
+    # « 📊 Statistiques » glisse derrière « 📥 Export Excel », juste avant
+    # « 📦 Archives ». La mémoire des sessions suit : l'ancienne rubrique
+    # ramène à la salle des équipes.
+    _rubriques_par = ["🏘️ Ma paroisse", "👥 Mes équipes", "📌 Suivi", "💼 Ressources",
+                      "💬 WhatsApp", "📥 Export Excel", "📊 Statistiques", "📦 Archives"]
     # v7.16.7 — LES CAISSES HORS DES ENTITÉS + RESSOURCES : la rubrique
     # « 💼 Caisse de la paroisse » QUITTE le menu (les trésoreries
     # existent en-dehors des entités, à la manière de la cellule de
@@ -573,7 +587,8 @@ def show_paroisse():
     # suit : l'ancien nom porte le nouveau, l'ancienne caisse ramène à
     # l'accueil de la paroisse.
     _nouveaux_noms_par = {"📅 Abonnements": "💼 Ressources",
-                          "💼 Caisse de la paroisse": "🏘️ Ma paroisse"}
+                          "💼 Caisse de la paroisse": "🏘️ Ma paroisse",
+                          "👤 Membres": "👥 Mes équipes"}
     if st.session_state.get("nav_par") in _nouveaux_noms_par:
         st.session_state["nav_par"] = _nouveaux_noms_par[st.session_state["nav_par"]]
     if "nav_par" in st.session_state and st.session_state["nav_par"] not in _rubriques_par:
@@ -738,11 +753,13 @@ def show_paroisse():
         gestion_maintenance_site()
 
     elif menu == "👥 Mes équipes":
-        # v7.9.9 — le titre ne compte que les équipes (à la demande) :
-        # « 👥 Équipes de {paroisse} — N équipe(s) » (les membres se lisent
-        # paroisse par paroisse, équipe par équipe, dans les listes).
+        # v7.9.9 — le titre compte les équipes ; v7.20.0 — il porte aussi
+        # l'effectif de la paroisse (la demande) : « 👥 Équipes de {paroisse}
+        # — N équipe(s) — M équipier(s) ». Les membres se lisent toujours
+        # paroisse par paroisse, équipe par équipe, dans les listes.
         _n_eq = c.execute("SELECT COUNT(*) FROM equipes WHERE paroisse_id=?", (pid,)).fetchone()[0]
-        st.markdown(f'<h2 style="color:#1A237E;">👥 Équipes de {nom_p} — {_n_eq} équipe(s)</h2>',
+        _n_mbr_par = c.execute("SELECT COUNT(*) FROM membres WHERE paroisse_id=? AND statut='actif'", (pid,)).fetchone()[0]
+        st.markdown(f'<h2 style="color:#1A237E;">👥 Équipes de {nom_p} — {_n_eq} équipe(s) — {_n_mbr_par} équipier(s)</h2>',
                     unsafe_allow_html=True)
         if st.button("➕ Créer une équipe"): st.session_state['show_eq_form'] = True
         if st.session_state.get('show_eq_form'):
@@ -817,15 +834,17 @@ def show_paroisse():
                     # v7.16.3 — LE 💼 TRÉSORIER DE LA CAISSE (dossier c, le GO) :
                     # un second accès pour l'équipe, qui n'ouvre QUE la
                     # trésorerie — la caisse sans le reste du Gestionnaire,
-                    # à la manière du compte de la cellule communication. La
-                    # paroisse désigne, réinitialise ou retire ; l'équipe voit
-                    # qui tient sa caisse ; le fidèle ne change de rien.
+                    # à la manière du compte de la cellule communication.
+                    # v7.20.0 — LA DÉSIGNATION DÉMÉNAGE : le geste « 💼 Désigner
+                    # un trésorier » vit désormais dans « 👥 Mon équipe » du rôle
+                    # équipe, en lieu et place de la carte « pas encore désigné ».
+                    # La paroisse garde la vue du compte et le retrait de l'accès.
                     _tres_par = c.execute("SELECT id, username FROM utilisateurs WHERE equipe_id=? AND role='tresorier'", (eq_id,)).fetchone()
                     if _tres_par:
                         st.code(f"💼 Trésorerie : {_tres_par[1]}")
                         if st.session_state.get(f'confirm_tres_{eq_id}'):
                             st.caption("⚠️ Le titulaire de cet accès perdra l'entrée à la trésorerie. "
-                                       "Le compte se rouvre en un geste, si la paroisse le souhaite.")
+                                       "Le compte se rouvre en un geste, si l'équipe le souhaite.")
                             _ct1, _ct2 = st.columns(2)
                             if _ct1.button("🗑️ Oui, retirer l'accès", key=f"del_tres_go_{eq_id}", type="primary"):
                                 c.execute("DELETE FROM utilisateurs WHERE id=?", (_tres_par[0],))
@@ -849,37 +868,7 @@ def show_paroisse():
                             commit_and_sync()
                             st.session_state[f'pwd_tres_{eq_id}'] = _np
                             st.rerun()
-                    elif st.session_state.get(f'form_tres_{eq_id}'):
-                        _user_eq = user_info[0] if user_info else f"tresorier_{eq_id}"
-                        with st.form(f"form_tresorier_{eq_id}"):
-                            _nom_tres = st.text_input("Identifiant du trésorier", value=f"{_user_eq}-tres", key=f"tres_user_{eq_id}")
-                            _mdp_tres = st.text_input("Mot de passe (laisser vide → généré automatiquement)", type="password", key=f"tres_pwd_{eq_id}")
-                            _ft1, _ft2 = st.columns(2)
-                            if _ft1.form_submit_button("💼 Créer le compte Trésorier", use_container_width=True,
-                                                       key=f"tres_go_{eq_id}"):
-                                _ident_t = (_nom_tres or "").strip()
-                                if not _ident_t:
-                                    st.error("❌ L'identifiant du trésorier est obligatoire.")
-                                elif c.execute("SELECT id FROM utilisateurs WHERE username=?", (_ident_t,)).fetchone():
-                                    st.error("❌ Cet identifiant existe déjà.")
-                                else:
-                                    _mdp_final_t = (_mdp_tres or "").strip() or generer_mot_de_passe()
-                                    c.execute("INSERT INTO utilisateurs (username, password, role, paroisse_id, equipe_id) VALUES (?,?,?,?,?)",
-                                              (_ident_t, hash_password(_mdp_final_t), "tresorier", pid, eq_id))
-                                    commit_and_sync()
-                                    st.session_state[f'pwd_tres_{eq_id}'] = _mdp_final_t
-                                    st.session_state[f'form_tres_{eq_id}'] = False
-                                    st.rerun()
-                            if _ft2.form_submit_button("✖ Renoncer", use_container_width=True,
-                                                       key=f"tres_no_{eq_id}"):
-                                st.session_state[f'form_tres_{eq_id}'] = False
-                                st.rerun()
-                    else:
-                        if st.button("💼 Désigner un trésorier", key=f"add_tres_{eq_id}",
-                                     help="Ouvre un second accès pour l'équipe : la trésorerie seulement, sans le reste du Gestionnaire."):
-                            st.session_state[f'form_tres_{eq_id}'] = True
-                            st.rerun()
-                
+
                 # NOUVEAU : Bouton de suppression d'équipe
                 st.markdown("---")
                 if nb_m == 0:
@@ -901,100 +890,6 @@ def show_paroisse():
                     if mbrs:
                         df = pd.DataFrame(mbrs, columns=["MatLoc", "Matricule", "Nom", "Prénom", "WhatsApp", "N° méditation", "Date adhésion"]); df.index=df.index+1
                         st.dataframe(df, width="stretch")
-
-    elif menu == "👤 Membres":
-        st.markdown(f'<h2 style="color:#1A237E;">👤 Membres - {nom_p}</h2>', unsafe_allow_html=True)        
-        equipes = c.execute("SELECT id, nom_equipe FROM equipes WHERE paroisse_id=?", (pid,)).fetchall()
-        if not equipes: st.warning("Créez d'abord une équipe.")
-        else:
-            eq_dict = {e[1]: e[0] for e in equipes}
-            choix = st.selectbox("Équipe", list(eq_dict.keys()))
-            eid = eq_dict[choix]
-            max_m = get_max_membres(eid)
-            nb = c.execute("SELECT COUNT(*) FROM membres WHERE equipe_id=? AND statut='actif'", (eid,)).fetchone()[0]
-            st.info(f"{nb}/{max_m} membres")
-            
-            if nb < max_m and st.button("➕ Ajouter un membre"): st.session_state['form_mbr_par'] = "ajout"
-            if st.session_state.get('form_mbr_par') == "ajout":
-                with st.form("aj_mbr"):
-                    c1, c2 = st.columns(2)
-                    with c1: n, p = st.text_input("Nom"), st.text_input("Prénom")
-                    dn = st.date_input("Naissance", min_value=date(1950, 1, 1), max_value=date.today())
-                    with c2: w, nm = st.text_input("WhatsApp"), st.text_input("N° méd.", max_chars=2)
-                    ph = st.file_uploader("Photo", ['jpg','png','webp'])
-                    # COHABITATION : lien imgbb prioritaire, sinon fichier
-                    ph_lien = st.text_input("…ou lien de photo (https://... — ex. imgbb : i.ibb.co/…)")
-                    da = st.date_input("Date d'adhésion", min_value=date(1950, 1, 1), max_value=date.today(), value=date.today())
-                    # v7.14.2 — le champ « Statut » aussi ici : la paroisse
-                    # enregistre des nouveaux à part, puis les intègre — la
-                    # mention « Nouveau » porte une année pastorale.
-                    st_m = st.selectbox("Statut", ["Ancien", "Nouveau"],
-                                        help="« Nouveau » : première année pastorale dans la base — "
-                                             "il s'abonne (abonnement). La mention porte une année, "
-                                             "puis retombe d'elle-même.")
-
-                    if st.form_submit_button("✅ Ajouter"):
-                        if not (n and p):
-                            st.error("Le nom et le prénom sont requis.")
-                        elif ph_lien.strip() and not ph_lien.strip().startswith("http"):
-                            st.error("Le lien de photo doit commencer par https://")
-                        else:
-                            mat = generer_matricule_unique()
-                            c.execute("""INSERT INTO membres (matloc, nom, prenom, date_naissance, whatsapp, date_adhesion, paroisse_id, equipe_id, statut, numero_meditation, matricule, mention_nouveau, mention_annee) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""", (mat, n, p, dn.isoformat(), w, da.isoformat(), pid, eid, 'actif', nm, mat, ('Nouveau' if st_m == "Nouveau" else None), (get_periode_pastorale()[0] if st_m == "Nouveau" else None)))
-                            mid = c.lastrowid
-                            # COHABITATION : lien imgbb prioritaire, sinon upload Cloudinary/local
-                            photo_finale = ph_lien.strip() if ph_lien.strip() else (sauvegarder_photo(ph, mat) if ph else None)
-                            if photo_finale:
-                                c.execute("UPDATE membres SET photo_path=? WHERE id=?", (photo_finale, mid))
-                            commit_and_sync(); del st.session_state['form_mbr_par']; st.success(f"Ajouté ! {mat}"); st.rerun()
-            for m in c.execute("SELECT id, matloc, nom, prenom, whatsapp, photo_path, date_adhesion, numero_meditation, matricule FROM membres WHERE equipe_id=? AND statut='actif'", (eid,)).fetchall():
-                with st.expander(f"{m[2]} {m[3]} - {m[1]}"):
-                    c1, c2 = st.columns([3,1])
-                    c1.write(f"👥 **Équipe :** {choix}\n💬 {m[4]} | 📅 {m[6]} | Matricule: {m[8] or '-'}")
-                    if m[5]: c1.image(m[5], width=80)
-                    with c2:
-                        if st.button("📦 Archiver", key=f"btn_arch_p_{m[0]}"): st.session_state[f'form_arch_p_{m[0]}'] = True
-                    
-                    if st.session_state.get(f'form_arch_p_{m[0]}'):
-                        with st.form(f"fa_arch_{m[0]}"):
-                            sit = st.radio("Situation", ["Transféré", "Déplacé", "Radié", "Défunt"])
-                            ac1, ac2 = st.columns(2)
-                            with ac1: ad = st.number_input("Année début", 2000, date.today().year, date.today().year)
-                            with ac2: af = st.number_input("Année fin", 2000, date.today().year+5, date.today().year+1)
-                            com = st.text_area("Commentaire")
-                            
-                            equipe_destination = None
-                            if sit == "Transféré":
-                                equipes_dispo = c.execute("SELECT id, nom_equipe FROM equipes WHERE paroisse_id=? AND id != ?", (pid, eid)).fetchall()
-                                if equipes_dispo:
-                                    dest_dict = {e[1]: e[0] for e in equipes_dispo}
-                                    dest_nom = st.selectbox("Équipe d'accueil", list(dest_dict.keys()))
-                                    equipe_destination = dest_dict[dest_nom]
-                                    nb_dest = c.execute("SELECT COUNT(*) FROM membres WHERE equipe_id=? AND statut='actif'", (equipe_destination,)).fetchone()[0]
-                                    if nb_dest >= get_max_membres(equipe_destination): st.error(f"Impossible : l'équipe {dest_nom} est pleine.")
-                                else: st.warning("Aucune autre équipe.")
-
-                            col1, col2 = st.columns(2)
-                            with col1:
-                                if st.form_submit_button("❌ Annuler"): del st.session_state[f'form_arch_p_{m[0]}']; st.rerun()
-                            with col2:
-                                if st.form_submit_button("✅ Confirmer"):
-                                    if af <= ad: st.error("Année invalide.")
-                                    elif sit == "Transféré" and not equipe_destination: st.error("Sélectionnez une équipe.")
-                                    elif sit == "Transféré":
-                                        if c.execute("SELECT COUNT(*) FROM membres WHERE equipe_id=? AND statut='actif'", (equipe_destination,)).fetchone()[0] >= get_max_membres(equipe_destination):
-                                            st.error("Impossible : l'équipe d'accueil est pleine.")
-                                        else:
-                                            c.execute("UPDATE membres SET statut='archive' WHERE id=?", (m[0],))
-                                            c.execute('''INSERT INTO archives (membre_id, situation, date_debut, date_fin, commentaire, auteur_id, auteur_nom, auteur_role, paroisse_id, equipe_id) VALUES (?, 'Transféré', ?, ?, ?, ?, ?, ?, ?, ?)''', (m[0], date(ad, 9, 1).isoformat(), date(af, 9, 1).isoformat(), f"Transféré vers {dest_nom}", st.session_state['user_id'], st.session_state['username'], 'paroisse', pid, eid))
-                                            c.execute("UPDATE membres SET equipe_id=?, statut='actif' WHERE id=?", (equipe_destination, m[0]))
-                                            commit_and_sync()
-                                            del st.session_state[f'form_arch_p_{m[0]}']
-                                            st.success(f"Membre transféré vers {dest_nom} !")
-                                            st.rerun()
-                                    else:
-                                        archiver_membre(m[0], sit, ad, af, com, st.session_state['user_id'], st.session_state['username'], 'paroisse', pid, eid)
-                                        del st.session_state[f'form_arch_p_{m[0]}']; st.success("Archivé !"); st.rerun()
 
     elif menu == "📊 Statistiques":
         st.markdown(f'<h2 style="color:#1A237E;">📊 Statistiques - {nom_p}</h2>', unsafe_allow_html=True)
@@ -1153,21 +1048,30 @@ def show_paroisse():
                 st.success("✅ Aucun arriéré de l'année passée dans ta "
                            "paroisse.")
 
-        # v7.18.0 — LES AUTORISATIONS À ACCORDER (l'autorisation en geste
-        # bloquant — le GESTE du responsable paroissial, au milieu de ses
-        # contrôles) : un membre de ta paroisse qui déclare un versement à
-        # la trésorerie du DIOCÈSE attend ton accord — tant qu'il n'est pas
-        # posé, la caisse du diocèse ne voit RIEN (le blocage est réel, pas
-        # une affiche). Les lignes du registre d'abord, puis la mensuelle
-        # et l'abonnement déclarés. L'accord se donne en deux temps ; le
-        # refus rend le dû au « ⏳ à régler » du membre.
+        # v7.18.0 → v7.19.0 — LES AUTORISATIONS À ACCORDER (l'autorisation en
+        # geste bloquant — la chaîne des additifs, le GESTE du responsable
+        # paroissial, au milieu de ses contrôles) : trois familles attendent
+        # SON ✋ avant que la caisse du diocèse ne voie quoi que ce soit —
+        # un membre de ta paroisse qui déclare un versement à la trésorerie
+        # du DIOCÈSE (après l'accord de son responsable d'équipe pour un
+        # équipier — la chaîne ; d'emblée pour un membre sans équipe), la
+        # mensuelle et l'abonnement déclarés (même chaîne), et le VERSEMENT
+        # déclaré par le trésorier d'une de tes équipes (la règle 3). Les
+        # lignes du registre d'abord, puis la mensuelle et l'abonnement, puis
+        # les versements d'équipes. L'accord se donne en deux temps ; le
+        # refus rend le dû au « ⏳ à régler ».
         _authp_lignes = cotis_div_autorisations_attente(
             "paroisse", paroisse_id=pid, annee_debut=annee)
         _authp_decls = cotis_declaration_autorisations_attente(
             "paroisse", paroisse_id=pid, annee_debut=annee)
+        _authp_ve = cotis_ve_autorisations_attente(pid, annee_debut=annee)
         _mois_lbls_ap = {1: "Janv.", 2: "Févr.", 3: "Mars", 4: "Avr.",
                          5: "Mai", 6: "Juin", 7: "Juil.", 8: "Août",
                          9: "Sept.", 10: "Oct.", 11: "Nov.", 12: "Déc."}
+        # v7.19.0 — les modes de paiement du bloc (versements d'équipes)
+        _modes_ap = {"especes": "💵 Espèces", "wave": "🌊 Wave",
+                     "orange_money": "📱 Orange Money",
+                     "mtn_momo": "🟡 MTN MoMo", "autre": "💳 Autre"}
 
         def _lbl_mois_ap(_lst):
             return ", ".join(_mois_lbls_ap.get(int(_m), str(_m))
@@ -1178,12 +1082,14 @@ def show_paroisse():
 
         st.markdown("---")
         st.markdown("### ✋ Autorisations à accorder")
-        if _authp_lignes or _authp_decls:
-            st.caption("Un membre de ta paroisse déclare un versement à la "
-                       "trésorerie du diocèse : tant que ton autorisation "
-                       "n'est pas posée, la caisse du diocèse ne le voit "
-                       "pas. L'accord se donne en deux temps ; le refus "
-                       "rend le dû au « ⏳ à régler ».")
+        if _authp_lignes or _authp_decls or _authp_ve:
+            st.caption("Un membre de ta paroisse ou le trésorier d'une de tes "
+                       "équipes déclare un versement à la trésorerie du "
+                       "diocèse : tant que ton autorisation n'est pas posée, "
+                       "la caisse du diocèse ne le voit pas. Pour un membre "
+                       "avec équipe, ton ✋ arrive après celui du responsable "
+                       "d'équipe (la chaîne des additifs). L'accord se donne "
+                       "en deux temps ; le refus rend le dû au « ⏳ à régler ».")
             # le refus en deux temps (ligne du registre)
             if st.session_state.get('cotis_authp_refus_id'):
                 _lp_r = next((_x for _x in _authp_lignes
@@ -1231,7 +1137,7 @@ def show_paroisse():
                     with _ap1:
                         if st.button("✔️ Oui, autoriser ce versement",
                                      key="cotis_authp_ok"):
-                            cotis_div_autorisation_accorder(
+                            cotis_div_autorisation_paroisse_accorder(
                                 st.session_state['cotis_authp_id'],
                                 accorde_par=st.session_state.get('username'))
                             del st.session_state['cotis_authp_id']
@@ -1249,6 +1155,10 @@ def show_paroisse():
                 _dclp_txt = (_dclp.strftime("%d/%m à %H:%M") if _dclp
                              else str(_xp[9] or "—")[:16])
                 _eqp_nom = _xp[13] or "—"
+                # v7.19.0 — la porte paroissiale armée (autorisation2='attente')
+                # dit que le ✋ du responsable d'équipe est déjà posé.
+                _porte_eqp = (" — le ✋ du responsable d'équipe est déjà posé"
+                              if (len(_xp) > 15 and _xp[15] == "attente") else "")
                 _q1p, _q2p, _q3p = st.columns([5, 1, 1])
                 with _q1p:
                     st.info(f"🕊️ {_xp[6]} {_xp[7]} ({_xp[8] or '—'}) de "
@@ -1258,7 +1168,7 @@ def show_paroisse():
                             + (f" — {_xp[4]}" if _xp[4] else "")
                             + f" · {_fr_ap(_xp[1])} FCFA du {_dxp_txt} · "
                               f"déclaré le {_dclp_txt} — ⏳ ton autorisation "
-                              "attend.")
+                              f"attend{_porte_eqp}.")
                 with _q2p:
                     if st.button("✋", key=f"cotis_authp_{_xp[0]}",
                                  help="Accorder l'autorisation (avec "
@@ -1326,7 +1236,7 @@ def show_paroisse():
                     with _ap3:
                         if st.button("✔️ Oui, autoriser ce versement",
                                      key="cotis_authpd_ok"):
-                            cotis_declaration_autorisation_accorder(
+                            cotis_declaration_autorisation_paroisse_accorder(
                                 st.session_state['cotis_authpd_id'],
                                 accorde_par=st.session_state.get('username'))
                             del st.session_state['cotis_authpd_id']
@@ -1346,12 +1256,18 @@ def show_paroisse():
                 _dclp_au = safe_date(str(_dp_au[6])[:10] if _dp_au[6] else None)
                 _dclp_au_txt = (_dclp_au.strftime("%d/%m à %H:%M") if _dclp_au
                                 else str(_dp_au[6] or "—")[:16])
+                # v7.19.0 — la porte paroissiale armée (index 15) dit que le
+                # ✋ du responsable d'équipe est déjà posé.
+                _porte_dpa = (" — le ✋ du responsable d'équipe est déjà posé"
+                              if (len(_dp_au) > 15
+                                  and _dp_au[15] == "attente") else "")
                 _q1d, _q2d, _q3d = st.columns([5, 1, 1])
                 with _q1d:
                     st.info(f"🕊️ {_dp_au[9]} {_dp_au[10]} ({_dp_au[12] or '—'}) "
                             f"déclare avoir versé — {_cote_dpa} · "
                             f"{_fr_ap(_dp_au[4])} FCFA · déclaré le "
-                            f"{_dclp_au_txt} — ⏳ ton autorisation attend.")
+                            f"{_dclp_au_txt} — ⏳ ton autorisation "
+                            f"attend{_porte_dpa}.")
                 with _q2d:
                     if st.button("✋", key=f"cotis_authpd_{_dp_au[0]}",
                                  help="Accorder l'autorisation (avec "
@@ -1367,11 +1283,110 @@ def show_paroisse():
                                       "« ⏳ à régler »."):
                         st.session_state['cotis_authpd_refus_id'] = _dp_au[0]
                         st.rerun()
+
+            # ── v7.19.0 — LES VERSEMENTS DES ÉQUIPES (la règle 3) : le
+            # trésorier d'une équipe de ta paroisse déclare un versement à
+            # la trésorerie du DIOCÈSE — ton ✋ ouvre la route vers la
+            # caisse du diocèse. Le même deux temps, la même signature. ──
+            if _authp_ve:
+                st.markdown(f"#### 💼 Versements déclarés par tes équipes — "
+                            f"{len(_authp_ve):02d}")
+                st.caption("Le trésorier d'une de tes équipes déclare un "
+                           "versement à la trésorerie du diocèse : tant que "
+                           "ton autorisation n'est pas posée, la caisse du "
+                           "diocèse ne le voit pas — l'additif dit son ✋.")
+                # le refus en deux temps
+                if st.session_state.get('cotis_veaut_refus_id'):
+                    _vp_r = next((_v for _v in _authp_ve
+                                  if _v[0] == st.session_state[
+                                      'cotis_veaut_refus_id']), None)
+                    if _vp_r:
+                        st.warning(f"🕊️ Refuser l'autorisation pour le "
+                                   f"versement de l'équipe **{_vp_r[8]}**"
+                                   + (f" — {_vp_r[3]}" if _vp_r[3] else "")
+                                   + f" · {_fr_ap(_vp_r[2])} FCFA déclarés "
+                                     "à la trésorerie du diocèse ? La "
+                                     "déclaration s'efface et le trésorier "
+                                     "peut déclarer à nouveau.")
+                        _vp1, _vp2 = st.columns(2)
+                        with _vp1:
+                            if st.button("✔️ Oui, refuser l'autorisation",
+                                         key="cotis_veaut_refus_ok"):
+                                cotis_ve_autorisation_refuser(
+                                    st.session_state['cotis_veaut_refus_id'])
+                                del st.session_state['cotis_veaut_refus_id']
+                                st.rerun()
+                        with _vp2:
+                            if st.button("✖ Annuler",
+                                         key="cotis_veaut_refus_non"):
+                                del st.session_state['cotis_veaut_refus_id']
+                                st.rerun()
+                    else:
+                        del st.session_state['cotis_veaut_refus_id']
+                # l'accord en deux temps
+                if st.session_state.get('cotis_veaut_id'):
+                    _vp_a = next((_v for _v in _authp_ve
+                                  if _v[0] == st.session_state[
+                                      'cotis_veaut_id']), None)
+                    if _vp_a:
+                        st.warning(f"🕊️ Accorder l'autorisation pour le "
+                                   f"versement de l'équipe **{_vp_a[8]}**"
+                                   + (f" — {_vp_a[3]}" if _vp_a[3] else "")
+                                   + f" · {_fr_ap(_vp_a[2])} FCFA déclarés "
+                                     "à la trésorerie du diocèse ? La "
+                                     "déclaration parvient aussitôt à la "
+                                     "caisse du diocèse, qui confirmera à "
+                                     "son geste.")
+                        _vp3, _vp4 = st.columns(2)
+                        with _vp3:
+                            if st.button("✔️ Oui, autoriser ce versement",
+                                         key="cotis_veaut_ok"):
+                                cotis_ve_autorisation_accorder(
+                                    st.session_state['cotis_veaut_id'],
+                                    accorde_par=st.session_state.get(
+                                        'username'))
+                                del st.session_state['cotis_veaut_id']
+                                st.rerun()
+                        with _vp4:
+                            if st.button("✖ Annuler",
+                                         key="cotis_veaut_non"):
+                                del st.session_state['cotis_veaut_id']
+                                st.rerun()
+                    else:
+                        del st.session_state['cotis_veaut_id']
+                for _vp_au in _authp_ve:
+                    _dvp_au = safe_date(str(_vp_au[5])[:10] if _vp_au[5] else None)
+                    _dvp_au_txt = (_dvp_au.strftime("%d/%m à %H:%M") if _dvp_au
+                                   else str(_vp_au[5] or "—")[:16])
+                    _vp1d, _vp2d, _vp3d = st.columns([5, 1, 1])
+                    with _vp1d:
+                        st.info(f"🕊️ L'équipe **{_vp_au[8]}** déclare avoir "
+                                "versé à la trésorerie du diocèse"
+                                + (f" — {_vp_au[3]}" if _vp_au[3] else "")
+                                + f" · {_fr_ap(_vp_au[2])} FCFA · "
+                                  f"{_modes_ap.get(_vp_au[4] or '', _vp_au[4] or '—')}"
+                                  f" · déclaré le {_dvp_au_txt} — ⏳ ton "
+                                  "autorisation attend.")
+                    with _vp2d:
+                        if st.button("✋", key=f"cotis_veaut_{_vp_au[0]}",
+                                     help="Accorder l'autorisation (avec "
+                                          "confirmation) — la déclaration "
+                                          "part à la caisse du diocèse."):
+                            st.session_state['cotis_veaut_id'] = _vp_au[0]
+                            st.rerun()
+                    with _vp3d:
+                        if st.button("✖", key=f"cotis_veaut_ref_{_vp_au[0]}",
+                                     help="Refuser l'autorisation (avec "
+                                          "confirmation) — la déclaration "
+                                          "s'efface et le trésorier peut "
+                                          "déclarer à nouveau."):
+                            st.session_state['cotis_veaut_refus_id'] = _vp_au[0]
+                            st.rerun()
         else:
             st.success("✅ Aucune autorisation en attente — les versements "
                        "déclarés à la trésorerie du diocèse par les membres "
-                       "de ta paroisse sont tous autorisés, ou il n'y en a "
-                       "aucun ce mois.")
+                       "et les équipes de ta paroisse sont tous autorisés, "
+                       "ou il n'y en a aucun ce mois.")
 
     elif menu == "📌 Suivi":
         st.markdown(f'<h2 style="color:#1A237E;">📌 Suivi et Agenda - {nom_p}</h2>', unsafe_allow_html=True)
