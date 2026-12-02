@@ -37,6 +37,9 @@ from database import (c, commit_and_sync, safe_migrate,
                       cotis_div_parametres_lire, cotis_div_parametres_ecrire,
                       # v7.16.7 — le suivi de près de la caisse (lecture pure)
                       cotis_div_declarations_maison, cotis_declarations_attente,
+                      # v7.19.0 — les versements d'équipes qui attendent la
+                      # maison (après le ✋ paroissial, la règle 3)
+                      cotis_ve_declarations_attente,
                       # v7.17.0 — LE LIVRE DES REPORTS DU DIOCÈSE (lecture pure)
                       cotis_reports_abo_livre, cotis_arrieres_annee)
 from services import (hash_password, generer_mot_de_passe, safe_date, afficher_situation,
@@ -497,107 +500,6 @@ def _galerie_plus_saisie():
                 st.rerun()
 
 
-
-def _modifier_mot_de_passe_diocese(actuel, nouveau, confirmation):
-    """Change uniquement le mot de passe du responsable authentifié."""
-    from services import verifier_mot_de_passe, definir_mot_de_passe
-    from database import conn, _verrou_db
-
-    if not st.session_state.get("logged_in") or st.session_state.get("role") != "diocese":
-        return False, "🕊️ Cette porte est réservée au responsable du diocèse connecté."
-    uid = st.session_state.get("user_id")
-    nom = st.session_state.get("username")
-    if uid is None or not nom:
-        return False, "🕊️ Merci de vous reconnecter avant de changer votre mot de passe."
-    if not actuel or not nouveau or not confirmation:
-        return False, "🕊️ Merci de remplir les trois champs."
-    if nouveau != confirmation:
-        return False, "🕊️ Les deux nouveaux mots de passe ne sont pas identiques."
-    if len(nouveau) < 12:
-        return False, "🕊️ Choisissez un mot de passe d’au moins 12 caractères."
-    if nouveau == actuel:
-        return False, "🕊️ Choisissez un mot de passe différent de l’actuel."
-
-    # Le verrou existant protège la lecture, la modification et l'enregistrement.
-    # Le commit est explicite : aucune confirmation en cas d'échec d'enregistrement.
-    with _verrou_db:
-        compte = c.execute(
-            "SELECT password FROM utilisateurs WHERE id=? AND username=? AND role='diocese'",
-            (uid, nom)).fetchone()
-        if not compte:
-            return False, "🕊️ Votre accès doit être vérifié. Merci de vous reconnecter."
-        if not verifier_mot_de_passe(actuel, compte[0]):
-            return False, "🕊️ Le mot de passe actuel n’est pas reconnu. Réessayez tranquillement."
-        empreinte = definir_mot_de_passe(nouveau)
-        try:
-            c.execute(
-                "UPDATE utilisateurs SET password=? WHERE id=? AND username=? AND role='diocese' AND password=?",
-                (empreinte, uid, nom, compte[0]))
-            controle = c.execute(
-                "SELECT password FROM utilisateurs WHERE id=? AND username=? AND role='diocese'",
-                (uid, nom)).fetchone()
-            if not controle or controle[0] != empreinte:
-                conn.rollback()
-                return False, "🕊️ Le changement n’a pas abouti. Merci de réessayer."
-            conn.commit()
-        except Exception:
-            try:
-                conn.rollback()
-            except Exception:
-                pass
-            return False, "🕊️ Le changement n’a pas pu être enregistré. Merci de réessayer plus tard."
-    return True, "🔐 Votre nouveau mot de passe est enregistré. Gardez-le dans un endroit sûr."
-
-
-def _generer_mot_de_passe_diocese():
-    """Prépare une proposition aléatoire, sans modifier aucun compte."""
-    if not st.session_state.get("logged_in") or st.session_state.get("role") != "diocese":
-        return
-    from services import generer_mot_de_passe
-    proposition = generer_mot_de_passe(20)
-    generation = st.session_state.get("dio_mdp_generation", 0) + 1
-    st.session_state["dio_mdp_generation"] = generation
-    st.session_state[f"dio_mdp_nouveau_{generation}"] = proposition
-    st.session_state["dio_mdp_genere"] = proposition
-
-
-def _afficher_mot_de_passe_diocese():
-    """Section du compte diocésain, avant les accès paroissiaux."""
-    st.markdown("### 🏛️ Mot de passe du diocèse")
-    st.caption("Cette porte protège votre compte. Le changement concerne uniquement l’application utilisée.")
-    if not st.session_state.get("logged_in") or st.session_state.get("role") != "diocese":
-        st.warning("🕊️ Merci de vous connecter comme responsable du diocèse.")
-        return
-    st.write("Identifiant :", st.session_state.get("username", ""))
-    st.button("🎲 Générer un mot de passe sécurisé", key="dio_mdp_generer",
-              on_click=_generer_mot_de_passe_diocese)
-    if st.session_state.get("dio_mdp_genere"):
-        st.info("🔐 Voici votre proposition. Copiez-la dans un endroit privé et dans le champ de confirmation. Elle n’est pas encore enregistrée.")
-        st.code(st.session_state["dio_mdp_genere"], language=None)
-        if st.button("🙈 Masquer la proposition", key="dio_mdp_masquer"):
-            st.session_state.pop("dio_mdp_genere", None)
-            st.rerun()
-    generation = st.session_state.get("dio_mdp_generation", 0)
-    cles = [f"dio_mdp_{champ}_{generation}" for champ in ("actuel", "nouveau", "confirmation")]
-    with st.form(f"form_mdp_diocese_{generation}", clear_on_submit=True):
-        actuel = st.text_input("Mot de passe actuel", type="password", key=cles[0])
-        nouveau = st.text_input("Nouveau mot de passe", type="password", key=cles[1],
-                                help="Au moins 12 caractères. Choisissez un mot de passe réservé à cet accès.")
-        confirmation = st.text_input("Confirmer le nouveau mot de passe", type="password", key=cles[2])
-        valide = st.form_submit_button("🔐 Enregistrer mon nouveau mot de passe")
-    if valide:
-        try:
-            ok, message = _modifier_mot_de_passe_diocese(actuel, nouveau, confirmation)
-        except Exception:
-            ok, message = False, "🕊️ Le changement est momentanément indisponible. Merci de réessayer plus tard."
-        if ok:
-            st.session_state["flash_success"] = message
-            st.session_state.pop("dio_mdp_genere", None)
-            st.session_state["dio_mdp_generation"] = generation + 1
-            st.rerun()
-        else:
-            st.warning(message)
-
 def show_diocese():
     d_info = c.execute("SELECT nom, responsable, bureau FROM diocese WHERE id=?", (1,)).fetchone()
     nom_dio = d_info[0] if d_info else "Diocèse"
@@ -613,11 +515,17 @@ def show_diocese():
     except Exception:
         safe_migrate("ALTER TABLE diocese ADD COLUMN whatsapp_responsable TEXT")
 
+    # v7.20.0 — LA NOUVELLE NAVIGATION DIOCÈSE (la disposition demandée) :
+    # « 📌 Suivi » monte avant « 🕊️ Espace spirituel » et « 💼 Ressources » ;
+    # la rubrique « 🔍 Rechercher matricule » QUITTE le menu — la fiche
+    # éclair se mue en une section de « 📋 Gérer paroisses », juste avant
+    # « 📋 Consultation des paroisses ». La mémoire des sessions suit :
+    # l'ancienne rubrique ramène à la salle de contrôle.
     _rubriques_dio = [
         "🏛️ Voir diocèse", "🏘️ Créer paroisses", "📋 Gérer paroisses",
-        "💼 Ressources", "📌 Suivi", "🕊️ Espace spirituel", "💬 WhatsApp",
-        "🔍 Rechercher matricule", "🔐 Gérer les accès", "📊 Statistiques", "📥 Export Excel",
-        "📦 Archives", "🗑️ Réinitialiser"
+        "📌 Suivi", "🕊️ Espace spirituel", "💼 Ressources",
+        "🔐 Gérer les accès", "💬 WhatsApp", "📥 Export Excel",
+        "📊 Statistiques", "📦 Archives", "🗑️ Réinitialiser"
     ]
     # v7.16.7 — LES CAISSES HORS DES ENTITÉS + RESSOURCES : les maisons
     # « 💰 Versement » et « ✨ Cotisations diverses » QUITTENT cette vue
@@ -626,7 +534,8 @@ def show_diocese():
     # mue « 💼 Ressources » — la maison des contrôles du responsable
     # diocésain. La mémoire des sessions suit : l'ancien nom porte le
     # nouveau.
-    _nouveaux_noms_dio = {"📅 Abonnement - Réabonnement": "💼 Ressources"}
+    _nouveaux_noms_dio = {"📅 Abonnement - Réabonnement": "💼 Ressources",
+                          "🔍 Rechercher matricule": "📋 Gérer paroisses"}
     if st.session_state.get("nav_dio") in _nouveaux_noms_dio:
         st.session_state["nav_dio"] = _nouveaux_noms_dio[st.session_state["nav_dio"]]
     if "nav_dio" in st.session_state and st.session_state["nav_dio"] not in _rubriques_dio:
@@ -722,9 +631,42 @@ def show_diocese():
                     st.error("Tous les champs sont requis")
 
     elif menu == "📋 Gérer paroisses":
+        # v7.20.0 — LES TROIS COMPTES DE LA MAISON (la demande) : le titre
+        # porte désormais les équipes et les équipiers du diocèse entier —
+        # « N paroisse(s) — M équipe(s) — K équipier(s) ».
         _n_par = c.execute("SELECT COUNT(*) FROM paroisses").fetchone()[0]
+        _n_eq_t = c.execute("SELECT COUNT(*) FROM equipes").fetchone()[0]
+        _n_mbr_t = c.execute("SELECT COUNT(*) FROM membres WHERE statut='actif'").fetchone()[0]
+        # v7.20.0 — LA FICHE ÉCLAIR DEVIENT UNE SECTION : « le rôle
+        # "🔍 Rechercher matricule" se mue en une section juste avant
+        # "📋 Consultation des paroisses" ». Mêmes champs, mêmes réponses —
+        # une seule chose change : sa place, au sommet de la salle.
+        st.markdown('<h2 style="color:#1A237E;">🔍 Recherche par matricule</h2>', unsafe_allow_html=True)
+        matricule = st.text_input("Matricule (MatLoc ou Matricule)")
+        if matricule.strip():
+            m = c.execute('''SELECT m.matloc, m.matricule, m.nom, m.prenom, m.whatsapp, p.nom, e.nom_equipe, m.photo_path
+                             FROM membres m
+                             LEFT JOIN paroisses p ON m.paroisse_id = p.id
+                             LEFT JOIN equipes e ON m.equipe_id = e.id
+                             WHERE (m.matloc = ? OR m.matricule = ?) AND m.statut = 'actif' ''',
+                          (matricule.upper().strip(), matricule.upper().strip())).fetchone()
+            if m:
+                st.success("Membre trouvé")
+                col_rech1, col_rech2 = st.columns([2, 1])
+                with col_rech1:
+                    st.write(f"**{m[2]} {m[3]}** - MatLoc: {m[0]} | Matricule: {m[1] or '—'}")
+                    st.write(f"💬 WhatsApp: {m[4] or 'Non renseigné'}")
+                    st.markdown(f"🏘️ **Paroisse :** {m[5] or 'Non assignée'}  \n👥 **Équipe :** {m[6] or 'Non assignée'}")
+                with col_rech2:
+                    if m[7]:
+                        try: st.image(m[7], width=100)
+                        except Exception: pass
+            else:
+                st.error("Non trouvé ou membre archivé")
+        st.markdown("---")
         st.markdown('<h2 style="color:#1A237E;">📋 Consultation des paroisses — '
-                    + str(_n_par) + ' paroisse(s)</h2>', unsafe_allow_html=True)
+                    + str(_n_par) + ' paroisse(s) — ' + str(_n_eq_t) + ' équipe(s) — '
+                    + str(_n_mbr_t) + ' équipier(s)</h2>', unsafe_allow_html=True)
         afficher_messages_flash()
 
         for state in ['show_equipes', 'show_equipiers', 'show_membres_equipe']:
@@ -1425,35 +1367,9 @@ def show_diocese():
         st.markdown(f'<h2 style="color:#1A237E;">💬 Messages WhatsApp - {nom_dio}</h2>', unsafe_allow_html=True)
         afficher_whatsapp_tabs(equipe_id=None, paroisse_id=None)
 
-    elif menu == "🔍 Rechercher matricule":
-        st.markdown('<h2 style="color:#1A237E;">🔍 Recherche par matricule</h2>', unsafe_allow_html=True)
-        matricule = st.text_input("Matricule (MatLoc ou Matricule)")
-        if matricule.strip():
-            m = c.execute('''SELECT m.matloc, m.matricule, m.nom, m.prenom, m.whatsapp, p.nom, e.nom_equipe, m.photo_path
-                             FROM membres m
-                             LEFT JOIN paroisses p ON m.paroisse_id = p.id
-                             LEFT JOIN equipes e ON m.equipe_id = e.id
-                             WHERE (m.matloc = ? OR m.matricule = ?) AND m.statut = 'actif' ''',
-                          (matricule.upper().strip(), matricule.upper().strip())).fetchone()
-            if m:
-                st.success("Membre trouvé")
-                col1, col2 = st.columns([2, 1])
-                with col1:
-                    st.write(f"**{m[2]} {m[3]}** - MatLoc: {m[0]} | Matricule: {m[1] or '—'}")
-                    st.write(f"💬 WhatsApp: {m[4] or 'Non renseigné'}")
-                    st.markdown(f"🏘️ **Paroisse :** {m[5] or 'Non assignée'}  \n👥 **Équipe :** {m[6] or 'Non assignée'}")
-                with col2:
-                    if m[7]:
-                        try: st.image(m[7], width=100)
-                        except Exception: pass
-            else:
-                st.error("Non trouvé ou membre archivé")
-
     elif menu == "🔐 Gérer les accès":
         st.markdown('<h2 style="color:#1A237E;">🔐 Gestion des accès</h2>', unsafe_allow_html=True)
         afficher_messages_flash()
-        with st.expander("🔐 Modifier le mot de passe du diocèse", expanded=False):
-            _afficher_mot_de_passe_diocese()
         st.markdown("### 🏘️ Paroisses")
         for p in c.execute("SELECT id, nom, responsable FROM paroisses").fetchall():
             user = c.execute("SELECT id, username FROM utilisateurs WHERE paroisse_id=? AND role='paroisse'", (p[0],)).fetchone()
@@ -1522,7 +1438,10 @@ def show_diocese():
                                                         annee_debut=_annee_dio_ca)
         _att_dio_cibles = cotis_declarations_attente(dest="diocese",
                                                      annee_debut=_annee_dio_ca)
-        _n_dio_att = len(_att_dio_lignes) + len(_att_dio_cibles)
+        # v7.19.0 — les versements des équipes parvenus après le ✋ paroissial
+        _att_dio_ve = cotis_ve_declarations_attente(dest="diocese",
+                                                    annee_debut=_annee_dio_ca)
+        _n_dio_att = len(_att_dio_lignes) + len(_att_dio_cibles) + len(_att_dio_ve)
         _n_dio_recus = c.execute("""SELECT
                 (SELECT COUNT(*) FROM cotisations_diverses d
                  JOIN membres m ON d.membre_id=m.id
