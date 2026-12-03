@@ -183,7 +183,7 @@ from mysteres import get_mysteres_du_jour, COULEURS_TYPES, MYSTERES, get_mystere
 # v7.9.8 — UNE SEULE version pour TOUTE la vue : la carte d'accueil affichait
 # encore « v7.6 » (jamais suivie à chaque livraison) — désormais la carte et
 # le pied de page lisent la MÊME constante, mise à jour à chaque version.
-_VERSION_APPLI = "v7.20.0"
+_VERSION_APPLI = "v7.21.0"
 
 # v7.9.9 — la page Facebook du Mouvement / du diocèse : renseignée, l'icône
 # apparaît dans la barre de copyright du pied de page (même disposition que
@@ -588,51 +588,65 @@ def _scroll_top_si_nouvelle_page(cle, rub, sub):
 
 
 def _liens_meme_onglet(cle):
-    """v7.6 — LES LIENS DU MENU NAVIGUENT DANS L'ONGLET COURANT.
-    Constat terrain : Streamlit force certains liens vers un nouvel onglet
-    (10 clics = 10 onglets). Parade : target="_self" écrit dans le HTML
-    des ancres + intercepteur qui reprend le clic et navigue le document
-    parent. Ré-attaché à chaque run (le DOM est recréé).
-    v7.8.1 — CORRECTIF MAJEUR : Streamlit 1.66 sandboxe ses iframes SANS
-    « allow-top-navigation » → `window.top.location.href=…` lève
-    SecurityError. L'ancien code appelait d'abord e.preventDefault() PUIS
-    tentait la nav JS : celle-ci échouait en silence et le clic ne faisait
-    PLUS RIEN (tous les liens du menu et des sous-rubriques morts).
-    Stratégie « essai sans risque » :
-      ① tenter la nav JS (top) ;
-      ② si elle RÉUSSIT → preventDefault() (évite le double chargement) ;
-      ③ si elle ÉCHOUE → ne RIEN annuler : le navigateur suit l'ancre
-        nativement (target="_self" garantit l'onglet courant).
-    v7.20.0 — LE PIED DE PAGE QUI NE S'OUVRE PLUS AILLEURS (la demande :
-    « tous les liens du côté droit du pied de page s'ouvrent dans une
-    nouvelle fenêtre, ils devraient s'ouvrir dans l'onglet même »).
-    Constat : l'ancienne boucle s'ARRÊTAIT dès trois essais avec des liens
-    trouvés (« n>0 && essais>2 ») — or le pied de page est rendu APRÈS le
-    menu d'entête : à la première visite, ses ancres arrivaient trop tard,
-    gardaient le target="_blank" injecté par Streamlit et ouvraient un
-    nouvel onglet. La boucle ne s'arrête plus au premier trouvé : elle
-    rescanne (les ancres déjà marquées sont sautées) jusqu'à épuisement du
-    délai — 120 essais de 300 ms, soit 36 secondes — et chaque rerun
-    relance un nouveau passage de toute façon."""
+    """v7.21.0 — LES LIENS DU MENU ET DU PIED DE PAGE NAVIGUENT EN PLACE,
+    SUR TOUTES LES PLATEFORMES (le correctif qui tient enfin). Le dossier
+    complet, établi par tests réels sur le déploiement Cloud :
+    · L'adresse *.streamlit.app est servie DANS UN HABILLAGE DE LA
+      PLATEFORME (« coquille Streamlit ») : son propre manifeste (le bateau
+      rouge), son favicon, et l'application embarquée dans une iframe
+      SANDBOXÉE SANS « allow-top-navigation ».
+    · Constatations faites en test réel (navigateur instrumenté) :
+      ① l'assignation window.top.location lève SecurityError — même avec
+         un clic réel (activation utilisateur complète) ;
+      ② un clic NATIF sur une ancre rendue par st.markdown — même avec
+         target="_self" écrit dans le HTML — est intercepté par la
+         plateforme et « éclaté » vers un NOUVEL onglet à la route brute
+         /~/+… (les trois fenêtres empilées de l'atelier = trois clics) ;
+      ③ une ancre qui N'EST PAS dans un bloc markdown navigue bien en
+         place : c'est le bloc markdown, pas Streamlit lui-même ;
+      ④ naviguer window.parent.location (le document de l'application,
+         PAS celui de la coquille) est AUTORISÉ : la page se recharge en
+         place, aucun nouvel onglet, validé en test réel.
+    · La parade antérieure tentait window.top (la coquille !) au lieu de
+      window.parent (l'application) : UN SEUL mot fautif — tout le mal.
+      Sa boucle s'arrêtait en outre après 36 s et n'était pas ré-armée au
+      rerun (iframe identique réutilisée, cf. _scroll_top ② nonce).
+    La parade v7.21.0 :
+      ① intercepteur : naviguer w.location (w = window.parent = le
+         document de l'application) puis preventDefault() ; si
+         SecurityError (hors habillage, où parent == top), ne RIEN
+         annuler : l'ancre suit nativement (target="_self" y suffit) ;
+      ② UN SEUL poste de garde par chargement de page (drapeau posé sur
+         le document parent) : les reruns ne réexécutent l'install que
+         s'ils recréent l'iframe, et le drapeau empile rien ;
+      ③ OBSERVATEUR DE MUTATIONS permanent : toute ancre ajoutée par un
+         rerun (menu, pied, boutons eqr-self) est armée en ~150 ms — plus
+         aucun délai d'expiration."""
     script = (
-        "<script>(function(){var d=window.parent.document;var essais=0;"
+        "<script>(function(){"
+        "var w=window.parent;var d=w.document;"
         "try{var p=window.frameElement.parentElement;"
         "p.style.height='0px';p.style.overflow='hidden';"
         "p.style.margin='-16px 0';p.style.padding='0';"
         "p.style.background='transparent';}catch(e){}"
-        "var t=setInterval(function(){essais++;"
-        "var as=d.querySelectorAll('.menu-ligne a,.mob-panneau a,.pdr-v910 a,.pdr-rub');var n=0;"
-        "for(var i=0;i<as.length;i++){"
-        "if(!as[i].getAttribute('data-self76')){"
-        "as[i].setAttribute('data-self76','1');as[i].setAttribute('target','_self');"
-        "(function(a){a.addEventListener('click',function(e){"
-        "var nav=false;"
-        "try{window.top.location.href=a.href;nav=true;}catch(err){}"
-        "if(nav&&e&&e.preventDefault){e.preventDefault();}"
-        "});})(as[i]);}"
-        "n++;}"
-        "if(essais>120){clearInterval(t);}"
-        "},300);})();</script>")
+        "try{if(w.__eqrNav76){return;}w.__eqrNav76=true;}catch(e){}"
+        "var SEL='.menu-ligne a,.mob-panneau a,.pdr-v910 a,.pdr-rub,.eqr-self';"
+        "function armer(a){"
+        "if(a.getAttribute('data-self76')){return;}"
+        "a.setAttribute('data-self76','1');a.setAttribute('target','_self');"
+        "a.addEventListener('click',function(e){"
+        "try{w.location.href=a.href;"
+        "if(e&&e.preventDefault){e.preventDefault();}}"
+        "catch(err){}});}"
+        "function balayer(){var as=d.querySelectorAll(SEL);"
+        "for(var i=0;i<as.length;i++){armer(as[i]);}}"
+        "balayer();"
+        "var prevu=false;"
+        "try{new MutationObserver(function(){"
+        "if(prevu){return;}prevu=true;"
+        "setTimeout(function(){prevu=false;balayer();},150);"
+        "}).observe(d.body,{childList:true,subtree:true});}catch(e){}"
+        "})();</script>")
     try:
         _comp_html(script, height=0)
     except Exception:
@@ -659,27 +673,38 @@ def _fixer_liens_ecoute():
     `rel` est RETIRÉ sur les trois : le rel=noopener imposé empêche la
     réutilisation d'un onglet nommé (2e clic = 2e onglet).
     Boucle durable : le DOM est recréé à chaque rerun Streamlit."""
+    # v7.21.0 — MÊME CORRECTIF QUE _liens_meme_onglet : naviguer le
+    # document de l'application (window.parent), PAS la coquille
+    # (window.top — SecurityError) ; observateur permanent à la place de
+    # l'intervalle expirant. Le bouton PC garde sa fenêtre compagnon
+    # nommée « rosaire_ecoute » (les popups sont permises par la
+    # sandbox : allow-popups) — seul le nom de fenêtre est posé.
     script = (
-        "<script>(function(){var d=window.parent.document;"
-        "var t=setInterval(function(){"
+        "<script>(function(){"
+        "var w=window.parent;var d=w.document;"
+        "try{if(w.__eqrEco89){return;}w.__eqrEco89=true;}catch(e){}"
         "var cibles=[['a.btn-eco.mob','_self',true],"
         "['a.btn-rv','_self',true],"
         "['a.btn-eco.pc','rosaire_ecoute',false]];"
-        "for(var j=0;j<cibles.length;j++){"
-        "var as=d.querySelectorAll(cibles[j][0]);"
-        "for(var i=0;i<as.length;i++){var a=as[i];"
-        "if(!a.getAttribute('data-eco89')){"
+        "function armer(a,t,mem){"
+        "if(a.getAttribute('data-eco89')){return;}"
         "a.setAttribute('data-eco89','1');"
-        "a.setAttribute('target',cibles[j][1]);"
+        "a.setAttribute('target',t);"
         "a.removeAttribute('rel');"
-        "if(cibles[j][2]){(function(an){"
-        "an.addEventListener('click',function(e){"
-        "var nav=false;"
-        "try{window.top.location.href=an.href;nav=true;}catch(err){}"
-        "if(nav&&e&&e.preventDefault){e.preventDefault();}"
-        "});})(a);}}"
-        "}}"
-        "},350);})();</script>")
+        "if(mem){a.addEventListener('click',function(e){"
+        "try{w.location.href=a.href;"
+        "if(e&&e.preventDefault){e.preventDefault();}}"
+        "catch(err){}});}}"
+        "function balayer(){for(var j=0;j<cibles.length;j++){"
+        "var as=d.querySelectorAll(cibles[j][0]);"
+        "for(var i=0;i<as.length;i++){armer(as[i],cibles[j][1],cibles[j][2]);}}}"
+        "balayer();"
+        "var prevu=false;"
+        "try{new MutationObserver(function(){"
+        "if(prevu){return;}prevu=true;"
+        "setTimeout(function(){prevu=false;balayer();},200);"
+        "}).observe(d.body,{childList:true,subtree:true});}catch(e){}"
+        "})();</script>")
     try:
         _comp_html(script, height=0)
     except Exception:
@@ -2130,7 +2155,7 @@ def _render_feuillets_archives_expanders(annee_theme, mois_courant):
             st.caption(_meta)
             _href = (base + "&nav=1&r=" + str(_r_theme) + "&s=0"
                      + "&flt=1&fa=" + str(a) + "&fm=" + str(m))
-            st.markdown('<a href="' + _href + '" target="_self" '
+            st.markdown('<a class="eqr-self" href="' + _href + '" target="_self" '
                         'style="display:inline-block; background:#4527a0; color:#ffffff; '
                         'padding:9px 22px; border-radius:30px; font-weight:bold; '
                         'font-size:0.9rem; text-decoration:none; margin-top:6px;">'
@@ -4616,7 +4641,7 @@ def _alerte_feuillet_fil(lien_theme=None):
         # fa/fm pointent la publication annoncée, quel que soit le mois lu.
         _lien = ('<a href="' + lien_theme + "&flt=1&fa=" + str(pub[0])
                  + "&fm=" + str(pub[1])
-                 + '" target="_self" style="display:inline-block; background:#4527a0; '
+                 + '" class="eqr-self" target="_self" style="display:inline-block; background:#4527a0; '
                  'color:#ffffff; padding:10px 24px; border-radius:30px; font-weight:bold; '
                  'text-decoration:none; margin-top:6px;">📖 Ouvrir le livret du feuillet</a>')
     # v7.8.10 — la couverture du livret ACCOMPAGNE l'alerte : carte visuelle
@@ -4897,7 +4922,7 @@ def _render_intentions_equipes(pid=None, equipe_membre_id=None, auteur_nom=None)
                         ' line-height:1.6;">Ton intention y est relue, ta « 📿 Mémoire de'
                         ' mes dizaines » y tiendra ta fidélité, et le livret du jour y'
                         ' t’attend — ouvert pour toi pendant <b>21 jours</b>.</div>'
-                        '<a href="' + _lien_vis + '" target="_self"'
+                        '<a class="eqr-self" href="' + _lien_vis + '" target="_self"'
                         ' style="display:inline-block; background:#1A237E; color:#ffffff'
                         ' !important; padding:10px 24px; border-radius:30px;'
                         ' border:1px solid #FFD700; font-weight:bold;'
@@ -7196,7 +7221,7 @@ def _render_espace_visiteur(esv):
             'Merci pour ces jours de prière ! La chaîne de l’Espace de Prière reste '
             'ouverte : confie une nouvelle intention et reviens chaque jour — '
             'une équipe t’y accueille toujours.</div>'
-            '<a href="?espace=1" target="_self" style="display:inline-block;'
+            '<a href="?espace=1" class="eqr-self" target="_self" style="display:inline-block;'
             ' background:#1A237E; color:#ffffff !important; padding:10px 24px;'
             ' border-radius:30px; border:1px solid #FFD700; font-weight:bold;'
             ' text-decoration:none; margin-top:12px;">'
@@ -7534,8 +7559,25 @@ def _corps_espace_membre(matloc_membre=None):
     """, (matloc_membre,)).fetchone()
 
     if not membre or len(membre) < 12:
-        st.error("Identifiant inconnu ou membre inactif.")
-        st.info("💡 Vous pouvez consulter l'espace public ci-dessous.")
+        # v7.21.0 — LE MESSAGE QUI SAIT ORIENTER : le lien ouvert n'est pas
+        # un lien personnel valide. On nomme la cause probable (le MatLoc,
+        # pas le matricule) et le chemin de secours (lien WhatsApp reçu,
+        # espace public). &debug=1 affiche en plus ce que l'app a reçu —
+        # pensé pour l'atelier de tournage et le support du diocèse.
+        st.error("🔗 Ce lien n'est pas un lien personnel valide "
+                 "(MatLoc inconnu ou membre inactif).")
+        st.info("💡 L'Espace de Prière public reste ouvert ci-dessous. Pour "
+                "retrouver VOTRE espace : ouvrez le lien personnel reçu par "
+                "WhatsApp (il contient « matloc= »), ou demandez-le à votre "
+                "responsable d'équipe.")
+        if st.query_params.get("debug") == "1":
+            st.warning("🛠️ Diagnostic : MatLoc reçu = « " + str(matloc_membre)
+                       + " » — aucun membre ACTIF ne porte ce MatLoc en base. "
+                       "Vérifiez majuscules et tiret : un MatLoc ressemble à "
+                       "« GBA-XXXXX » (copiez-le depuis « Ajouté ! MatLoc: … » "
+                       "ou depuis le lien « matloc=… » expédié par WhatsApp). "
+                       "Ce n'est PAS le matricule national affiché dans les "
+                       "listes.")
         rub_pub, sub_pub = _lire_nav(RUBRIQUES_PUBLIC)
         _render_header(rubriques=RUBRIQUES_PUBLIC, rub_act=rub_pub, sub_act=sub_pub,
                        pid=st.session_state.get("paroisse_origine"))
