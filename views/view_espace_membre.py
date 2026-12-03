@@ -183,7 +183,7 @@ from mysteres import get_mysteres_du_jour, COULEURS_TYPES, MYSTERES, get_mystere
 # v7.9.8 — UNE SEULE version pour TOUTE la vue : la carte d'accueil affichait
 # encore « v7.6 » (jamais suivie à chaque livraison) — désormais la carte et
 # le pied de page lisent la MÊME constante, mise à jour à chaque version.
-_VERSION_APPLI = "v7.21.0"
+_VERSION_APPLI = "v7.21.3"
 
 # v7.9.9 — la page Facebook du Mouvement / du diocèse : renseignée, l'icône
 # apparaît dans la barre de copyright du pied de page (même disposition que
@@ -711,6 +711,43 @@ def _fixer_liens_ecoute():
         pass
 
 
+def _debug_bandes(pid, bandes_filtre):
+    """🔎 v7.21.3 — LA LIGNE QUI TRANCHE (visible seulement avec &debug=1).
+    Le diagnostic précédent disait ce que la page RETENAIT (« cible_stockée »
+    = la portée « defaut/membre » rangée dans fichier_url) mais il laissait
+    deux questions sans réponse : d'où vient le contexte paroissial (URL ?
+    session ?) et que contient la table EN TOUT ? La ligne répond à tout :
+      · pid=…        le contexte réellement appliqué au filtre SQL ;
+      · URL p=…      le ?p= reçu dans l'adresse (la porte du lien public) ;
+      · session=…    le contexte gardé en mémoire (QR précédent, pied…) ;
+      · retenues ici les bandes qui passent le filtre (diocèse + pid) ;
+      · en base      TOUTES les bandes actives avec LEUR paroisse_cible —
+                     on voit d'un coup d'œil si une bande « paroisse »
+                     existe vraiment, et pour qui elle a été écrite."""
+    _p_raw = st.query_params.get("p")
+    if isinstance(_p_raw, list):
+        _p_raw = _p_raw[0] if _p_raw else None
+    _retenues = " || ".join(
+        f"«{(b[0] or '')[:25]}» portée={b[1] if len(b) > 1 else None}"
+        for b in bandes_filtre) or "aucune"
+    _tout = "en base : aucune bande défilante"
+    try:
+        _rows = c.execute("""SELECT contenu_texte, fichier_url, paroisse_cible
+                             FROM espace_spirituel
+                             WHERE type_contenu='annonce_defilante'
+                             ORDER BY date_publication DESC, id DESC LIMIT 8""").fetchall()
+        if _rows:
+            _tout = "en base (toutes cibles) : " + " || ".join(
+                f"«{(r[0] or '')[:20]}» (paroisse "
+                + (str(r[2]) if r[2] is not None else "toute la mission")
+                + f", portée={r[1]})" for r in _rows)
+    except Exception:
+        _tout = "en base : lecture impossible"
+    st.caption(f"🔎 DEBUG bandes — pid={pid} | URL p={_p_raw} | "
+               f"session.paroisse_origine={st.session_state.get('paroisse_origine')} | "
+               f"retenues ici : {_retenues} | {_tout}")
+
+
 def _compter_bandes(membre=False, pid=None):
     """Compte les bandes RÉELLEMENT affichées. v7.6 : accès par INDEX
     (jamais d'unpack) — blindé contre tout décalage de colonnes.
@@ -723,10 +760,10 @@ def _compter_bandes(membre=False, pid=None):
                               ORDER BY date_publication DESC, id DESC LIMIT 3""", prm).fetchall()
     except Exception:
         return 0
-    # 🔎 Diagnostic (s'affiche avec &debug=1)
+    # 🔎 Diagnostic (s'affiche avec &debug=1) — v7.21.3 : la ligne complète
+    # de _debug_bandes (pid, URL p, session, retenues, TOUTES les bandes).
     if st.query_params.get("debug") == "1":
-        st.caption(f"🔎 DEBUG bandes — pid={pid} | {len(bandes)} ligne(s) : "
-                   + " || ".join(f"«{(b[0] or '')[:25]}» cible_stockée={b[1]}" for b in bandes))
+        _debug_bandes(pid, bandes)
     n = 0
     for ligne in bandes:
         if len(ligne) < 1:
@@ -1165,15 +1202,11 @@ def _bandes_defilantes_html(membre=False, pid=None):
                               ORDER BY date_publication DESC, id DESC LIMIT 3""", prm).fetchall()
     except Exception:
         return ""
-    # 🔎 Diagnostic (s'affiche avec &debug=1)
+    # 🔎 Diagnostic (s'affiche avec &debug=1) — v7.21.3 : la MÊME ligne que
+    # le comptage (_debug_bandes) — un seul format, aucune ligne qui se
+    # contredit entre le haut de page et l'entête.
     if st.query_params.get("debug") == "1":
-        _p_raw = st.query_params.get("p")
-        if isinstance(_p_raw, list):
-            _p_raw = _p_raw[0] if _p_raw else None
-        st.caption(f"🔎 DEBUG bandes — pid={pid} | URL p={_p_raw} | "
-                   f"session.paroisse_origine={st.session_state.get('paroisse_origine')} | "
-                   f"{len(bandes)} bande(s) vue(s) ici : "
-                   + " || ".join(f"«{(b[0] or '')[:25]}…» portée={b[1]}" for b in bandes))
+        _debug_bandes(pid, bandes)
     morceaux = []
     for ligne in bandes:
         if len(ligne) < 1:
@@ -7368,17 +7401,22 @@ def _corps_espace_membre(matloc_membre=None):
 
     # QR signé ?p=ID — AVANCÉ en tête : le contexte paroissial doit être
     # connu AVANT le comptage des bandes et l'entête.
-    if "paroisse_origine" not in st.session_state:
-        p_raw = st.query_params.get("p")
-        if isinstance(p_raw, list):
-            p_raw = p_raw[0] if p_raw else None
-        if p_raw:
-            try:
-                p_int = int(p_raw)
-                if c.execute("SELECT id FROM paroisses WHERE id=?", (p_int,)).fetchone():
-                    st.session_state["paroisse_origine"] = p_int
-            except (ValueError, TypeError):
-                pass
+    # v7.21.3 — LE LIEN EST LA VÉRITÉ QUAND IL PARLE : un ?p= valide porté
+    # par l'adresse GAGNE toujours, même si une session déjà ouverte gardait
+    # une autre paroisse (avant : le premier contexte gagnait — deux QR de
+    # paroisses différentes testés à la suite ne montraient que le premier).
+    # Sans ?p=, rien n'est touché : les navigations internes qui voyagent
+    # sans p= ne perdent pas leur contexte.
+    p_raw = st.query_params.get("p")
+    if isinstance(p_raw, list):
+        p_raw = p_raw[0] if p_raw else None
+    if p_raw:
+        try:
+            p_int = int(p_raw)
+            if c.execute("SELECT id FROM paroisses WHERE id=?", (p_int,)).fetchone():
+                st.session_state["paroisse_origine"] = p_int
+        except (ValueError, TypeError):
+            pass
 
     # v7.15.1 — le dimensionnement VIT DANS LE CSS : l'entête est dans le
     # flux (sticky), le contenu commence juste dessous — plus aucun script
@@ -7549,21 +7587,51 @@ def _corps_espace_membre(matloc_membre=None):
     # ================= ÉTAT 2 : VUE MEMBRE =================
     matloc_membre = str(matloc_membre).upper().strip()
 
+    # v7.21.1 — LA PORTE PARLE COMME LA MAISON (la demande : « le matloc
+    # est généré par l'application » — un vrai MatLoc devait donc entrer).
+    # La porte du lien profond était la SEULE lecture STRICTE de la maison
+    # (`m.matloc=?`) : partout ailleurs, l'application lit ses MatLoc avec
+    # tolérance — « membre_nom_de_matloc » lit UPPER(TRIM(matloc)), le reçu
+    # public lit COALESCE(m.matloc, m.matricule), « _matloc_matricule »
+    # laisse le matricule répondre quand le matloc dort. Résultat du
+    # décalage : une majuscule qui dort en base, un espace de trop, ou un
+    # identifiant né avant le renommage matricule→matloc, et un lien
+    # personnel pourtant VALIDE tombait sur l'espace public.
+    # ① lecture tolérante du MatLoc (UPPER/TRIM — l'écriture de la maison) ;
+    # ② secours maison : le MATRICULE répond (l'identifiant du bureau
+    #    national, rempli à l'ajout lorsqu'il est connu — même convention
+    #    que le reçu public). Un seul et même fidèle, quel que soit
+    #    l'identifiant qui voyage dans le lien.
     membre = c.execute("""
         SELECT m.id, m.nom, m.prenom, m.matloc, m.whatsapp, m.date_adhesion, m.photo_path,
                m.numero_meditation, e.nom_equipe, p.nom, m.equipe_id, m.paroisse_id
         FROM membres m
         LEFT JOIN equipes e ON m.equipe_id = e.id
         LEFT JOIN paroisses p ON m.paroisse_id = p.id
-        WHERE m.matloc=? AND m.statut='actif'
+        WHERE UPPER(TRIM(m.matloc))=? AND m.statut='actif'
     """, (matloc_membre,)).fetchone()
+    if not membre or len(membre) < 12:
+        membre = c.execute("""
+            SELECT m.id, m.nom, m.prenom, m.matloc, m.whatsapp, m.date_adhesion, m.photo_path,
+                   m.numero_meditation, e.nom_equipe, p.nom, m.equipe_id, m.paroisse_id
+            FROM membres m
+            LEFT JOIN equipes e ON m.equipe_id = e.id
+            LEFT JOIN paroisses p ON m.paroisse_id = p.id
+            WHERE UPPER(TRIM(COALESCE(m.matricule,'')))=? AND m.statut='actif'
+        """, (matloc_membre,)).fetchone()
 
     if not membre or len(membre) < 12:
         # v7.21.0 — LE MESSAGE QUI SAIT ORIENTER : le lien ouvert n'est pas
-        # un lien personnel valide. On nomme la cause probable (le MatLoc,
-        # pas le matricule) et le chemin de secours (lien WhatsApp reçu,
-        # espace public). &debug=1 affiche en plus ce que l'app a reçu —
-        # pensé pour l'atelier de tournage et le support du diocèse.
+        # un lien personnel valide ; on nomme le chemin de secours (lien
+        # WhatsApp reçu, espace public) — pensé pour l'atelier de tournage.
+        # v7.21.1 — LE DIAGNOSTIC QUI TRANCHE (&debug=1) : au lieu de répéter
+        # ce que l'app a reçue, il dit POURQUOI la porte n'a pas ouvert —
+        # ① le membre EXISTE dans la base connectée à CE déploiement mais
+        #    son statut n'est pas « actif » (archivé : le lien ne répond plus) ;
+        # ② AUCUN membre (ni MatLoc, ni matricule) ne porte cet identifiant
+        #    dans CETTE base — chaque déploiement lit la base de SES secrets.
+        # (③ l'autre écriture du même identifiant a déjà été ouverte par la
+        #    lecture tolérante ci-dessus.)
         st.error("🔗 Ce lien n'est pas un lien personnel valide "
                  "(MatLoc inconnu ou membre inactif).")
         st.info("💡 L'Espace de Prière public reste ouvert ci-dessous. Pour "
@@ -7571,13 +7639,31 @@ def _corps_espace_membre(matloc_membre=None):
                 "WhatsApp (il contient « matloc= »), ou demandez-le à votre "
                 "responsable d'équipe.")
         if st.query_params.get("debug") == "1":
-            st.warning("🛠️ Diagnostic : MatLoc reçu = « " + str(matloc_membre)
-                       + " » — aucun membre ACTIF ne porte ce MatLoc en base. "
-                       "Vérifiez majuscules et tiret : un MatLoc ressemble à "
-                       "« GBA-XXXXX » (copiez-le depuis « Ajouté ! MatLoc: … » "
-                       "ou depuis le lien « matloc=… » expédié par WhatsApp). "
-                       "Ce n'est PAS le matricule national affiché dans les "
-                       "listes.")
+            _diag = c.execute("""SELECT statut, matloc, matricule FROM membres
+                                 WHERE UPPER(TRIM(COALESCE(matloc,'')))=?
+                                    OR UPPER(TRIM(COALESCE(matricule,'')))=?
+                                 LIMIT 1""",
+                              (matloc_membre, matloc_membre)).fetchone()
+            if _diag:
+                _porte = ("MatLoc" if (_diag[1]
+                                       and str(_diag[1]).upper().strip() == matloc_membre)
+                          else "matricule")
+                st.warning("🛠️ Diagnostic : le membre porté par ce " + _porte
+                           + " (identifiant « " + str(matloc_membre) + " ») existe bien "
+                           "dans la base, mais son statut est « " + str(_diag[0])
+                           + " » : le lien personnel n'ouvre l'espace qu'aux membres "
+                           "« actif » — un membre archivé ne répond plus à son lien. "
+                           "Réactivez le membre (gestion des archives de l'équipe) "
+                           "ou recréez son lien après réactivation.")
+            else:
+                st.warning("🛠️ Diagnostic : l'identifiant « " + str(matloc_membre)
+                           + " » ne répond à AUCUN membre (ni MatLoc, ni matricule) dans la "
+                           "base à laquelle CE déploiement est connecté — chaque déploiement "
+                           "lit la base de SES secrets. Un MatLoc ressemble à « GBA-XXXXX » : "
+                           "copiez-le depuis « Ajouté ! MatLoc: … », depuis la fiche du membre "
+                           "(« 👤 Mes membres »), ou depuis le lien « matloc=… » expédié par "
+                           "WhatsApp — et vérifiez que le compte a bien été créé sur CE "
+                           "déploiement.")
         rub_pub, sub_pub = _lire_nav(RUBRIQUES_PUBLIC)
         _render_header(rubriques=RUBRIQUES_PUBLIC, rub_act=rub_pub, sub_act=sub_pub,
                        pid=st.session_state.get("paroisse_origine"))
