@@ -750,6 +750,19 @@ def _relance_groupe_aff(equipe_id, equipe_nom, lignes, annee_debut, reglages,
             responsable_nom=_resp), language=None)
 
 
+def _lien_espace_public(paroisse_id=None):
+    """v7.21.2 — L'ADRESSE PUBLIQUE DE L'ESPACE DE PRIÈRE (la demande) :
+    avec une paroisse, l'adresse ouvre l'espace communautaire SUR cette
+    paroisse (?espace=1&p=…) — le même chemin que le « Lien signé de
+    votre Espace communautaire » que le diocèse expédie à la création
+    d'une paroisse ; sans paroisse (le diocèse), l'espace du diocèse
+    entier (?espace=1). L'espace public lit déjà ce ?p= : bienvenue
+    nominative, actualités, intentions et équipes de la communauté."""
+    if paroisse_id:
+        return URL_ESPACE_SPIRITUEL + "/?espace=1&p=" + str(int(paroisse_id))
+    return URL_ESPACE_SPIRITUEL + "/?espace=1"
+
+
 def afficher_whatsapp_tabs(equipe_id=None, paroisse_id=None):
     # v7.8.14 — SÉLECTEUR PERSISTANT : les onglets simples perdaient la main à
     # chaque widget modifié (p.ex. l'année des rappels ramenait aux
@@ -950,10 +963,52 @@ def afficher_whatsapp_tabs(equipe_id=None, paroisse_id=None):
     else:
         base_url = URL_ESPACE_SPIRITUEL
 
+        # v7.21.2 — LE LIEN PUBLIC CONNAÎT SA MAISON (la demande) : depuis
+        # une équipe, le lien public, le message WhatsApp et le QR de
+        # l'Espace communautaire mènent à la PAROISSE de l'équipe ; depuis
+        # une paroisse, à la paroisse ; depuis le diocèse, à l'espace du
+        # diocèse entier. Le contexte voyage par ?p= — la porte que
+        # l'espace public lit déjà (bienvenue nominative, actualités,
+        # intentions et équipes de la communauté). (Le QR « page
+        # d'accueil », lui, reste la porte du gestionnaire pour les
+        # responsables : il ne bouge pas.)
+        _pid_public = paroisse_id
+        if not _pid_public and equipe_id:
+            try:
+                _row_pid = c.execute("SELECT paroisse_id FROM equipes WHERE id=?",
+                                     (equipe_id,)).fetchone()
+                _pid_public = _row_pid[0] if _row_pid else None
+            except Exception:
+                _pid_public = None
+        _nom_public = None
+        if _pid_public:
+            try:
+                _row_nom = c.execute("SELECT nom FROM paroisses WHERE id=?",
+                                     (_pid_public,)).fetchone()
+                _nom_public = _row_nom[0] if _row_nom else None
+            except Exception:
+                _nom_public = None
+        lien_public = _lien_espace_public(_pid_public)
+
         st.markdown("#### 🌐 Lien Public (Pour tout le monde)")
-        st.caption("Partagez ce lien dans vos groupes familiaux ou avec des personnes intéressées par la prière.")
-        lien_public = f"{base_url}/?espace=1"
-        message_public = f"Frères et sœurs, voici l'Espace de Prière et Méditation du Diocèse de Grand-Bassam :\n{lien_public}\n\nBon temps de ressourcement ! 🙏"
+        if _nom_public:
+            st.caption("Ce lien ouvre l'espace communautaire de la paroisse "
+                       + str(_nom_public) + " — partagez-le dans vos groupes "
+                       "familiaux ou avec des personnes intéressées par la "
+                       "prière.")
+        else:
+            st.caption("Partagez ce lien dans vos groupes familiaux ou avec "
+                       "des personnes intéressées par la prière.")
+        if _nom_public:
+            message_public = ("Frères et sœurs, voici l'Espace de Prière et "
+                              "Méditation de la communauté " + str(_nom_public)
+                              + " (Diocèse de Grand-Bassam) :\n" + lien_public
+                              + "\n\nBon temps de ressourcement ! 🙏")
+        else:
+            message_public = ("Frères et sœurs, voici l'Espace de Prière et "
+                              "Méditation du Diocèse de Grand-Bassam :\n"
+                              + lien_public
+                              + "\n\nBon temps de ressourcement ! 🙏")
         wa_public = f"https://wa.me/?text={urllib.parse.quote(message_public, safe=':/?=')}"
         st.markdown(f"""<a href="{wa_public}" target="_blank" class="whatsapp-link">📱 Partager l'espace public sur WhatsApp</a>""", unsafe_allow_html=True)
         st.code(lien_public)
