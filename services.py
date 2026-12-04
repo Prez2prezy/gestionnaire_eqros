@@ -21,7 +21,23 @@ from database import c, commit_and_sync
 # CONSTANTES GLOBALES (source unique)
 # ============================================================
 TYPES_EVENEMENTS = ["Prière mensuelle", "Prière commune", "Prière spéciale", "Pèlerinage", "Réunion", "Autre"]
-URL_ESPACE_SPIRITUEL = "https://gestionnaireeqros-4s9fbumnsa6wmyy6dw4rft.streamlit.app"  # SANS "/" final
+# v7.21.4 — L'ADRESSE N'EST PLUS UNE GRAVURE : la leçon des QR mal adressés
+# (« 4s9f… » imprimé sur les QR d'accueil ET personnels alors que la maison
+# vit sur une autre adresse — un déploiement neuf tamponnait l'adresse
+# historique, copiée à l'identique avec le code). Chaque déploiement peut
+# désormais poser SA vérité dans SES secrets — une clé « URL_PUBLIQUE »
+# (le « / » final éventuel est retiré) — et les 22 références réparties
+# dans les cinq fichiers (liens WhatsApp, QR personnels et communautaires,
+# liens signés ?p=, reçus ?recu=, liens magiques ?e=) tamponnent TOUS la
+# même adresse : celle du déploiement qui parle.
+# Sans cette clé, la valeur historique sert de repli : comportement
+# inchangé pour qui ne touche à rien.
+try:
+    URL_ESPACE_SPIRITUEL = str(st.secrets.get(
+        "URL_PUBLIQUE",
+        "https://gestionnaireeqros-4s9fbumnsa6wmyy6dw4rft.streamlit.app")).rstrip("/")
+except Exception:
+    URL_ESPACE_SPIRITUEL = "https://gestionnaireeqros-4s9fbumnsa6wmyy6dw4rft.streamlit.app"  # SANS "/" final
 
 USE_CLOUDINARY = False
 try:
