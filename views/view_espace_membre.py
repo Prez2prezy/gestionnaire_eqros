@@ -1,5 +1,19 @@
 # ====================================================================
 # view_espace_membre.py — VERSION 7.8.11 (mise en page du feuillet)
+# v7.21.5 : LA VITRINE NE RESTE JAMAIS VIDE (dossier « Feuillet N°3 invisible »)
+#   Le feuillet validé en FIN de mois (ex. N°3 de novembre, validé par le
+#   diocèse le 5 décembre) était relégué aux seules archives dès que le
+#   calendrier passait au mois suivant : la vitrine de Vue d'ensemble visait
+#   le mois COURANT (décembre = N°4, pas encore paru) → info « pas encore
+#   été publié », questionnaire muet, N°3 introuvable côté communauté comme
+#   côté membres (l'alerte 🔔 du fil, elle, se démissione d'un clic).
+#   Désormais : si le feuillet du mois courant n'a encore aucune section,
+#   c'est le DERNIER feuillet PUBLIÉ qui prend la vitrine, avec une mention
+#   discrète (« en attendant la parution du feuillet de … ») ; le
+#   questionnaire suit le feuillet AFFICHÉ ; les archives excluent le
+#   feuillet AFFICHÉ (zéro doublon). Quand le feuillet du mois paraît, il
+#   reprend sa place tout seul. Même principe que l'alerte du fil (v7.8.11 :
+#   elle annonce le dernier mois pastoral paru).
 # v7.16.3 : ON TOURNE LES PAGES D'UN GLISSEMENT (dossier b) — _feuillette_geste
 #   pose le geste du téléphone sur le livret du feuillet ET sur le livre de
 #   la dizaine : le doigt glisse de la DROITE vers la GAUCHE, la page tourne
@@ -183,7 +197,7 @@ from mysteres import get_mysteres_du_jour, COULEURS_TYPES, MYSTERES, get_mystere
 # v7.9.8 — UNE SEULE version pour TOUTE la vue : la carte d'accueil affichait
 # encore « v7.6 » (jamais suivie à chaque livraison) — désormais la carte et
 # le pied de page lisent la MÊME constante, mise à jour à chaque version.
-_VERSION_APPLI = "v7.19.0"
+_VERSION_APPLI = "v7.21.5"
 
 # v7.9.9 — la page Facebook du Mouvement / du diocèse : renseignée, l'icône
 # apparaît dans la barre de copyright du pied de page (même disposition que
@@ -588,41 +602,65 @@ def _scroll_top_si_nouvelle_page(cle, rub, sub):
 
 
 def _liens_meme_onglet(cle):
-    """v7.6 — LES LIENS DU MENU NAVIGUENT DANS L'ONGLET COURANT.
-    Constat terrain : Streamlit force certains liens vers un nouvel onglet
-    (10 clics = 10 onglets). Parade : target="_self" écrit dans le HTML
-    des ancres + intercepteur qui reprend le clic et navigue le document
-    parent. Ré-attaché à chaque run (le DOM est recréé).
-    v7.8.1 — CORRECTIF MAJEUR : Streamlit 1.66 sandboxe ses iframes SANS
-    « allow-top-navigation » → `window.top.location.href=…` lève
-    SecurityError. L'ancien code appelait d'abord e.preventDefault() PUIS
-    tentait la nav JS : celle-ci échouait en silence et le clic ne faisait
-    PLUS RIEN (tous les liens du menu et des sous-rubriques morts).
-    Stratégie « essai sans risque » :
-      ① tenter la nav JS (top) ;
-      ② si elle RÉUSSIT → preventDefault() (évite le double chargement) ;
-      ③ si elle ÉCHOUE → ne RIEN annuler : le navigateur suit l'ancre
-        nativement (target="_self" garantit l'onglet courant)."""
+    """v7.21.0 — LES LIENS DU MENU ET DU PIED DE PAGE NAVIGUENT EN PLACE,
+    SUR TOUTES LES PLATEFORMES (le correctif qui tient enfin). Le dossier
+    complet, établi par tests réels sur le déploiement Cloud :
+    · L'adresse *.streamlit.app est servie DANS UN HABILLAGE DE LA
+      PLATEFORME (« coquille Streamlit ») : son propre manifeste (le bateau
+      rouge), son favicon, et l'application embarquée dans une iframe
+      SANDBOXÉE SANS « allow-top-navigation ».
+    · Constatations faites en test réel (navigateur instrumenté) :
+      ① l'assignation window.top.location lève SecurityError — même avec
+         un clic réel (activation utilisateur complète) ;
+      ② un clic NATIF sur une ancre rendue par st.markdown — même avec
+         target="_self" écrit dans le HTML — est intercepté par la
+         plateforme et « éclaté » vers un NOUVEL onglet à la route brute
+         /~/+… (les trois fenêtres empilées de l'atelier = trois clics) ;
+      ③ une ancre qui N'EST PAS dans un bloc markdown navigue bien en
+         place : c'est le bloc markdown, pas Streamlit lui-même ;
+      ④ naviguer window.parent.location (le document de l'application,
+         PAS celui de la coquille) est AUTORISÉ : la page se recharge en
+         place, aucun nouvel onglet, validé en test réel.
+    · La parade antérieure tentait window.top (la coquille !) au lieu de
+      window.parent (l'application) : UN SEUL mot fautif — tout le mal.
+      Sa boucle s'arrêtait en outre après 36 s et n'était pas ré-armée au
+      rerun (iframe identique réutilisée, cf. _scroll_top ② nonce).
+    La parade v7.21.0 :
+      ① intercepteur : naviguer w.location (w = window.parent = le
+         document de l'application) puis preventDefault() ; si
+         SecurityError (hors habillage, où parent == top), ne RIEN
+         annuler : l'ancre suit nativement (target="_self" y suffit) ;
+      ② UN SEUL poste de garde par chargement de page (drapeau posé sur
+         le document parent) : les reruns ne réexécutent l'install que
+         s'ils recréent l'iframe, et le drapeau empile rien ;
+      ③ OBSERVATEUR DE MUTATIONS permanent : toute ancre ajoutée par un
+         rerun (menu, pied, boutons eqr-self) est armée en ~150 ms — plus
+         aucun délai d'expiration."""
     script = (
-        "<script>(function(){var d=window.parent.document;var essais=0;"
+        "<script>(function(){"
+        "var w=window.parent;var d=w.document;"
         "try{var p=window.frameElement.parentElement;"
         "p.style.height='0px';p.style.overflow='hidden';"
         "p.style.margin='-16px 0';p.style.padding='0';"
         "p.style.background='transparent';}catch(e){}"
-        "var t=setInterval(function(){essais++;"
-        "var as=d.querySelectorAll('.menu-ligne a,.mob-panneau a,.pdr-v910 a');var n=0;"
-        "for(var i=0;i<as.length;i++){"
-        "if(!as[i].getAttribute('data-self76')){"
-        "as[i].setAttribute('data-self76','1');as[i].setAttribute('target','_self');"
-        "(function(a){a.addEventListener('click',function(e){"
-        "var nav=false;"
-        "try{window.top.location.href=a.href;nav=true;}catch(err){}"
-        "if(nav&&e&&e.preventDefault){e.preventDefault();}"
-        "});})(as[i]);}"
-        "n++;}"
-        "if(n>0&&essais>2){clearInterval(t);}"
-        "else if(essais>20){clearInterval(t);}"
-        "},300);})();</script>")
+        "try{if(w.__eqrNav76){return;}w.__eqrNav76=true;}catch(e){}"
+        "var SEL='.menu-ligne a,.mob-panneau a,.pdr-v910 a,.pdr-rub,.eqr-self';"
+        "function armer(a){"
+        "if(a.getAttribute('data-self76')){return;}"
+        "a.setAttribute('data-self76','1');a.setAttribute('target','_self');"
+        "a.addEventListener('click',function(e){"
+        "try{w.location.href=a.href;"
+        "if(e&&e.preventDefault){e.preventDefault();}}"
+        "catch(err){}});}"
+        "function balayer(){var as=d.querySelectorAll(SEL);"
+        "for(var i=0;i<as.length;i++){armer(as[i]);}}"
+        "balayer();"
+        "var prevu=false;"
+        "try{new MutationObserver(function(){"
+        "if(prevu){return;}prevu=true;"
+        "setTimeout(function(){prevu=false;balayer();},150);"
+        "}).observe(d.body,{childList:true,subtree:true});}catch(e){}"
+        "})();</script>")
     try:
         _comp_html(script, height=0)
     except Exception:
@@ -649,31 +687,79 @@ def _fixer_liens_ecoute():
     `rel` est RETIRÉ sur les trois : le rel=noopener imposé empêche la
     réutilisation d'un onglet nommé (2e clic = 2e onglet).
     Boucle durable : le DOM est recréé à chaque rerun Streamlit."""
+    # v7.21.0 — MÊME CORRECTIF QUE _liens_meme_onglet : naviguer le
+    # document de l'application (window.parent), PAS la coquille
+    # (window.top — SecurityError) ; observateur permanent à la place de
+    # l'intervalle expirant. Le bouton PC garde sa fenêtre compagnon
+    # nommée « rosaire_ecoute » (les popups sont permises par la
+    # sandbox : allow-popups) — seul le nom de fenêtre est posé.
     script = (
-        "<script>(function(){var d=window.parent.document;"
-        "var t=setInterval(function(){"
+        "<script>(function(){"
+        "var w=window.parent;var d=w.document;"
+        "try{if(w.__eqrEco89){return;}w.__eqrEco89=true;}catch(e){}"
         "var cibles=[['a.btn-eco.mob','_self',true],"
         "['a.btn-rv','_self',true],"
         "['a.btn-eco.pc','rosaire_ecoute',false]];"
-        "for(var j=0;j<cibles.length;j++){"
-        "var as=d.querySelectorAll(cibles[j][0]);"
-        "for(var i=0;i<as.length;i++){var a=as[i];"
-        "if(!a.getAttribute('data-eco89')){"
+        "function armer(a,t,mem){"
+        "if(a.getAttribute('data-eco89')){return;}"
         "a.setAttribute('data-eco89','1');"
-        "a.setAttribute('target',cibles[j][1]);"
+        "a.setAttribute('target',t);"
         "a.removeAttribute('rel');"
-        "if(cibles[j][2]){(function(an){"
-        "an.addEventListener('click',function(e){"
-        "var nav=false;"
-        "try{window.top.location.href=an.href;nav=true;}catch(err){}"
-        "if(nav&&e&&e.preventDefault){e.preventDefault();}"
-        "});})(a);}}"
-        "}}"
-        "},350);})();</script>")
+        "if(mem){a.addEventListener('click',function(e){"
+        "try{w.location.href=a.href;"
+        "if(e&&e.preventDefault){e.preventDefault();}}"
+        "catch(err){}});}}"
+        "function balayer(){for(var j=0;j<cibles.length;j++){"
+        "var as=d.querySelectorAll(cibles[j][0]);"
+        "for(var i=0;i<as.length;i++){armer(as[i],cibles[j][1],cibles[j][2]);}}}"
+        "balayer();"
+        "var prevu=false;"
+        "try{new MutationObserver(function(){"
+        "if(prevu){return;}prevu=true;"
+        "setTimeout(function(){prevu=false;balayer();},200);"
+        "}).observe(d.body,{childList:true,subtree:true});}catch(e){}"
+        "})();</script>")
     try:
         _comp_html(script, height=0)
     except Exception:
         pass
+
+
+def _debug_bandes(pid, bandes_filtre):
+    """🔎 v7.21.3 — LA LIGNE QUI TRANCHE (visible seulement avec &debug=1).
+    Le diagnostic précédent disait ce que la page RETENAIT (« cible_stockée »
+    = la portée « defaut/membre » rangée dans fichier_url) mais il laissait
+    deux questions sans réponse : d'où vient le contexte paroissial (URL ?
+    session ?) et que contient la table EN TOUT ? La ligne répond à tout :
+      · pid=…        le contexte réellement appliqué au filtre SQL ;
+      · URL p=…      le ?p= reçu dans l'adresse (la porte du lien public) ;
+      · session=…    le contexte gardé en mémoire (QR précédent, pied…) ;
+      · retenues ici les bandes qui passent le filtre (diocèse + pid) ;
+      · en base      TOUTES les bandes actives avec LEUR paroisse_cible —
+                     on voit d'un coup d'œil si une bande « paroisse »
+                     existe vraiment, et pour qui elle a été écrite."""
+    _p_raw = st.query_params.get("p")
+    if isinstance(_p_raw, list):
+        _p_raw = _p_raw[0] if _p_raw else None
+    _retenues = " || ".join(
+        f"«{(b[0] or '')[:25]}» portée={b[1] if len(b) > 1 else None}"
+        for b in bandes_filtre) or "aucune"
+    _tout = "en base : aucune bande défilante"
+    try:
+        _rows = c.execute("""SELECT contenu_texte, fichier_url, paroisse_cible
+                             FROM espace_spirituel
+                             WHERE type_contenu='annonce_defilante'
+                             ORDER BY date_publication DESC, id DESC LIMIT 8""").fetchall()
+        if _rows:
+            _tout = "en base (toutes cibles) : " + " || ".join(
+                f"«{(r[0] or '')[:20]}» (paroisse "
+                + (str(r[2]) if r[2] is not None else "toute la mission")
+                + f", portée={r[1]})" for r in _rows)
+    except Exception:
+        _tout = "en base : lecture impossible"
+    st.caption(f"🔎 DEBUG bandes — pid={pid} | URL p={_p_raw} | "
+               f"session.paroisse_origine={st.session_state.get('paroisse_origine')} | "
+               f"retenues ici : {_retenues} | {_tout}")
 
 
 def _compter_bandes(membre=False, pid=None):
@@ -688,10 +774,10 @@ def _compter_bandes(membre=False, pid=None):
                               ORDER BY date_publication DESC, id DESC LIMIT 3""", prm).fetchall()
     except Exception:
         return 0
-    # 🔎 Diagnostic (s'affiche avec &debug=1)
+    # 🔎 Diagnostic (s'affiche avec &debug=1) — v7.21.3 : la ligne complète
+    # de _debug_bandes (pid, URL p, session, retenues, TOUTES les bandes).
     if st.query_params.get("debug") == "1":
-        st.caption(f"🔎 DEBUG bandes — pid={pid} | {len(bandes)} ligne(s) : "
-                   + " || ".join(f"«{(b[0] or '')[:25]}» cible_stockée={b[1]}" for b in bandes))
+        _debug_bandes(pid, bandes)
     n = 0
     for ligne in bandes:
         if len(ligne) < 1:
@@ -1130,15 +1216,11 @@ def _bandes_defilantes_html(membre=False, pid=None):
                               ORDER BY date_publication DESC, id DESC LIMIT 3""", prm).fetchall()
     except Exception:
         return ""
-    # 🔎 Diagnostic (s'affiche avec &debug=1)
+    # 🔎 Diagnostic (s'affiche avec &debug=1) — v7.21.3 : la MÊME ligne que
+    # le comptage (_debug_bandes) — un seul format, aucune ligne qui se
+    # contredit entre le haut de page et l'entête.
     if st.query_params.get("debug") == "1":
-        _p_raw = st.query_params.get("p")
-        if isinstance(_p_raw, list):
-            _p_raw = _p_raw[0] if _p_raw else None
-        st.caption(f"🔎 DEBUG bandes — pid={pid} | URL p={_p_raw} | "
-                   f"session.paroisse_origine={st.session_state.get('paroisse_origine')} | "
-                   f"{len(bandes)} bande(s) vue(s) ici : "
-                   + " || ".join(f"«{(b[0] or '')[:25]}…» portée={b[1]}" for b in bandes))
+        _debug_bandes(pid, bandes)
     morceaux = []
     for ligne in bandes:
         if len(ligne) < 1:
@@ -1634,11 +1716,16 @@ def _traiter_lien_profond_livret():
     st.rerun()
 
 
-def _render_feuillet_vitrine(annee_debut, mois_pastoral):
+def _render_feuillet_vitrine(annee_debut, mois_pastoral, en_attente_de=None):
     """📖 VITRINE du feuillet (v7.8 — remplace la zone « Sous-thème du mois ») :
     badge « LE FEUILLET MENSUEL DE PRIÈRE N° X », « Mois de … », Sommaire du
     feuillet, bouton « Ouvrir le livret ». Rien ne s'affiche (qu'une info) si
-    aucune section n'est saisie."""
+    aucune section n'est saisie.
+    v7.21.5 — `en_attente_de` (libellé du mois pastoral courant) : quand la
+    vitrine expose un feuillet RELÈVE (le dernier publié, en attendant la
+    parution du mois courant), une mention discrète l'explique sous le
+    sommaire — la communauté comprend pourquoi elle prie encore le mois
+    écoulé, et le feuillet du mois prendra cette place tout seul."""
     sections = _feuillet_sections(annee_debut, mois_pastoral)
     if not sections:
         st.info("📖 Le feuillet mensuel de prière de ce mois n'a pas encore été publié.")
@@ -1687,6 +1774,14 @@ def _render_feuillet_vitrine(annee_debut, mois_pastoral):
         + str(len(sections)) + " " + _pluriel
         + " · ouvrez le livret pour feuilleter</div>"),
         unsafe_allow_html=True)
+
+    # v7.21.5 — la mention de relève : la vitrine montre le dernier feuillet
+    # PUBLIÉ tant que le mois courant n'est pas paru (plus jamais de vitrine
+    # vide pendant qu'un feuillet validé attend sa communauté).
+    if en_attente_de:
+        st.caption("📖 Feuillet du mois écoulé — il reste en vitrine en attendant "
+                   "la parution du feuillet de " + html.escape(en_attente_de)
+                   + ". Dès sa publication, il prendra cette place.")
 
     if st.button("📖 Ouvrir le livret", key="flt_open", width="stretch", type="primary"):
         st.session_state["flt_cle"] = f"{annee_debut}-{mois_pastoral}"
@@ -2120,7 +2215,7 @@ def _render_feuillets_archives_expanders(annee_theme, mois_courant):
             st.caption(_meta)
             _href = (base + "&nav=1&r=" + str(_r_theme) + "&s=0"
                      + "&flt=1&fa=" + str(a) + "&fm=" + str(m))
-            st.markdown('<a href="' + _href + '" target="_self" '
+            st.markdown('<a class="eqr-self" href="' + _href + '" target="_self" '
                         'style="display:inline-block; background:#4527a0; color:#ffffff; '
                         'padding:9px 22px; border-radius:30px; font-weight:bold; '
                         'font-size:0.9rem; text-decoration:none; margin-top:6px;">'
@@ -2181,19 +2276,47 @@ def _render_page_theme_ensemble(est_membre=False, matloc=None,
     # prière (badge N°, Mois de, Sommaire, Ouvrir le livret).
     _mois_pastoral = ((date.today().month - 9) % 12) + 1
 
+    # v7.21.5 — LA VITRINE NE RESTE JAMAIS VIDE : le feuillet du mois courant
+    # n'a encore aucune section saisie ? C'est le DERNIER feuillet PUBLIÉ qui
+    # prend la vitrine, mention discrète à l'appui — même principe que
+    # l'alerte 🔔 du fil (v7.8.11 : elle annonce le dernier mois pastoral
+    # paru). Un feuillet validé en fin de mois (ex. N°3 de novembre validé le
+    # 5 décembre) reste donc VISIBLE de la communauté et des membres jusqu'à
+    # la parution du suivant, au lieu d'être relégué aux seules archives.
+    # Le mois courant garde toujours la priorité : dès qu'il a du contenu
+    # (aperçu cellule avec bandeau jaune, ou publication), il reprend la
+    # vitrine tout seul. Blindages : publication sans section = ignorée
+    # (le clic mènerait à un livret vide) ; base muette = repli inchangé.
+    _an_vit, _mois_vit, _attente = annee_debut, _mois_pastoral, None
+    if not _feuillet_sections(annee_debut, _mois_pastoral):
+        try:
+            _dern = c.execute("""SELECT annee_debut, mois FROM feuillets_publications
+                                 ORDER BY annee_debut DESC, mois DESC
+                                 LIMIT 1""").fetchone()
+        except Exception:
+            _dern = None
+        if _dern and _feuillet_sections(_dern[0], _dern[1]):
+            _an_vit, _mois_vit = _dern[0], _dern[1]
+            if (_an_vit, _mois_vit) != (annee_debut, _mois_pastoral):
+                _attente = MOIS_PASTORAL_NOMS[_mois_pastoral - 1]
+
     # ---------- 📖 LE FEUILLET MENSUEL DE PRIÈRE (v7.8) ----------
-    _render_feuillet_vitrine(annee_debut, _mois_pastoral)
+    _render_feuillet_vitrine(_an_vit, _mois_vit, en_attente_de=_attente)
 
     # ---------- 📝 LE QUESTIONNAIRE DU FEUILLET (v7.10.0) ----------
-    # juste sous la vitrine : les questions et exercices du mois, ouverts
+    # juste sous la vitrine : les questions et exercices du mois AFFICHÉ
+    # (v7.21.5 — celui de la vitrine, pas celui du calendrier), ouverts
     # aux membres comme aux visiteurs.
-    _render_questionnaire_mensuel(annee_debut, _mois_pastoral,
+    _render_questionnaire_mensuel(_an_vit, _mois_vit,
                                   est_membre=est_membre, matloc=matloc,
                                   nom_membre=nom_membre, equipe_id=equipe_id,
                                   paroisse_id=paroisse_id)
 
     # ---------- 📚 FEUILLETS PRÉCÉDENTS (v7.8.2-i) : archivage en expanders ----------
-    _render_feuillets_archives_expanders(annee_debut, _mois_pastoral)
+    # v7.21.5 — l'exclusion porte sur le feuillet AFFICHÉ (la vitrine), pas
+    # sur le mois du calendrier : le feuillet en relève ne revient pas en
+    # doublon dans les archives juste en dessous.
+    _render_feuillets_archives_expanders(_an_vit, _mois_vit)
 
 
 def _render_page_en_preparation(emoji, titre, description):
@@ -4606,7 +4729,7 @@ def _alerte_feuillet_fil(lien_theme=None):
         # fa/fm pointent la publication annoncée, quel que soit le mois lu.
         _lien = ('<a href="' + lien_theme + "&flt=1&fa=" + str(pub[0])
                  + "&fm=" + str(pub[1])
-                 + '" target="_self" style="display:inline-block; background:#4527a0; '
+                 + '" class="eqr-self" target="_self" style="display:inline-block; background:#4527a0; '
                  'color:#ffffff; padding:10px 24px; border-radius:30px; font-weight:bold; '
                  'text-decoration:none; margin-top:6px;">📖 Ouvrir le livret du feuillet</a>')
     # v7.8.10 — la couverture du livret ACCOMPAGNE l'alerte : carte visuelle
@@ -4887,7 +5010,7 @@ def _render_intentions_equipes(pid=None, equipe_membre_id=None, auteur_nom=None)
                         ' line-height:1.6;">Ton intention y est relue, ta « 📿 Mémoire de'
                         ' mes dizaines » y tiendra ta fidélité, et le livret du jour y'
                         ' t’attend — ouvert pour toi pendant <b>21 jours</b>.</div>'
-                        '<a href="' + _lien_vis + '" target="_self"'
+                        '<a class="eqr-self" href="' + _lien_vis + '" target="_self"'
                         ' style="display:inline-block; background:#1A237E; color:#ffffff'
                         ' !important; padding:10px 24px; border-radius:30px;'
                         ' border:1px solid #FFD700; font-weight:bold;'
@@ -6931,7 +7054,7 @@ def _render_pied_de_page(matloc_membre=None):
         _base_lien += "&p=" + str(_p_ctx)
     _menu_pied = "".join(
         '<li><a class="pdr-rub" href="' + _base_lien + "&r="
-        + str(_index_rub[_lib]) + '">' + _lib + '</a></li>'
+        + str(_index_rub[_lib]) + '" target="_self">' + _lib + '</a></li>'
         for (_lib, _alt) in _rubriques_pied)
     # v7.9.11 — le LOGO DU MOUVEMENT, INCORPORÉ (aucune adresse à manquer) :
     # le chapelet doré des Équipes du Rosaire (static/logo_equipes_rosaire.png),
@@ -7186,7 +7309,7 @@ def _render_espace_visiteur(esv):
             'Merci pour ces jours de prière ! La chaîne de l’Espace de Prière reste '
             'ouverte : confie une nouvelle intention et reviens chaque jour — '
             'une équipe t’y accueille toujours.</div>'
-            '<a href="?espace=1" target="_self" style="display:inline-block;'
+            '<a href="?espace=1" class="eqr-self" target="_self" style="display:inline-block;'
             ' background:#1A237E; color:#ffffff !important; padding:10px 24px;'
             ' border-radius:30px; border:1px solid #FFD700; font-weight:bold;'
             ' text-decoration:none; margin-top:12px;">'
@@ -7333,17 +7456,22 @@ def _corps_espace_membre(matloc_membre=None):
 
     # QR signé ?p=ID — AVANCÉ en tête : le contexte paroissial doit être
     # connu AVANT le comptage des bandes et l'entête.
-    if "paroisse_origine" not in st.session_state:
-        p_raw = st.query_params.get("p")
-        if isinstance(p_raw, list):
-            p_raw = p_raw[0] if p_raw else None
-        if p_raw:
-            try:
-                p_int = int(p_raw)
-                if c.execute("SELECT id FROM paroisses WHERE id=?", (p_int,)).fetchone():
-                    st.session_state["paroisse_origine"] = p_int
-            except (ValueError, TypeError):
-                pass
+    # v7.21.3 — LE LIEN EST LA VÉRITÉ QUAND IL PARLE : un ?p= valide porté
+    # par l'adresse GAGNE toujours, même si une session déjà ouverte gardait
+    # une autre paroisse (avant : le premier contexte gagnait — deux QR de
+    # paroisses différentes testés à la suite ne montraient que le premier).
+    # Sans ?p=, rien n'est touché : les navigations internes qui voyagent
+    # sans p= ne perdent pas leur contexte.
+    p_raw = st.query_params.get("p")
+    if isinstance(p_raw, list):
+        p_raw = p_raw[0] if p_raw else None
+    if p_raw:
+        try:
+            p_int = int(p_raw)
+            if c.execute("SELECT id FROM paroisses WHERE id=?", (p_int,)).fetchone():
+                st.session_state["paroisse_origine"] = p_int
+        except (ValueError, TypeError):
+            pass
 
     # v7.15.1 — le dimensionnement VIT DANS LE CSS : l'entête est dans le
     # flux (sticky), le contenu commence juste dessous — plus aucun script
@@ -7514,18 +7642,83 @@ def _corps_espace_membre(matloc_membre=None):
     # ================= ÉTAT 2 : VUE MEMBRE =================
     matloc_membre = str(matloc_membre).upper().strip()
 
+    # v7.21.1 — LA PORTE PARLE COMME LA MAISON (la demande : « le matloc
+    # est généré par l'application » — un vrai MatLoc devait donc entrer).
+    # La porte du lien profond était la SEULE lecture STRICTE de la maison
+    # (`m.matloc=?`) : partout ailleurs, l'application lit ses MatLoc avec
+    # tolérance — « membre_nom_de_matloc » lit UPPER(TRIM(matloc)), le reçu
+    # public lit COALESCE(m.matloc, m.matricule), « _matloc_matricule »
+    # laisse le matricule répondre quand le matloc dort. Résultat du
+    # décalage : une majuscule qui dort en base, un espace de trop, ou un
+    # identifiant né avant le renommage matricule→matloc, et un lien
+    # personnel pourtant VALIDE tombait sur l'espace public.
+    # ① lecture tolérante du MatLoc (UPPER/TRIM — l'écriture de la maison) ;
+    # ② secours maison : le MATRICULE répond (l'identifiant du bureau
+    #    national, rempli à l'ajout lorsqu'il est connu — même convention
+    #    que le reçu public). Un seul et même fidèle, quel que soit
+    #    l'identifiant qui voyage dans le lien.
     membre = c.execute("""
         SELECT m.id, m.nom, m.prenom, m.matloc, m.whatsapp, m.date_adhesion, m.photo_path,
                m.numero_meditation, e.nom_equipe, p.nom, m.equipe_id, m.paroisse_id
         FROM membres m
         LEFT JOIN equipes e ON m.equipe_id = e.id
         LEFT JOIN paroisses p ON m.paroisse_id = p.id
-        WHERE m.matloc=? AND m.statut='actif'
+        WHERE UPPER(TRIM(m.matloc))=? AND m.statut='actif'
     """, (matloc_membre,)).fetchone()
+    if not membre or len(membre) < 12:
+        membre = c.execute("""
+            SELECT m.id, m.nom, m.prenom, m.matloc, m.whatsapp, m.date_adhesion, m.photo_path,
+                   m.numero_meditation, e.nom_equipe, p.nom, m.equipe_id, m.paroisse_id
+            FROM membres m
+            LEFT JOIN equipes e ON m.equipe_id = e.id
+            LEFT JOIN paroisses p ON m.paroisse_id = p.id
+            WHERE UPPER(TRIM(COALESCE(m.matricule,'')))=? AND m.statut='actif'
+        """, (matloc_membre,)).fetchone()
 
     if not membre or len(membre) < 12:
-        st.error("Identifiant inconnu ou membre inactif.")
-        st.info("💡 Vous pouvez consulter l'espace public ci-dessous.")
+        # v7.21.0 — LE MESSAGE QUI SAIT ORIENTER : le lien ouvert n'est pas
+        # un lien personnel valide ; on nomme le chemin de secours (lien
+        # WhatsApp reçu, espace public) — pensé pour l'atelier de tournage.
+        # v7.21.1 — LE DIAGNOSTIC QUI TRANCHE (&debug=1) : au lieu de répéter
+        # ce que l'app a reçue, il dit POURQUOI la porte n'a pas ouvert —
+        # ① le membre EXISTE dans la base connectée à CE déploiement mais
+        #    son statut n'est pas « actif » (archivé : le lien ne répond plus) ;
+        # ② AUCUN membre (ni MatLoc, ni matricule) ne porte cet identifiant
+        #    dans CETTE base — chaque déploiement lit la base de SES secrets.
+        # (③ l'autre écriture du même identifiant a déjà été ouverte par la
+        #    lecture tolérante ci-dessus.)
+        st.error("🔗 Ce lien n'est pas un lien personnel valide "
+                 "(MatLoc inconnu ou membre inactif).")
+        st.info("💡 L'Espace de Prière public reste ouvert ci-dessous. Pour "
+                "retrouver VOTRE espace : ouvrez le lien personnel reçu par "
+                "WhatsApp (il contient « matloc= »), ou demandez-le à votre "
+                "responsable d'équipe.")
+        if st.query_params.get("debug") == "1":
+            _diag = c.execute("""SELECT statut, matloc, matricule FROM membres
+                                 WHERE UPPER(TRIM(COALESCE(matloc,'')))=?
+                                    OR UPPER(TRIM(COALESCE(matricule,'')))=?
+                                 LIMIT 1""",
+                              (matloc_membre, matloc_membre)).fetchone()
+            if _diag:
+                _porte = ("MatLoc" if (_diag[1]
+                                       and str(_diag[1]).upper().strip() == matloc_membre)
+                          else "matricule")
+                st.warning("🛠️ Diagnostic : le membre porté par ce " + _porte
+                           + " (identifiant « " + str(matloc_membre) + " ») existe bien "
+                           "dans la base, mais son statut est « " + str(_diag[0])
+                           + " » : le lien personnel n'ouvre l'espace qu'aux membres "
+                           "« actif » — un membre archivé ne répond plus à son lien. "
+                           "Réactivez le membre (gestion des archives de l'équipe) "
+                           "ou recréez son lien après réactivation.")
+            else:
+                st.warning("🛠️ Diagnostic : l'identifiant « " + str(matloc_membre)
+                           + " » ne répond à AUCUN membre (ni MatLoc, ni matricule) dans la "
+                           "base à laquelle CE déploiement est connecté — chaque déploiement "
+                           "lit la base de SES secrets. Un MatLoc ressemble à « GBA-XXXXX » : "
+                           "copiez-le depuis « Ajouté ! MatLoc: … », depuis la fiche du membre "
+                           "(« 👤 Mes membres »), ou depuis le lien « matloc=… » expédié par "
+                           "WhatsApp — et vérifiez que le compte a bien été créé sur CE "
+                           "déploiement.")
         rub_pub, sub_pub = _lire_nav(RUBRIQUES_PUBLIC)
         _render_header(rubriques=RUBRIQUES_PUBLIC, rub_act=rub_pub, sub_act=sub_pub,
                        pid=st.session_state.get("paroisse_origine"))
