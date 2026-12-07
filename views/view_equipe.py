@@ -19,6 +19,9 @@ from database import (c, commit_and_sync, verifier_reparer_intentions, jours_dep
                       # v7.14.0 — la caisse de la cotisation
                       cotis_parametres_lire, cotis_categorie_membre,
                       cotis_montant_suggere, cotis_enregistrer_paiement,
+                      # v7.21.6 — le registre des versements (paiement
+                      # partiel ou total : le restant se suit tout seul)
+                      cotis_versements_membre,
                       # v7.14.2 — la mention « NOUVEAU » (champ « Statut »)
                       cotis_membre_nouveau, cotis_nature_membre,
                       # v7.14.3 — le numéro manquant se remplit tout seul
@@ -1941,19 +1944,38 @@ def _section_abonnement_equipe(eid, annee, membres_eq):
     # v7.14.3 — LE COMPTEUR COMPTE CE QU'IL DIT : les membres dont le
     # paiement est posé (l'ancienne jointure comptait tout le monde,
     # payé ou non — d'où un « 9/9 » immuable).
-    _totaux = c.execute("""SELECT COUNT(DISTINCT a.membre_id), COALESCE(SUM(a.montant), 0)
+    # v7.21.6 — LES VERSEMENTS PARTIELS NE COMPTENT PAS « COTISANTS » :
+    # le compteur dit les paiements COMPLETS (montant >= montant_attendu ;
+    # les rangées d'antan, sans montant_attendu, restent complètes) ; le
+    # total collecté, lui, porte TOUS les versements posés.
+    _totaux = c.execute("""SELECT SUM(CASE WHEN (a.montant_attendu IS NULL
+                                                OR a.montant >= a.montant_attendu)
+                                           THEN 1 ELSE 0 END),
+                                  COALESCE(SUM(a.montant), 0)
                            FROM abonnements a
                            JOIN membres m ON a.membre_id=m.id
                            WHERE m.equipe_id=? AND m.statut='actif'
                                 AND a.annee_debut=? AND a.statut='paye'""", (eid, annee)).fetchone()
     _cotisants = _totaux[0] or 0
     _total_fcfa = int(_totaux[1] or 0)
+    _nb_partiels = c.execute("""SELECT COUNT(*) FROM abonnements a
+                                JOIN membres m ON a.membre_id=m.id
+                                WHERE m.equipe_id=? AND m.statut='actif'
+                                     AND a.annee_debut=? AND a.statut='paye'
+                                     AND a.montant_attendu IS NOT NULL
+                                     AND a.montant < a.montant_attendu""",
+                             (eid, annee)).fetchone()[0]
     _mc1, _mc2, _mc3 = st.columns(3)
     # v7.14.3 — « Membres 09/09 » remplace « ✅ Cotisants 9/9 » (zéros
     # devant, demande du diocèse)
     _mc1.metric("Membres", f"{_cotisants:02d}/{_nb_membres:02d}")
     _mc2.metric("💰 Total collecté", f"{_fr(_total_fcfa)} FCFA")
     _mc3.metric("⏳ Reste à régler", f"{max(_nb_membres - _cotisants, 0)}")
+    # v7.21.6 — LES VERSEMENTS PARTIELS SE DENT sous le compteur : ils
+    # sont en course, leur restant se règle à la prochaine rencontre.
+    if _nb_partiels:
+        st.caption(f"🟡 dont {_nb_partiels} versement(s) partiel(s) en course — "
+                   "le restant se règle dans la carte du membre.")
 
     # v7.15.0 — LA RELANCE A DÉMÉNAGÉ : la section « 📣 Relances — NN
     # en attente » (v7.14.4) a quitté la caisse pour devenir l'onglet
@@ -1987,8 +2009,14 @@ def _section_abonnement_equipe(eid, annee, membres_eq):
             # d'avant la caisse, chemin « ✏️ ») reçoit son numéro en
             # douceur dès que la caisse le relit — une seule fois.
             cotis_recu_numero_attribuer(m[0], annee)
-            abo_info = c.execute("SELECT type_abonnement, montant, numero_recu, mode_paiement, destination FROM abonnements WHERE membre_id=? AND annee_debut=?", (m[0], annee)).fetchone()
+            # v7.21.6 — LE SOLDE SE RELIT SUR LA LIGNE : le total versé,
+            # l'attendu gelé au premier versement, le restant qui répond.
+            abo_info = c.execute("SELECT type_abonnement, montant, numero_recu, mode_paiement, destination, montant_attendu FROM abonnements WHERE membre_id=? AND annee_debut=?", (m[0], annee)).fetchone()
             type_affiche = "Abonnement" if abo_info[0] == "abonnement" else "Réabonnement"
+            _att_abo = int(abo_info[5]) if (len(abo_info) > 5 and abo_info[5] is not None) else None
+            _vers_abo = int(abo_info[1] or 0)
+            _restant_abo = (max(0, _att_abo - _vers_abo)
+                            if _att_abo is not None else None)
             col_info, col_btn = st.columns([4, 1])
             with col_info:
                 _l_mode = {"especes": "Espèces", "wave": "Wave",
@@ -1999,14 +2027,77 @@ def _section_abonnement_equipe(eid, annee, membres_eq):
                 # avec la ligne (les paiements d'antan se montent sans lui)
                 _l_dest = cotis_destination_label(abo_info[4]) if len(abo_info) > 4 else None
                 # v7.14.2 — le montant se montre en entier (5000, pas 5000.0)
-                st.info(f"{m[1]} {m[2]} ({m[3] or '—'}) – ✅ {type_affiche} ({int(abo_info[1] or 0)} FCFA · {_l_mode})"
-                        + (f" · {_l_dest}" if _l_dest else "") + _l_num)
+                # v7.21.6 — LE VERSEMENT PARTIEL SE DIT 🟡 : déjà versé /
+                # attendu / restant — et le reste se reçoit plus bas.
+                if _restant_abo:
+                    st.warning(f"{m[1]} {m[2]} ({m[3] or '—'}) – 🟡 {type_affiche} partiel — "
+                               f"déjà versé {_fr(_vers_abo)} sur {_fr(_att_abo)} FCFA · "
+                               f"reste {_fr(_restant_abo)} FCFA"
+                               + (f" · {_l_mode}" if abo_info[3] else "")
+                               + (f" · {_l_dest}" if _l_dest else "") + _l_num)
+                else:
+                    st.info(f"{m[1]} {m[2]} ({m[3] or '—'}) – ✅ {type_affiche} ({_fr(_vers_abo)} FCFA · {_l_mode})"
+                            + (f" · {_l_dest}" if _l_dest else "") + _l_num)
             with col_btn:
                 if abo_info[2] and st.button("🧾", key=f"recu_voir_{m[0]}_{annee}", help="Revoir / retélécharger le reçu"):
                     st.session_state['cotis_recu_panel'] = {
                         "numero": abo_info[2], "titre": f"{m[1]} {m[2]}"}
                     st.rerun()
                 if st.button("✏️", key=f"mod_abo_{m[0]}_{annee}"): st.session_state['modif_abo_id'] = m[0]; st.rerun()
+            # v7.21.6 — LE RESTANT SE REÇOIT ICI : le même geste que la
+            # caisse, ouvert tant que le solde n'est pas nul ; le reçu
+            # garde son numéro, le versement s'ajoute au total versé.
+            if _restant_abo:
+                with st.expander(f"💼 Recevoir le restant de {m[1]} {m[2]} "
+                                 f"(reste {_fr(_restant_abo)} FCFA)"):
+                    _mode_p = st.selectbox("Mode de paiement",
+                                           ["💵 Espèces", "🌊 Wave", "📱 Orange Money",
+                                            "🟡 MTN MoMo", "💳 Autre"],
+                                           key=f"cotis_modep_{m[0]}_{annee}")
+                    _dest_p = st.selectbox("Reçu par",
+                                           [lbl for _c, lbl in COTIS_DESTINATIONS],
+                                           key=f"cotis_destp_{m[0]}_{annee}")
+                    _verse_p = st.number_input("Montant versé aujourd'hui (FCFA)",
+                                               min_value=0,
+                                               value=int(_restant_abo), step=500,
+                                               key=f"cotis_versp_{m[0]}_{annee}",
+                                               help="Laissez le restant pour solder ; "
+                                                    "tapez moins pour un nouveau "
+                                                    "versement partiel.")
+                    _note_p = st.text_input("Note (facultative)",
+                                            key=f"cotis_notep_{m[0]}_{annee}")
+                    if _verse_p > _restant_abo:
+                        st.caption("⚠️ Ce montant dépasse le restant — le surplus "
+                                   "sera compté dans l'abonnement.")
+                    _h_vs = cotis_versements_membre(m[0], annee)
+                    if _h_vs:
+                        st.caption("🧾 Versements déjà notés : " + " · ".join(
+                            f"{_fr(_v[0])} FCFA le {str(_v[6] or '')[:10]}"
+                            for _v in _h_vs))
+                    if st.button("✅ Enregistrer le versement + éditer le reçu",
+                                 key=f"cotis_gop_{m[0]}_{annee}",
+                                 type="primary"):
+                        if int(_verse_p) <= 0:
+                            st.error("Tapez d'abord le montant versé aujourd'hui.")
+                        else:
+                            _mode_code_p = {"💵 Espèces": "especes", "🌊 Wave": "wave",
+                                            "📱 Orange Money": "orange_money",
+                                            "🟡 MTN MoMo": "mtn_momo",
+                                            "💳 Autre": "autre"}[_mode_p]
+                            _dest_code_p = {lbl: code for code, lbl in COTIS_DESTINATIONS}[_dest_p]
+                            cotis_enregistrer_paiement(
+                                m[0], annee, int(_verse_p), abo_info[0],
+                                _mode_code_p,
+                                enregistre_par=st.session_state.get('username'),
+                                note=_note_p or None, destination=_dest_code_p)
+                            _reste_apres = max(0, _att_abo - (_vers_abo + int(_verse_p)))
+                            st.session_state['cotis_recu_panel'] = {
+                                "numero": abo_info[2],
+                                "titre": (f"{m[1]} {m[2]} — versement noté"
+                                          + (f" · reste {_fr(_reste_apres)} FCFA"
+                                             if _reste_apres else
+                                             " — abonnement complet 🎉"))}
+                            st.rerun()
         else:
             # v7.14.3 — LA NATURE N'EST PLUS UN CHOIX : le champ
             # « Statut » de « 👤 Mon profil » la pose (mention
@@ -2073,8 +2164,24 @@ def _section_abonnement_equipe(eid, annee, membres_eq):
                                "accordé ci-dessous.")
                 # v7.14.3 — le montant se montre, ne se discute plus :
                 # il suit la nature lue selon « 👤 Mon profil ».
-                _montant = st.number_input("Montant (FCFA)", value=int(_sug), disabled=True,
+                # v7.21.6 — LE VERSEMENT PARTIEL OU TOTAL (la demande de la
+                # maison) : le tarif reste celui du diocèse (verrouillé) ;
+                # le « versé aujourd'hui » se tape — le tarif entier pour un
+                # paiement complet, moins pour un versement partiel, dont le
+                # restant se suit tout seul (relance, carte, listes).
+                _montant = st.number_input("Montant attendu (FCFA)", value=int(_sug), disabled=True,
                                            key=f"cotis_mont_{m[0]}_{annee}_{_nature}")
+                _verse_jour = st.number_input("Montant versé aujourd'hui (FCFA)",
+                                              min_value=0, value=int(_sug), step=500,
+                                              key=f"cotis_vers_{m[0]}_{annee}",
+                                              help="Tarif entier = paiement complet ; "
+                                                   "moins = versement partiel — le "
+                                                   "restant reste suivi et la relance le dit.")
+                st.caption("💡 Paiement total ou partiel : le restant se suit "
+                           "tout seul et la relance le porte jusqu'au complet.")
+                if _verse_jour > int(_sug):
+                    st.caption("⚠️ Ce montant dépasse le tarif attendu — le surplus "
+                               "sera compté dans l'abonnement.")
                 _mode_lbl = st.selectbox("Mode de paiement", ["💵 Espèces", "🌊 Wave", "📱 Orange Money", "🟡 MTN MoMo", "💳 Autre"], key=f"cotis_mode_{m[0]}_{annee}")
                 # v7.16.4 — LE « REÇU PAR » (la Note de la maison) : là où le
                 # versement a été reçu — l'équipe, la paroisse avec l'accord
@@ -2084,18 +2191,26 @@ def _section_abonnement_equipe(eid, annee, membres_eq):
                 _dest_lbl = st.selectbox("Reçu par", [lbl for _c, lbl in COTIS_DESTINATIONS],
                                          key=f"cotis_dest_{m[0]}_{annee}")
                 _note = st.text_input("Note (facultative)", key=f"cotis_note_{m[0]}_{annee}")
-                if st.button("✅ Enregistrer le paiement + éditer le reçu", key=f"cotis_go_{m[0]}_{annee}"):
-                    _mode_code = {"💵 Espèces": "especes", "🌊 Wave": "wave",
-                                  "📱 Orange Money": "orange_money",
-                                  "🟡 MTN MoMo": "mtn_momo", "💳 Autre": "autre"}[_mode_lbl]
-                    _dest_code = {lbl: code for code, lbl in COTIS_DESTINATIONS}[_dest_lbl]
-                    _id_abo, _num = cotis_enregistrer_paiement(
-                        m[0], annee, int(_montant), _nature, _mode_code,
-                        enregistre_par=st.session_state.get('username'),
-                        note=_note or None, destination=_dest_code)
-                    st.session_state['cotis_recu_panel'] = {
-                        "numero": _num, "titre": f"{m[1]} {m[2]} — paiement noté"}
-                    st.rerun()
+                if st.button("✅ Enregistrer le versement + éditer le reçu", key=f"cotis_go_{m[0]}_{annee}"):
+                    if int(_verse_jour) <= 0:
+                        st.error("Tapez d'abord le montant versé aujourd'hui.")
+                    else:
+                        _mode_code = {"💵 Espèces": "especes", "🌊 Wave": "wave",
+                                      "📱 Orange Money": "orange_money",
+                                      "🟡 MTN MoMo": "mtn_momo", "💳 Autre": "autre"}[_mode_lbl]
+                        _dest_code = {lbl: code for code, lbl in COTIS_DESTINATIONS}[_dest_lbl]
+                        _id_abo, _num = cotis_enregistrer_paiement(
+                            m[0], annee, int(_verse_jour), _nature, _mode_code,
+                            enregistre_par=st.session_state.get('username'),
+                            note=_note or None, destination=_dest_code)
+                        _reste_ap = max(0, int(_sug) - int(_verse_jour))
+                        st.session_state['cotis_recu_panel'] = {
+                            "numero": _num,
+                            "titre": (f"{m[1]} {m[2]} — versement noté"
+                                      + (f" · reste {_fr(_reste_ap)} FCFA"
+                                         if _reste_ap else
+                                         " — abonnement complet 🎉"))}
+                        st.rerun()
                 # v7.16.9 — LE GESTE DU REPORT : une nouvelle date, un mot,
                 # une signature. Posé au-delà du délai de rigueur (ou du
                 # report vivant), il devient l'échéance qui répond pour le
@@ -2182,23 +2297,31 @@ def _section_abonnement_equipe(eid, annee, membres_eq):
                     if st.form_submit_button("❌ Annuler", width="stretch"): del st.session_state['modif_abo_id']; st.rerun()
 
     st.markdown("---")
+    # v7.21.6 — LE MONTANT DES LISTES DIT LE RESTANT quand un versement
+    # partiel est en course (le tarif attendu voyage dans la ligne).
+    def _cell_montant_liste(_row):
+        _m_v, _m_a = int(_row[4] or 0), _row[7]
+        if _m_a is not None and _m_v < int(_m_a):
+            return f"{_m_v} FCFA · reste {int(_m_a) - _m_v} FCFA"
+        return f"{_m_v} FCFA"
+
     tab_liste = st.tabs(["📝 Abonnés", "🔄 Réabonnés", "❌ Non enregistrés"])
     with tab_liste[0]:
-        abonnes = c.execute('''SELECT m.matloc, m.nom, m.prenom, a.date_paiement, a.montant, a.numero_recu, a.destination FROM membres m JOIN abonnements a ON m.id=a.membre_id WHERE m.equipe_id=? AND a.annee_debut=? AND a.type_abonnement='abonnement' AND a.statut='paye' ORDER BY m.nom''', (eid, annee)).fetchall()
+        abonnes = c.execute('''SELECT m.matloc, m.nom, m.prenom, a.date_paiement, a.montant, a.numero_recu, a.destination, a.montant_attendu FROM membres m JOIN abonnements a ON m.id=a.membre_id WHERE m.equipe_id=? AND a.annee_debut=? AND a.type_abonnement='abonnement' AND a.statut='paye' ORDER BY m.nom''', (eid, annee)).fetchall()
         if abonnes:
             # v7.14.0 — le numéro du reçu voyage avec la ligne
             # v7.14.3 — l'identifiant de la maison : le MatLoc
             # v7.16.4 — le « Reçu par » voyage aussi
-            data = [{"MatLoc": a[0], "Nom": a[1], "Prénom": a[2], "Date paiement": a[3], "Montant": f"{a[4]} FCFA", "N° reçu": a[5] or "—", "Reçu par": cotis_destination_label(a[6]) or "—"} for a in abonnes]
+            data = [{"MatLoc": a[0], "Nom": a[1], "Prénom": a[2], "Date paiement": a[3], "Montant": _cell_montant_liste(a), "N° reçu": a[5] or "—", "Reçu par": cotis_destination_label(a[6]) or "—"} for a in abonnes]
             df = pd.DataFrame(data); df.index = df.index + 1; st.dataframe(df, width="stretch")
         else: st.info("Aucun abonné.")
     with tab_liste[1]:
-        reabonnes = c.execute('''SELECT m.matloc, m.nom, m.prenom, a.date_paiement, a.montant, a.numero_recu, a.destination FROM membres m JOIN abonnements a ON m.id=a.membre_id WHERE m.equipe_id=? AND a.annee_debut=? AND a.type_abonnement='reabonnement' AND a.statut='paye' ORDER BY m.nom''', (eid, annee)).fetchall()
+        reabonnes = c.execute('''SELECT m.matloc, m.nom, m.prenom, a.date_paiement, a.montant, a.numero_recu, a.destination, a.montant_attendu FROM membres m JOIN abonnements a ON m.id=a.membre_id WHERE m.equipe_id=? AND a.annee_debut=? AND a.type_abonnement='reabonnement' AND a.statut='paye' ORDER BY m.nom''', (eid, annee)).fetchall()
         if reabonnes:
             # v7.14.0 — le numéro du reçu voyage avec la ligne
             # v7.14.3 — l'identifiant de la maison : le MatLoc
             # v7.16.4 — le « Reçu par » voyage aussi
-            data = [{"MatLoc": r[0], "Nom": r[1], "Prénom": r[2], "Date paiement": r[3], "Montant": f"{r[4]} FCFA", "N° reçu": r[5] or "—", "Reçu par": cotis_destination_label(r[6]) or "—"} for r in reabonnes]
+            data = [{"MatLoc": r[0], "Nom": r[1], "Prénom": r[2], "Date paiement": r[3], "Montant": _cell_montant_liste(r), "N° reçu": r[5] or "—", "Reçu par": cotis_destination_label(r[6]) or "—"} for r in reabonnes]
             df = pd.DataFrame(data); df.index = df.index + 1; st.dataframe(df, width="stretch")
         else: st.info("Aucun réabonné.")
     with tab_liste[2]:
