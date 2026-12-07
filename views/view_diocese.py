@@ -895,7 +895,9 @@ def show_diocese():
                         st.error("Les réglages du registre n'ont pas pu être posés — réessaie.")
 
         total_membres = c.execute("SELECT COUNT(*) FROM membres WHERE statut='actif'").fetchone()[0]
-        payes = c.execute("SELECT COUNT(*) FROM abonnements WHERE annee_debut=? AND statut='paye'", (annee_debut,)).fetchone()[0]
+        # v7.21.6 — « Cotisants » dit les paiements COMPLETS : un versement
+        # partiel reste en course (le total collecté, lui, porte tout).
+        payes = c.execute("SELECT COUNT(*) FROM abonnements WHERE annee_debut=? AND statut='paye' AND (montant_attendu IS NULL OR montant >= montant_attendu)", (annee_debut,)).fetchone()[0]
         total_collecte = c.execute("SELECT COALESCE(SUM(montant), 0) FROM abonnements WHERE annee_debut=? AND statut='paye'", (annee_debut,)).fetchone()[0]
 
         c1, c2, c3 = st.columns(3)
@@ -981,7 +983,7 @@ def show_diocese():
             # relances en deuxième feuille — le carnet du trésorier.
             _suivi = c.execute("""SELECT m.id, p.nom, e.nom_equipe, m.nom, m.prenom,
                                          m.matloc, a.type_abonnement, a.montant,
-                                         a.date_paiement, a.numero_recu
+                                         a.date_paiement, a.numero_recu, a.montant_attendu
                                   FROM membres m
                                   LEFT JOIN equipes e ON m.equipe_id=e.id
                                   LEFT JOIN paroisses p ON m.paroisse_id=p.id
@@ -993,11 +995,20 @@ def show_diocese():
             _rel_par_id = {_l["membre_id"]: _l for _l in _rel_dio}
             _rows_suivi = []
             for _s in _suivi:
-                (_mid, _par, _eq, _nom, _pre, _mat, _type, _mont, _dpay, _nrec) = _s
+                (_mid, _par, _eq, _nom, _pre, _mat, _type, _mont, _dpay, _nrec,
+                 _matt) = _s
                 if _type:
+                    # v7.21.6 — LE VERSEMENT PARTIEL SE DIT DANS L'EXPORT :
+                    # le restant voyage avec la situation du membre.
+                    _partiel_s = (_matt is not None
+                                  and int(_mont or 0) < int(_matt))
                     _rows_suivi.append({"Paroisse": _par or "—", "Équipe": _eq or "—",
                                         "Nom": _nom or "", "Prénom": _pre or "",
-                                        "MatLoc": _mat or "—", "Situation": "✅ À jour",
+                                        "MatLoc": _mat or "—",
+                                        "Situation": (("🟡 Partiel — reste "
+                                                       + str(int(_matt) - int(_mont or 0))
+                                                       + " FCFA") if _partiel_s
+                                                      else "✅ À jour"),
                                         "Nature": "Abonnement" if _type == "abonnement" else "Réabonnement",
                                         "Montant": int(_mont or 0), "Échéance": "—",
                                         "Date paiement": _dpay or "—", "N° reçu": _nrec or "—"})
@@ -1077,7 +1088,7 @@ def show_diocese():
 
         for p in c.execute("SELECT id, nom FROM paroisses ORDER BY nom").fetchall():
             pid, nom_paroisse = p
-            stats = c.execute("""SELECT COUNT(m.id) as total, SUM(CASE WHEN a.annee_debut=? AND a.statut='paye' THEN 1 ELSE 0 END) as payes
+            stats = c.execute("""SELECT COUNT(m.id) as total, SUM(CASE WHEN a.annee_debut=? AND a.statut='paye' AND (a.montant_attendu IS NULL OR a.montant >= a.montant_attendu) THEN 1 ELSE 0 END) as payes
                                 FROM membres m LEFT JOIN abonnements a ON m.id=a.membre_id AND a.annee_debut=?
                                 WHERE m.paroisse_id=? AND m.statut='actif'""", (annee_debut, annee_debut, pid)).fetchone()
             total_par, payes_par = stats[0] or 0, stats[1] or 0
@@ -1098,7 +1109,7 @@ def show_diocese():
                     st.markdown("---"); st.markdown(f"#### 👥 Équipes de {nom_paroisse}")
                     for eq in c.execute("SELECT id, nom_equipe FROM equipes WHERE paroisse_id=? ORDER BY nom_equipe", (pid,)).fetchall():
                         eid, eq_nom = eq
-                        stats_eq = c.execute("""SELECT COUNT(m.id) as total, SUM(CASE WHEN a.annee_debut=? AND a.statut='paye' THEN 1 ELSE 0 END) as payes
+                        stats_eq = c.execute("""SELECT COUNT(m.id) as total, SUM(CASE WHEN a.annee_debut=? AND a.statut='paye' AND (a.montant_attendu IS NULL OR a.montant >= a.montant_attendu) THEN 1 ELSE 0 END) as payes
                                               FROM membres m LEFT JOIN abonnements a ON m.id=a.membre_id AND a.annee_debut=?
                                               WHERE m.equipe_id=? AND m.statut='actif'""", (annee_debut, annee_debut, eid)).fetchone()
                         total_eq, payes_eq = stats_eq[0] or 0, stats_eq[1] or 0
