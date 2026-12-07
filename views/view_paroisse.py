@@ -390,7 +390,7 @@ def _tableau_de_bord_paroisse(pid, nom_p):
     # ---- Effectifs & abonnements
     nb_eq = len(ids_eq)
     nb_mbr = c.execute("SELECT COUNT(*) FROM membres WHERE paroisse_id=? AND statut='actif'", (pid,)).fetchone()[0]
-    stats_abo = c.execute("""SELECT COUNT(m.id), SUM(CASE WHEN a.annee_debut=? AND a.statut='paye' THEN 1 ELSE 0 END)
+    stats_abo = c.execute("""SELECT COUNT(m.id), SUM(CASE WHEN a.annee_debut=? AND a.statut='paye' AND (a.montant_attendu IS NULL OR a.montant >= a.montant_attendu) THEN 1 ELSE 0 END)
                              FROM membres m LEFT JOIN abonnements a ON m.id = a.membre_id AND a.annee_debut=?
                              WHERE m.paroisse_id=? AND m.statut='actif'""", (annee_cours, annee_cours, pid)).fetchone()
     total_abo = int(stats_abo[0]) if stats_abo and stats_abo[0] else 0
@@ -491,7 +491,8 @@ def _tableau_de_bord_paroisse(pid, nom_p):
         _m = c.execute("SELECT COUNT(*) FROM membres WHERE equipe_id=? AND statut='actif'", (eid,)).fetchone()[0]
         _p = c.execute("""SELECT COUNT(*) FROM membres m LEFT JOIN abonnements a
                           ON m.id = a.membre_id AND a.annee_debut=?
-                          WHERE m.equipe_id=? AND m.statut='actif' AND a.statut='paye'""",
+                          WHERE m.equipe_id=? AND m.statut='actif' AND a.statut='paye'
+                                AND (a.montant_attendu IS NULL OR a.montant >= a.montant_attendu)""",
                        (annee_cours, eid)).fetchone()[0]
         try:
             _i = c.execute("SELECT COUNT(*) FROM intentions_equipes WHERE equipe_id=? AND statut='en_priere'", (eid,)).fetchone()[0]
@@ -917,7 +918,7 @@ def show_paroisse():
         annee = st.number_input("Année de début de période", min_value=2020, max_value=annee_pastorale_en_cours, value=annee_pastorale_en_cours, step=1)
         st.write(f"**Période observée :** {periode_affichage(annee)}")
         
-        stats_p = c.execute('''SELECT COUNT(m.id), SUM(CASE WHEN a.annee_debut=? AND a.statut='paye' THEN 1 ELSE 0 END) FROM membres m LEFT JOIN abonnements a ON m.id = a.membre_id AND a.annee_debut=? WHERE m.paroisse_id=? AND m.statut='actif' ''', (annee, annee, pid)).fetchone()
+        stats_p = c.execute('''SELECT COUNT(m.id), SUM(CASE WHEN a.annee_debut=? AND a.statut='paye' AND (a.montant_attendu IS NULL OR a.montant >= a.montant_attendu) THEN 1 ELSE 0 END) FROM membres m LEFT JOIN abonnements a ON m.id = a.membre_id AND a.annee_debut=? WHERE m.paroisse_id=? AND m.statut='actif' ''', (annee, annee, pid)).fetchone()
         # v-pb1 — blindage : Turso peut renvoyer les agrégats en TEXTE
         total_p = int(stats_p[0]) if stats_p and stats_p[0] else 0
         payes_p = int(stats_p[1]) if stats_p and stats_p[1] else 0
@@ -935,7 +936,7 @@ def show_paroisse():
         st.markdown("---")
         
         for eq in c.execute("SELECT id, nom_equipe, responsable FROM equipes WHERE paroisse_id=? ORDER BY nom_equipe", (pid,)).fetchall():
-            stats_eq = c.execute('''SELECT COUNT(m.id) as total, SUM(CASE WHEN a.annee_debut=? AND a.statut='paye' THEN 1 ELSE 0 END) as payes FROM membres m LEFT JOIN abonnements a ON m.id = a.membre_id AND a.annee_debut=? WHERE m.equipe_id=? AND m.statut='actif' GROUP BY m.equipe_id''', (annee, annee, eq[0])).fetchone()
+            stats_eq = c.execute('''SELECT COUNT(m.id) as total, SUM(CASE WHEN a.annee_debut=? AND a.statut='paye' AND (a.montant_attendu IS NULL OR a.montant >= a.montant_attendu) THEN 1 ELSE 0 END) as payes FROM membres m LEFT JOIN abonnements a ON m.id = a.membre_id AND a.annee_debut=? WHERE m.equipe_id=? AND m.statut='actif' GROUP BY m.equipe_id''', (annee, annee, eq[0])).fetchone()
             
             if stats_eq:
                 # v-pb1 — blindage identique
@@ -948,7 +949,7 @@ def show_paroisse():
                     pourcent_eq_str = "0%"
                 
                 with st.expander(f"📌 {eq[1]} - {payes_eq}/{total_eq} à jour ({pourcent_eq_str})"):
-                    non_payes = c.execute('''SELECT m.nom, m.prenom, m.matricule FROM membres m WHERE m.equipe_id=? AND m.statut='actif' AND m.id NOT IN (SELECT membre_id FROM abonnements WHERE annee_debut=? AND statut='paye') ORDER BY m.nom''', (eq[0], annee)).fetchall()
+                    non_payes = c.execute('''SELECT m.nom, m.prenom, m.matricule FROM membres m WHERE m.equipe_id=? AND m.statut='actif' AND m.id NOT IN (SELECT membre_id FROM abonnements WHERE annee_debut=? AND statut='paye' AND (montant_attendu IS NULL OR montant >= montant_attendu)) ORDER BY m.nom''', (eq[0], annee)).fetchall()
                     
                     if non_payes:
                         st.write("❌ **En attente :**")
