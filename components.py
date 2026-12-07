@@ -729,9 +729,16 @@ def _relance_groupe_aff(equipe_id, equipe_nom, lignes, annee_debut, reglages,
                         else "🔄 Réabonnement")
             _suffixe = (" délai de rigueur"
                         if _l["nature"] == "reabonnement" else "")
+            # v7.21.6 — LE VERSEMENT PARTIEL SE DIT : ce qui est déjà versé
+            # est honoré, le restant seul se demande.
+            _morceau_verse = ""
+            if int(_l.get("verse") or 0) > 0:
+                _morceau_verse = (f" · reste {cotis_relance_fcfa(_l['restant'])} FCFA "
+                                  f"(déjà versé {cotis_relance_fcfa(_l['verse'])} "
+                                  f"sur {cotis_relance_fcfa(_l['montant'])})")
             st.write(f"- **{_l['nom']} {_l['prenom']}** "
                      f"({_l['matloc'] or '—'}) — {_lbl_rel} · "
-                     f"{cotis_relance_fcfa(_l['montant'])} FCFA · "
+                     f"{cotis_relance_fcfa(_l['montant'])} FCFA{_morceau_verse} · "
                      f"au plus tard le {_l['echeance_aff']}{_suffixe}"
                      + cotis_relance_ligne_urgence(_l["jours"]))
             if str(_l.get("whatsapp") or "").strip():
@@ -2238,8 +2245,10 @@ def bloc_chaine_seance(equipes, prefixe_cle="cs"):
        plusieurs : la principale + le surplus —, ou avertissement si
        l'emplacement est vide) ; les « présents spirituellement » (absents)
        sont notés à part, hors chaîne ;
-    2. l'enregistrement d'une NOUVELLE séance : date, ordre des N° méd.
-       (virgules ou flèches), présents spirituellement — puis, MAILLON PAR
+    2. l'enregistrement d'une NOUVELLE séance : date, l'ordre de la chaîne
+       SAISI en sélectionnant les présents DANS L'ORDRE (v7.21.6 — plus de
+       liste de N° tapée à la main), les présents spirituellement DÉDUITS
+       tout seuls par N° croissant — puis, MAILLON PAR
        MAILLON, la zone de saisie de l'intention de CELUI/CHELLE QUI EST
        PRIÉ(E) (elle rejoint directement la 📚 réserve à SON N° méd. — les
        intentions des membres ne passent jamais par la 🕯️ Zone du jour),
@@ -2457,24 +2466,25 @@ def bloc_chaine_seance(equipes, prefixe_cle="cs"):
         _d_nouvelle = st.date_input("Date de la séance", value=date.today(),
                                     min_value=date(2015, 1, 1), max_value=date.today(),
                                     key=f"{prefixe_cle}_ch_date")
-        _ordre_txt = st.text_input(
-            "Ordre de la chaîne — les N° méd. des membres présents physiquement, dans l'ordre",
-            placeholder="Ex : 10, 17, 09, 14, 03, 06 — ou avec des flèches : 10 ---> 17 ---> 09 …",
-            key=f"{prefixe_cle}_ch_ordre")
-        _abs_txt = st.text_input(
-            "Présents spirituellement (facultatif) — les N° méd. des membres absents",
-            placeholder="Ex : 11, 18",
-            key=f"{prefixe_cle}_ch_abs")
-        _nums_aper, _err_aper = _parser_ordre_chaine(_ordre_txt)
+        # v7.21.6 — LA SÉANCE SE SAIT À LA MAIN LEVÉE (la demande) : plus de
+        # liste de N° tapée à la main — les présents physiques se
+        # SÉLECTIONNENT dans l'ordre de la chaîne (l'ordre de la sélection
+        # est l'ordre de la chaîne), et les « présents spirituellement » se
+        # DÉDUISENT tout seuls : tous les membres actifs qui ne sont pas
+        # dans la chaîne, rangés par N° méd. croissant.
+        _lbl2num = {f"{n} — {_num2nom[n]}": n for n in sorted(_num2nom)}
+        _sel_lbls = st.multiselect(
+            "Ordre de la chaîne — sélectionnez les membres présents physiquement, DANS L'ORDRE",
+            options=list(_lbl2num.keys()), key=f"{prefixe_cle}_ch_membres")
+        _nums_aper = [_lbl2num[_l] for _l in _sel_lbls if _l in _lbl2num]
+        st.caption("💡 L'ordre de votre sélection est l'ordre de la chaîne. "
+                   "Pour replacer un maillon : retirez-le, puis re-sélectionnez-le "
+                   "à sa place — ou effacez tout et recommencez.")
         _chaine_valide = False
-        if str(_ordre_txt or "").strip():
-            if _err_aper:
-                st.warning("⚠️ " + _err_aper)
-            elif any(n not in _num2nom for n in _nums_aper):
-                _inconnus = [n for n in _nums_aper if n not in _num2nom]
-                st.warning("⚠️ Le(s) N° méd. " + ", ".join(str(n) for n in _inconnus)
-                           + " n'appartien(nen)t à aucun membre actif de cette équipe "
-                             "(vérifiez les N° dans « 👤 Mes membres »).")
+        if _nums_aper:
+            if len(_nums_aper) < 2:
+                st.warning("⚠️ Une chaîne relie au moins deux membres présents : "
+                           "sélectionnez encore un présent physique.")
             else:
                 _chaine_valide = True
                 _aper = "  →  ".join(
@@ -2483,6 +2493,17 @@ def bloc_chaine_seance(equipes, prefixe_cle="cs"):
                         + str(_nums_aper[0]) + " — "
                         + _num2nom.get(_nums_aper[0], "?")
                         + " : la chaîne se referme toute seule).")
+        # v7.21.6 — LES PRÉSENTS SPIRITUELLEMENT SE DÉDUISENT : les membres
+        # actifs de l'équipe qui ne sont pas dans la chaîne, par N° croissant.
+        _abs_final = sorted(_n for _n in _num2nom if _n not in _nums_aper)
+        if _nums_aper:
+            if _abs_final:
+                st.markdown("🪶 **Présents spirituellement (déduits automatiquement, "
+                            "par N° croissant)** : "
+                            + ", ".join(f"{n} — {_num2nom[n]}" for n in _abs_final))
+            else:
+                st.caption("🪶 Tous les membres actifs sont dans la chaîne — "
+                           "personne hors chaîne aujourd'hui.")
         # v7.11.0 — LES INTENTIONS SE POSENT MAILLON PAR MAILLON : sous chaque
         # maillon « X prie pour Y », la zone porte le NOM DE Y — c'est SON
         # intention qui rejoint la 📚 réserve à SON N° méd. (l'ancienne liste
@@ -2530,8 +2551,7 @@ def bloc_chaine_seance(equipes, prefixe_cle="cs"):
                 st.caption("⚠️ " + str(_sans_num) + " membre(s) actif(s) n'apparai(ssen)t "
                            "pas ci-dessus : leur N° méd. (1-20) n'est pas renseigné — "
                            "à compléter dans « 👤 Mes membres ».")
-            _abs_ap, _ = _parser_nombres_seul(_abs_txt)
-            _abs_ap = [n for n in _abs_ap if n in _num2nom and n not in _nums_aper]
+            _abs_ap = list(_abs_final)
             if _abs_ap:
                 st.markdown("🪶 **Les intentions des présents spirituellement** (hors "
                             "chaîne) — accueillies comme celles des visiteurs :")
@@ -2547,55 +2567,39 @@ def bloc_chaine_seance(equipes, prefixe_cle="cs"):
                                      "intention — laissez vide si rien"))
         if st.button("⛓️ Enregistrer cette chaîne", type="primary",
                      key=f"{prefixe_cle}_ch_save"):
-            if not str(_ordre_txt or "").strip():
-                st.error("Écrivez d'abord l'ordre de la chaîne (les N° méd. des membres "
-                         "présents, séparés par des virgules).")
-            elif _err_aper:
-                st.error("⚠️ " + _err_aper)
+            if len(_nums_aper) < 2:
+                st.error("Sélectionnez d'abord les membres présents physiquement "
+                         "dans l'ordre — au moins deux pour former la chaîne.")
             else:
-                _inconnus = [n for n in _nums_aper if n not in _num2nom]
-                if _inconnus:
-                    st.error("Le(s) N° méd. " + ", ".join(str(n) for n in _inconnus)
-                             + " n'appartien(nen)t à aucun membre actif de cette équipe "
-                             "(vérifiez les N° dans « 👤 Mes membres »).")
-                else:
-                    _abs_final, _ = _parser_nombres_seul(_abs_txt)
-                    _abs_bad = [n for n in _abs_final if n not in _num2nom]
-                    _abs_bad = [n for n in _abs_bad if n not in _nums_aper]
-                    if _abs_bad:
-                        st.error("Les « présents spirituellement » doivent être des "
-                                 "membres de l'équipe (N° méd. "
-                                 + ", ".join(str(n) for n in _abs_bad) + " inconnu(s)).")
-                    else:
-                        _ok, _msg = enregistrer_chaine_seance(
-                            _eid, _d_nouvelle.isoformat(), _nums_aper, _abs_final)
-                        if _ok:
-                            # v7.11.0 — chaque intention rejoint la réserve à la
-                            # hauteur du N° méd. de la personne PRIÉE (le prochain
-                            # du maillon), et celles des présents spirituellement
-                            # à la leur. JAMAIS par la 🕯️ Zone du jour.
-                            _nb_int = 0
-                            for _num_i, _cle_i in _cles_intentions.items():
-                                _txt_i = str(st.session_state.get(_cle_i, "") or "").strip()
-                                if not _txt_i:
-                                    continue
-                                _ok_i, _msg_i = ajouter_intention_reserve(
-                                    _num_i, _txt_i, auteur_nom=_num2nom.get(_num_i),
-                                    equipe_id=_eid, source="chaine")
-                                if _ok_i:
-                                    _nb_int += 1
-                                else:
-                                    st.warning(_msg_i)
-                            for _k in (f"{prefixe_cle}_ch_ordre", f"{prefixe_cle}_ch_abs",
-                                       *_cles_intentions.values()):
-                                st.session_state.pop(_k, None)
-                            st.session_state["flash_success"] = (
-                                _msg + (" 📚 " + str(_nb_int)
-                                        + " intention(s) ajoutée(s) à la réserve, "
-                                          "chacune sous le N° méd. de la personne priée."
-                                        if _nb_int else ""))
-                            st.rerun()
-                        st.error(_msg)
+                _ok, _msg = enregistrer_chaine_seance(
+                    _eid, _d_nouvelle.isoformat(), _nums_aper, _abs_final)
+                if _ok:
+                    # v7.11.0 — chaque intention rejoint la réserve à la
+                    # hauteur du N° méd. de la personne PRIÉE (le prochain
+                    # du maillon), et celles des présents spirituellement
+                    # à la leur. JAMAIS par la 🕯️ Zone du jour.
+                    _nb_int = 0
+                    for _num_i, _cle_i in _cles_intentions.items():
+                        _txt_i = str(st.session_state.get(_cle_i, "") or "").strip()
+                        if not _txt_i:
+                            continue
+                        _ok_i, _msg_i = ajouter_intention_reserve(
+                            _num_i, _txt_i, auteur_nom=_num2nom.get(_num_i),
+                            equipe_id=_eid, source="chaine")
+                        if _ok_i:
+                            _nb_int += 1
+                        else:
+                            st.warning(_msg_i)
+                    for _k in (f"{prefixe_cle}_ch_membres",
+                               *_cles_intentions.values()):
+                        st.session_state.pop(_k, None)
+                    st.session_state["flash_success"] = (
+                        _msg + (" 📚 " + str(_nb_int)
+                                + " intention(s) ajoutée(s) à la réserve, "
+                                  "chacune sous le N° méd. de la personne priée."
+                                if _nb_int else ""))
+                    st.rerun()
+                st.error(_msg)
 
     # ── 3. les séances précédentes ─────────────────────────────────────────
     _hist = historique_chaines_seance(_eid, limite=12)
@@ -3005,6 +3009,8 @@ def cotis_relance_message_collectif(equipe_nom, annee_debut, lignes,
         "💼 Montants :\n"
         f"• Adulte — {_ma_r} FCFA (réabonnement) · {_ma_a} FCFA (nouveau)\n"
         f"• Jeune — {_mj_r} FCFA (réabonnement) · {_mj_a} FCFA (nouveau Jeune)\n\n"
+        "💬 Un versement partiel compte déjà : le restant se règle à ta "
+        "prochaine rencontre avec ton responsable.\n\n"
         "💵 Paie auprès de ton responsable d'équipe — en espèces ou en "
         "mobile money (Wave, Orange Money) : il note ton paiement et "
         "t'édite ton reçu numéroté immédiatement.\n\n"
@@ -3026,6 +3032,16 @@ def cotis_relance_message_membre(ligne, annee_debut, reglages=None,
     _a, _b = int(annee_debut), int(annee_debut) + 1
     _qui = f"{ligne.get('prenom', '')} {ligne.get('nom', '')}".strip() or "Cher équipier"
     _montant = cotis_relance_fcfa(ligne.get("montant", 0))
+    # v7.21.6 — LE VERSEMENT PARTIEL DANS LA RELANCE : ce qui est déjà
+    # versé est honoré, le restant seul se demande.
+    _verse_l = int(ligne.get("verse") or 0)
+    _restant_l = int(ligne.get("restant") or 0)
+    if _verse_l > 0 and _restant_l > 0:
+        _montant_ligne = (f"{cotis_relance_fcfa(_restant_l)} FCFA restants "
+                          f"(déjà versé {cotis_relance_fcfa(_verse_l)} sur "
+                          f"{cotis_relance_fcfa(ligne.get('montant', 0))})")
+    else:
+        _montant_ligne = f"{_montant} FCFA"
     _ech = ligne.get("echeance_aff", "")
     _jours = ligne.get("jours")
     # v7.16.9 — LE REPORT D'ÉCHÉANCE DANS LA RELANCE : quand un report a
@@ -3033,14 +3049,14 @@ def cotis_relance_message_membre(ligne, annee_debut, reglages=None,
     # le dit (« Report accordé ») au lieu du délai de rigueur.
     _rep = bool(ligne.get("report"))
     if ligne.get("nature") == "abonnement":
-        _l_nature = f"📝 Abonnement (mention « Nouveau ») — {_montant} FCFA"
+        _l_nature = f"📝 Abonnement (mention « Nouveau ») — {_montant_ligne}"
         _l_ech = ((f"🗓️ Report accordé — à régler au plus tard le {_ech}")
                   if (_rep and not (_jours is not None and _jours < 0)) else
                   (f"⏰ Le {_ech} est passé — va voir ton responsable dès "
                    "aujourd'hui." if (_jours is not None and _jours < 0) else
                    f"🗓️ À régler au plus tard le {_ech}"))
     else:
-        _l_nature = f"🔄 Réabonnement — {_montant} FCFA"
+        _l_nature = f"🔄 Réabonnement — {_montant_ligne}"
         _l_ech = ((f"🗓️ Report accordé — à régler au plus tard le {_ech}")
                   if (_rep and not (_jours is not None and _jours < 0)) else
                   (f"⏰ Le délai de rigueur du {_ech} est passé — va voir ton "
@@ -3247,7 +3263,17 @@ def recu_cotisation_pdf(recu, porteur="Diocèse de Grand-Bassam",
     _bloc("Mode de paiement", f"{_mode}  —  payé le {_d_paiement}")
     # v7.14.3 — la situation se dit sobrement : « À jour » (l'échéance et
     # la règle des montants ne voyagent plus sur le papier).
-    _bloc("Situation d'abonnement", "À jour")
+    # v7.21.6 — LE VERSEMENT PARTIEL SE DIT AU PAPIER : le total versé à
+    # ce jour, l'attendu gelé au premier geste, le restant — le reçu reste
+    # authentique, la situation se lit sans détour.
+    _att_recu = recu.get("montant_attendu")
+    if (_att_recu is not None and _montant < int(_att_recu)):
+        _sit_txt = (f"Versement partiel — total versé à ce jour : {_montant:,} FCFA "
+                    f"(attendu : {int(_att_recu):,} FCFA — le restant se règle "
+                    "au prochain versement)").replace(",", " ")
+        _bloc("Situation d'abonnement", _sit_txt)
+    else:
+        _bloc("Situation d'abonnement", "À jour")
     _bloc("Reçu noté par", f"{_enregistré_par}"
           + ("  —  paiement en main propre noté par le responsable"
              if (recu.get("origine") or "caisse") == "caisse" else ""))
@@ -3295,7 +3321,8 @@ def recu_pdf_de_numero(numero_recu, porteur=None, echeance=None):
          "annee_debut": _info[4], "mode_paiement": _info[5],
          "nom": _info[6], "prenom": _info[7], "matloc": _info[8],
          "equipe": _info[9], "paroisse": _info[10],
-         "enregistre_par": _info[11], "origine": _info[12]},
+         "enregistre_par": _info[11], "origine": _info[12],
+         "montant_attendu": (_info[13] if len(_info) > 13 else None)},
         porteur=porteur or _reglages.get("cotis_porteur"),
         echeance_iso=echeance)
 
