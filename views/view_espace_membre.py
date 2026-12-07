@@ -1,5 +1,19 @@
 # ====================================================================
 # view_espace_membre.py — VERSION 7.8.11 (mise en page du feuillet)
+# v7.21.5 : LA VITRINE NE RESTE JAMAIS VIDE (dossier « Feuillet N°3 invisible »)
+#   Le feuillet validé en FIN de mois (ex. N°3 de novembre, validé par le
+#   diocèse le 5 décembre) était relégué aux seules archives dès que le
+#   calendrier passait au mois suivant : la vitrine de Vue d'ensemble visait
+#   le mois COURANT (décembre = N°4, pas encore paru) → info « pas encore
+#   été publié », questionnaire muet, N°3 introuvable côté communauté comme
+#   côté membres (l'alerte 🔔 du fil, elle, se démissione d'un clic).
+#   Désormais : si le feuillet du mois courant n'a encore aucune section,
+#   c'est le DERNIER feuillet PUBLIÉ qui prend la vitrine, avec une mention
+#   discrète (« en attendant la parution du feuillet de … ») ; le
+#   questionnaire suit le feuillet AFFICHÉ ; les archives excluent le
+#   feuillet AFFICHÉ (zéro doublon). Quand le feuillet du mois paraît, il
+#   reprend sa place tout seul. Même principe que l'alerte du fil (v7.8.11 :
+#   elle annonce le dernier mois pastoral paru).
 # v7.16.3 : ON TOURNE LES PAGES D'UN GLISSEMENT (dossier b) — _feuillette_geste
 #   pose le geste du téléphone sur le livret du feuillet ET sur le livre de
 #   la dizaine : le doigt glisse de la DROITE vers la GAUCHE, la page tourne
@@ -183,7 +197,7 @@ from mysteres import get_mysteres_du_jour, COULEURS_TYPES, MYSTERES, get_mystere
 # v7.9.8 — UNE SEULE version pour TOUTE la vue : la carte d'accueil affichait
 # encore « v7.6 » (jamais suivie à chaque livraison) — désormais la carte et
 # le pied de page lisent la MÊME constante, mise à jour à chaque version.
-_VERSION_APPLI = "v7.21.4"
+_VERSION_APPLI = "v7.21.6"
 
 # v7.9.9 — la page Facebook du Mouvement / du diocèse : renseignée, l'icône
 # apparaît dans la barre de copyright du pied de page (même disposition que
@@ -1702,11 +1716,16 @@ def _traiter_lien_profond_livret():
     st.rerun()
 
 
-def _render_feuillet_vitrine(annee_debut, mois_pastoral):
+def _render_feuillet_vitrine(annee_debut, mois_pastoral, en_attente_de=None):
     """📖 VITRINE du feuillet (v7.8 — remplace la zone « Sous-thème du mois ») :
     badge « LE FEUILLET MENSUEL DE PRIÈRE N° X », « Mois de … », Sommaire du
     feuillet, bouton « Ouvrir le livret ». Rien ne s'affiche (qu'une info) si
-    aucune section n'est saisie."""
+    aucune section n'est saisie.
+    v7.21.5 — `en_attente_de` (libellé du mois pastoral courant) : quand la
+    vitrine expose un feuillet RELÈVE (le dernier publié, en attendant la
+    parution du mois courant), une mention discrète l'explique sous le
+    sommaire — la communauté comprend pourquoi elle prie encore le mois
+    écoulé, et le feuillet du mois prendra cette place tout seul."""
     sections = _feuillet_sections(annee_debut, mois_pastoral)
     if not sections:
         st.info("📖 Le feuillet mensuel de prière de ce mois n'a pas encore été publié.")
@@ -1755,6 +1774,14 @@ def _render_feuillet_vitrine(annee_debut, mois_pastoral):
         + str(len(sections)) + " " + _pluriel
         + " · ouvrez le livret pour feuilleter</div>"),
         unsafe_allow_html=True)
+
+    # v7.21.5 — la mention de relève : la vitrine montre le dernier feuillet
+    # PUBLIÉ tant que le mois courant n'est pas paru (plus jamais de vitrine
+    # vide pendant qu'un feuillet validé attend sa communauté).
+    if en_attente_de:
+        st.caption("📖 Feuillet du mois écoulé — il reste en vitrine en attendant "
+                   "la parution du feuillet de " + html.escape(en_attente_de)
+                   + ". Dès sa publication, il prendra cette place.")
 
     if st.button("📖 Ouvrir le livret", key="flt_open", width="stretch", type="primary"):
         st.session_state["flt_cle"] = f"{annee_debut}-{mois_pastoral}"
@@ -2249,19 +2276,47 @@ def _render_page_theme_ensemble(est_membre=False, matloc=None,
     # prière (badge N°, Mois de, Sommaire, Ouvrir le livret).
     _mois_pastoral = ((date.today().month - 9) % 12) + 1
 
+    # v7.21.5 — LA VITRINE NE RESTE JAMAIS VIDE : le feuillet du mois courant
+    # n'a encore aucune section saisie ? C'est le DERNIER feuillet PUBLIÉ qui
+    # prend la vitrine, mention discrète à l'appui — même principe que
+    # l'alerte 🔔 du fil (v7.8.11 : elle annonce le dernier mois pastoral
+    # paru). Un feuillet validé en fin de mois (ex. N°3 de novembre validé le
+    # 5 décembre) reste donc VISIBLE de la communauté et des membres jusqu'à
+    # la parution du suivant, au lieu d'être relégué aux seules archives.
+    # Le mois courant garde toujours la priorité : dès qu'il a du contenu
+    # (aperçu cellule avec bandeau jaune, ou publication), il reprend la
+    # vitrine tout seul. Blindages : publication sans section = ignorée
+    # (le clic mènerait à un livret vide) ; base muette = repli inchangé.
+    _an_vit, _mois_vit, _attente = annee_debut, _mois_pastoral, None
+    if not _feuillet_sections(annee_debut, _mois_pastoral):
+        try:
+            _dern = c.execute("""SELECT annee_debut, mois FROM feuillets_publications
+                                 ORDER BY annee_debut DESC, mois DESC
+                                 LIMIT 1""").fetchone()
+        except Exception:
+            _dern = None
+        if _dern and _feuillet_sections(_dern[0], _dern[1]):
+            _an_vit, _mois_vit = _dern[0], _dern[1]
+            if (_an_vit, _mois_vit) != (annee_debut, _mois_pastoral):
+                _attente = MOIS_PASTORAL_NOMS[_mois_pastoral - 1]
+
     # ---------- 📖 LE FEUILLET MENSUEL DE PRIÈRE (v7.8) ----------
-    _render_feuillet_vitrine(annee_debut, _mois_pastoral)
+    _render_feuillet_vitrine(_an_vit, _mois_vit, en_attente_de=_attente)
 
     # ---------- 📝 LE QUESTIONNAIRE DU FEUILLET (v7.10.0) ----------
-    # juste sous la vitrine : les questions et exercices du mois, ouverts
+    # juste sous la vitrine : les questions et exercices du mois AFFICHÉ
+    # (v7.21.5 — celui de la vitrine, pas celui du calendrier), ouverts
     # aux membres comme aux visiteurs.
-    _render_questionnaire_mensuel(annee_debut, _mois_pastoral,
+    _render_questionnaire_mensuel(_an_vit, _mois_vit,
                                   est_membre=est_membre, matloc=matloc,
                                   nom_membre=nom_membre, equipe_id=equipe_id,
                                   paroisse_id=paroisse_id)
 
     # ---------- 📚 FEUILLETS PRÉCÉDENTS (v7.8.2-i) : archivage en expanders ----------
-    _render_feuillets_archives_expanders(annee_debut, _mois_pastoral)
+    # v7.21.5 — l'exclusion porte sur le feuillet AFFICHÉ (la vitrine), pas
+    # sur le mois du calendrier : le feuillet en relève ne revient pas en
+    # doublon dans les archives juste en dessous.
+    _render_feuillets_archives_expanders(_an_vit, _mois_vit)
 
 
 def _render_page_en_preparation(emoji, titre, description):
@@ -5265,7 +5320,8 @@ def _carte_cotisation_membre(membre):
     _reglages = cotis_parametres_lire()
     try:
         _recu = c.execute("""SELECT numero_recu, montant, type_abonnement,
-                                    date_paiement, mode_paiement, origine, enregistre_par
+                                    date_paiement, mode_paiement, origine, enregistre_par,
+                                    montant_attendu
                              FROM abonnements
                              WHERE membre_id=? AND annee_debut=? AND statut='paye'""",
                           (_mid, _annee)).fetchone()
@@ -5293,7 +5349,8 @@ def _carte_cotisation_membre(membre):
         if not _recu[0]:
             cotis_recu_numero_attribuer(_mid, _annee)
             _recu = c.execute("""SELECT numero_recu, montant, type_abonnement,
-                                        date_paiement, mode_paiement, origine, enregistre_par
+                                        date_paiement, mode_paiement, origine, enregistre_par,
+                                        montant_attendu
                                  FROM abonnements
                                  WHERE membre_id=? AND annee_debut=? AND statut='paye'""",
                               (_mid, _annee)).fetchone() or _recu
@@ -5306,26 +5363,49 @@ def _carte_cotisation_membre(membre):
         _d_aff = _d_p.strftime("%d/%m/%Y") if _d_p else (_recu[3] or "")
         _ligne_recu = (f'🧾 Reçu n° <b>{_recu[0]}</b>' if _recu[0]
                        else '🧾 Reçu n° en cours d\'attribution — repasse dans un instant')
+        # v7.21.6 — LE VERSEMENT PARTIEL SE DIT SUR LA CARTE : le membre voit
+        # ce qu'il a versé, ce qui reste — et le reçu porte la même vérité.
+        _att_carte = (_recu[7] if len(_recu) > 7 else None)
+        _vers_carte = int(_recu[1] or 0)
+        _partiel_carte = (_att_carte is not None
+                          and _vers_carte < int(_att_carte))
         _recu_pdf = (recu_cotisation_pdf(
             {"numero_recu": _recu[0], "montant": _recu[1],
              "type_abonnement": _recu[2], "date_paiement": _recu[3],
              "annee_debut": _annee, "mode_paiement": _recu[4],
              "nom": membre[1], "prenom": membre[2], "matloc": membre[3],
              "equipe": membre[8], "paroisse": membre[9],
-             "enregistre_par": _recu[6], "origine": _recu[5]},
+             "enregistre_par": _recu[6], "origine": _recu[5],
+             "montant_attendu": _att_carte},
             porteur=_reglages.get("cotis_porteur"),
             echeance_iso=str(_reglages.get(_ech_cle)))
             if _recu[0] else None)
-        st.markdown(
-            '<div style="background:linear-gradient(135deg,#e8f5e9 0%,#c8e6c9 100%);'
-            ' border:1.5px solid #66bb6a; border-radius:15px; padding:16px;'
-            ' margin:10px;">'
-            f'<div style="color:#1b5e20; font-size:1.08rem; font-weight:bold;">✅ {_nature} — à jour</div>'
-            '<div style="color:#2e7d32; font-size:0.9rem; margin-top:6px; line-height:1.65;">'
-            f'{_nature} · année pastorale {get_periode_pastorale()[0]}/{get_periode_pastorale()[0] + 1}'
-            f' · {_mont_txt} FCFA · payée le {_d_aff}<br>'
-            f'{_ligne_recu}</div>'
-            '</div>', unsafe_allow_html=True)
+        if _partiel_carte:
+            _reste_carte = int(_att_carte) - _vers_carte
+            _att_txt = f"{int(_att_carte):,}".replace(",", " ")
+            _reste_txt = f"{_reste_carte:,}".replace(",", " ")
+            st.markdown(
+                '<div style="background:linear-gradient(135deg,#fff8e1 0%,#ffe0b2 100%);'
+                ' border:1.5px solid #ffb300; border-radius:15px; padding:16px;'
+                ' margin:10px;">'
+                f'<div style="color:#e65100; font-size:1.08rem; font-weight:bold;">🟡 {_nature} — versement partiel</div>'
+                '<div style="color:#bf360c; font-size:0.9rem; margin-top:6px; line-height:1.65;">'
+                f'Déjà versé : <b>{_mont_txt} FCFA</b> sur {_att_txt} FCFA'
+                f' · reste <b>{_reste_txt} FCFA</b> à régler à ton responsable'
+                f' · dernier versement le {_d_aff}<br>'
+                f'{_ligne_recu}</div>'
+                '</div>', unsafe_allow_html=True)
+        else:
+            st.markdown(
+                '<div style="background:linear-gradient(135deg,#e8f5e9 0%,#c8e6c9 100%);'
+                ' border:1.5px solid #66bb6a; border-radius:15px; padding:16px;'
+                ' margin:10px;">'
+                f'<div style="color:#1b5e20; font-size:1.08rem; font-weight:bold;">✅ {_nature} — à jour</div>'
+                '<div style="color:#2e7d32; font-size:0.9rem; margin-top:6px; line-height:1.65;">'
+                f'{_nature} · année pastorale {get_periode_pastorale()[0]}/{get_periode_pastorale()[0] + 1}'
+                f' · {_mont_txt} FCFA · payée le {_d_aff}<br>'
+                f'{_ligne_recu}</div>'
+                '</div>', unsafe_allow_html=True)
         if _recu_pdf:
             st.download_button("🧾 Mon reçu numéroté (PDF)",
                                data=_recu_pdf,
