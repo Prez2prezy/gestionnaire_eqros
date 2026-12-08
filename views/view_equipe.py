@@ -21,7 +21,7 @@ from database import (c, commit_and_sync, verifier_reparer_intentions, jours_dep
                       cotis_montant_suggere, cotis_enregistrer_paiement,
                       # v7.21.6 — le registre des versements (paiement
                       # partiel ou total : le restant se suit tout seul)
-                      cotis_versements_membre,
+                      cotis_versements_membre, cotis_solde_membre,
                       # v7.14.2 — la mention « NOUVEAU » (champ « Statut »)
                       cotis_membre_nouveau, cotis_nature_membre,
                       # v7.14.3 — le numéro manquant se remplit tout seul
@@ -2409,9 +2409,14 @@ def _section_versements_equipe(eid, annee):
     # si la vérité dit autre chose, et confirme ; le règlement efface la
     # déclaration, le registre ne porte que la vérité de la trésorerie.
     if st.session_state.get('cotis_regl_id'):
+        # v7.22.0 — la ligne porte son versement cumulé et son montant
+        # déclaré : le formulaire dit la vérité du registre, geste par
+        # geste, et note le versement reçu — partiel ou total.
         _l_r = c.execute("""SELECT d.montant, d.type_cotisation, d.date_versement,
                                    d.precision, m.nom, m.prenom,
-                                   d.declare_le, d.declare_mode, d.declare_dest
+                                   d.declare_le, d.declare_mode, d.declare_dest,
+                                   COALESCE(d.montant_verse, 0),
+                                   d.declare_montant
                             FROM cotisations_diverses d
                             JOIN membres m ON d.membre_id=m.id
                             WHERE d.id=? AND d.regle_le IS NULL""",
@@ -2420,6 +2425,13 @@ def _section_versements_equipe(eid, annee):
             _nom_r = f"{_l_r[4]} {_l_r[5]}"
             _cote_r = (f"{cotis_div_type_label(_l_r[1]) or _l_r[1]}"
                        + (f" — {_l_r[3]}" if _l_r[3] else ""))
+            _verse_r = int(_l_r[9] or 0)
+            _restant_r = max(0, int(_l_r[0] or 0) - _verse_r)
+            _mont_decl_r = (int(_l_r[10]) if _l_r[10] is not None
+                            else int(_l_r[0] or 0))
+            _seg_verse_r = (f" · déjà versé {_fr(_verse_r)} sur "
+                            f"{_fr(_l_r[0] or 0)} · restant {_fr(_restant_r)} "
+                            "FCFA" if _verse_r > 0 else "")
             _modes_r = list(_modes_lbls.values())
             _dests_r = list(_dest_lbls.keys())
             _idx_mode_r = (_modes_r.index(_modes_lbls.get(_l_r[7] or "", _modes_r[0]))
@@ -2431,16 +2443,28 @@ def _section_versements_equipe(eid, annee):
                     _idx_dest_r = _dests_r.index(_lbl_decl_r)
             if _l_r[6]:
                 st.info(f"🕊️ {_nom_r} déclare avoir versé — {_cote_r} · "
-                        f"{_fr(_l_r[0])} FCFA du {_l_r[2] or '?'} "
+                        f"{_fr(_mont_decl_r)} FCFA du {_l_r[2] or '?'} "
                         f"({_modes_lbls.get(_l_r[7] or '', _l_r[7] or '—')} · "
-                        f"{cotis_destination_label(_l_r[8]) or '—'}). "
+                        f"{cotis_destination_label(_l_r[8]) or '—'})"
+                        f"{_seg_verse_r}. "
                         "Vérifie et confirme : le formulaire arrive "
                         "prérempli avec sa déclaration.")
             else:
                 st.success(f"✅ Le versement de {_nom_r} est reçu — "
-                           f"{_cote_r} · {_fr(_l_r[0])} FCFA du "
-                           f"{_l_r[2] or '?'} : note-le pour régler la ligne.")
+                           f"{_cote_r} · {_fr(_restant_r)} FCFA restants du "
+                           f"{_l_r[2] or '?'}{_seg_verse_r} : note-le pour "
+                           "régler la ligne.")
             with st.form("cotis_regl_form"):
+                _mont_form_r = st.number_input(
+                    "Montant du versement reçu (FCFA)",
+                    min_value=0, max_value=max(1, _restant_r),
+                    value=(min(_mont_decl_r, _restant_r)
+                           if _mont_decl_r else _restant_r),
+                    step=500, key="cotis_regl_mont",
+                    help="Le versement reçu du membre — partiel ou total. "
+                         "0 ou le restant entier = la ligne se règle tout "
+                         "d'un coup ; moins = versement partiel, la ligne "
+                         "garde son restant et l'histoire se note.")
                 _mode_r = st.selectbox("Mode de paiement", _modes_r,
                                        index=_idx_mode_r,
                                        key="cotis_regl_mode")
@@ -2452,19 +2476,36 @@ def _section_versements_equipe(eid, annee):
                                             "l'accord du responsable "
                                             "d'équipe) ou le diocèse (avec "
                                             "l'accord du responsable "
-                                            "paroissial).")
+                                            "paroissial). Le versement "
+                                            "partiel ne concerne que la "
+                                            "trésorerie de l'équipe.")
                 if st.form_submit_button("💾 Noter le versement",
                                          key="cotis_regl_go",
-                                         help="La ligne passe réglée, la "
+                                         help="Le versement se note, la "
                                               "dette du membre baisse "
-                                              "aussitôt."):
+                                              "aussitôt — réglée si le "
+                                              "versement complète la ligne."):
                     _mode_code_r = {v: k for k, v in _modes_lbls.items()}[_mode_r]
-                    if cotis_div_regler(st.session_state['cotis_regl_id'],
-                                        _mode_code_r,
-                                        regle_par=st.session_state.get('username'),
-                                        destination=_dest_lbls[_dest_r]):
-                        st.success("Ligne réglée — le membre la voit aussitôt "
-                                   "✅ à jour dans son registre.")
+                    _geste_r = int(_mont_form_r or 0)
+                    _dest_code_r = _dest_lbls[_dest_r]
+                    if (_dest_code_r != "equipe" and _geste_r
+                            and _geste_r < _restant_r):
+                        st.error("Le versement partiel ne concerne que la "
+                                 "trésorerie de l'équipe — vers la paroisse "
+                                 "ou le diocèse, la ligne se règle en totalité.")
+                    elif cotis_div_regler(st.session_state['cotis_regl_id'],
+                                          _mode_code_r,
+                                          regle_par=st.session_state.get('username'),
+                                          destination=_dest_code_r,
+                                          montant=_geste_r):
+                        if _geste_r and _geste_r < _restant_r:
+                            st.success("Versement partiel noté — la ligne "
+                                       f"garde {_fr(_restant_r - _geste_r)} "
+                                       "FCFA à régler ; le membre le voit "
+                                       "aussitôt dans son registre.")
+                        else:
+                            st.success("Ligne réglée — le membre la voit "
+                                       "aussitôt ✅ à jour dans son registre.")
                     else:
                         st.error("Le règlement n'a pas pu être posé — réessaie.")
                     del st.session_state['cotis_regl_id']
@@ -2609,21 +2650,33 @@ def _section_versements_equipe(eid, annee):
                     del st.session_state['cotis_declma_id']
                     st.rerun()
             else:
+                # v7.22.0 — LE VERSEMENT PARTIEL SE DIT : la déclaration du
+                # membre porte son montant (partiel ou total) ; le solde de
+                # l'abonnement éclaire la confirmation.
+                _solde_ab_d = cotis_solde_membre(_mid_d, _an_d)
+                _seg_solde_d = ""
+                if _solde_ab_d["a_ligne"] and not _solde_ab_d["complet"]:
+                    _seg_solde_d = (f" · déjà versé {_fr(_solde_ab_d['verse'])} "
+                                    f"sur {_fr(_solde_ab_d['attendu'])} · restant "
+                                    f"{_fr(_solde_ab_d['restant'])} FCFA")
                 st.info(f"🕊️ {_nom_d} {_pre_d} ({_mat_d or '—'}) déclare "
                         f"avoir versé — 📅 "
                         + ("Abonnement" if _cib_d == "abonnement" else _cib_d)
                         + f" · {_fr(_mont_d)} FCFA "
                         f"({_modes_lbls.get(_mode_d or '', _mode_d or '—')} · "
-                        f"{cotis_destination_label(_dest_d) or '—'}). "
+                        f"{cotis_destination_label(_dest_d) or '—'})"
+                        + _seg_solde_d + ". "
                         "Vérifie le montant et confirme : le reçu numéroté "
                         "naît à ta confirmation.")
                 with st.form("cotis_declma_abo_form"):
                     _mont_ab_d = st.number_input(
-                        "Montant (FCFA)", min_value=0,
+                        "Montant du versement reçu (FCFA)", min_value=0,
                         value=int(_mont_d or 0), step=500,
                         key="cotis_declma_abo_mont",
                         help="Le montant déclaré — ajustable si la vérité "
-                             "dit autre chose.")
+                             "dit autre chose. Partiel ou total : un "
+                             "versement partiel s'accumule, l'abonnement "
+                             "reste en course avec son restant.")
                     _mode_ad = st.selectbox("Mode de paiement",
                                             list(_modes_lbls.values()),
                                             index=_idx_mode_d,
@@ -2645,9 +2698,10 @@ def _section_versements_equipe(eid, annee):
                         del st.session_state['cotis_declma_id']
                         if _res_ab_d:
                             st.session_state['cotis_div_flash'] = (
-                                f"🕊️ Abonnement de {_nom_d} {_pre_d} réglé — "
-                                f"reçu {_res_ab_d[1]} posé, le membre le "
-                                "voit dans son état.")
+                                f"🕊️ Versement d'abonnement de {_nom_d} "
+                                f"{_pre_d} noté — reçu {_res_ab_d[1]} posé, "
+                                "le membre le voit dans son état (complet "
+                                "ou partiel, le restant se suit tout seul).")
                         else:
                             st.session_state['cotis_div_flash'] = (
                                 "La confirmation n'a pas pu être posée — "
@@ -2706,7 +2760,9 @@ def _section_versements_equipe(eid, annee):
                                    d.date_versement, d.precision, d.enregistre_par,
                                    m.nom, m.prenom, m.matloc,
                                    d.declare_le, d.declare_mode, d.declare_dest,
-                                   d.autorisation_etat, d.autorisation2_etat
+                                   d.autorisation_etat, d.autorisation2_etat,
+                                   COALESCE(d.montant_verse, 0),
+                                   d.declare_montant
                             FROM cotisations_diverses d
                             JOIN membres m ON d.membre_id=m.id
                             WHERE m.equipe_id=? AND m.statut='actif'
@@ -2779,6 +2835,15 @@ def _section_versements_equipe(eid, annee):
     for _a in _attente:
         _d_a = safe_date(_a[3])
         _d_txt_a = _d_a.strftime("%d/%m/%Y") if _d_a else (_a[3] or "—")
+        # v7.22.0 — LE RESTANT PARLE : la ligne partiellement versée dit
+        # ce qui reste ; la déclaration porte son montant à elle.
+        _verse_a = int(_a[14] or 0) if len(_a) > 14 else 0
+        _restant_a = max(0, int(_a[1] or 0) - _verse_a)
+        _decl_mont_a = ((int(_a[15]) if _a[15] is not None else int(_a[1] or 0))
+                        if len(_a) > 15 else int(_a[1] or 0))
+        _seg_verse_a = (f" · déjà versé {_fr(_verse_a)} · restant "
+                        f"{_fr(_restant_a)} FCFA"
+                        if _verse_a > 0 else "")
         _lcol_a, _xcol_a = st.columns([7, 1])
         with _lcol_a:
             if _a[9]:
@@ -2786,18 +2851,24 @@ def _section_versements_equipe(eid, annee):
                 # son mode et son « Reçu par » ; la trésorerie confirme au
                 # même geste que d'habitude — le formulaire arrive
                 # prérempli — ou refuse en deux temps.
+                # v7.22.0 — le montant déclaré se dit (le versement
+                # partiel de la maison).
                 st.warning(f"🕊️ {_a[6]} {_a[7]} ({_a[8] or '—'}) déclare "
                            "avoir versé — "
                            f"{cotis_div_type_label(_a[2]) or _a[2]}"
                            + (f" — {_a[4]}" if _a[4] else "")
-                           + f" · {_fr(_a[1])} FCFA du {_d_txt_a} · "
+                           + f" · {_fr(_decl_mont_a)} FCFA du {_d_txt_a} · "
                            f"{_modes_lbls.get(_a[10] or '', _a[10] or '—')} · "
-                           f"{cotis_destination_label(_a[11]) or '—'}")
+                           f"{cotis_destination_label(_a[11]) or '—'}"
+                           + (f" (sur {_fr(_a[1] or 0)})"
+                              if _decl_mont_a < int(_a[1] or 0) else "")
+                           + _seg_verse_a)
             else:
                 st.success(f"⏳ à régler — {_a[6]} {_a[7]} ({_a[8] or '—'}) · "
                            f"{cotis_div_type_label(_a[2]) or _a[2]}"
                            + (f" — {_a[4]}" if _a[4] else "")
-                           + f" · {_fr(_a[1])} FCFA du {_d_txt_a}"
+                           + f" · {_fr(_restant_a)} FCFA du {_d_txt_a}"
+                           + _seg_verse_a
                            + (f" · noté par {_a[5]}" if _a[5] else ""))
         with _xcol_a:
             _bcol1, _bcol2 = st.columns(2)
