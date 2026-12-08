@@ -54,11 +54,17 @@ renseignez ce dont vous disposez :
 ## ☁️ Déployer sur Streamlit Cloud
 
 1. Poussez ce dossier dans un dépôt GitHub.
-2. Sur https://share.streamlit.io → **New app** → sélectionnez le dépôt,
+2. Le circuit du kit : versez les fichiers sur la branche **« gestapp »**
+   (elle a remplacé la « formation », supprimée pour les imbroglios
+   qu'elle causait), laissez l'app miroir branchée dessus éprouver le
+   kit, puis fusionnez vers **« main »** — la production redéploie
+   (ré-attribuer ensuite le sous-domaine dans Settings ; Python 3.12
+   dans « Advanced settings »).
+3. Sur https://share.streamlit.io → **New app** → sélectionnez le dépôt,
    fichier principal : `app.py`.
-3. Menu de l'app → **Settings → Secrets** → collez le contenu de votre
+4. Menu de l'app → **Settings → Secrets** → collez le contenu de votre
    `secrets.toml` (au minimum les clés Turso en production).
-4. Le fichier `requirements.txt` installe automatiquement les dépendances.
+5. Le fichier `requirements.txt` installe automatiquement les dépendances.
 
 ## 👥 Rôles et comptes
 
@@ -2824,6 +2830,12 @@ de l'équipe.
   soldes son mois, l'antan inchangé, l'histoire des versements).
   Régressions repassées : v7.21.6 (30 ✅), v7.19.0 (86 ✅) + sa vue
   (24 ✅). La base de production n'est jamais touchée.
+- **LE CIRCUIT DU KIT SE RENOMME** — la branche « formation » a été
+  supprimée (les imbroglios qu'elle causait à la maison) ; le kit se
+  verse désormais sur la branche **« gestapp »**, l'app miroir l'éprouve,
+  puis fusion vers « main ». Aucun changement de code ni de base : les
+  trois étapes du rituel de la v7.18.3 restent, son nom de branche seul
+  change.
 - `_VERSION_APPLI = "v7.22.0"`.
 
 ### 80. v7.20.0 — La navigation remise en ordre : fiche éclair, totaux, trésorier de l'équipe, pied de page
@@ -3058,15 +3070,17 @@ porte le panneau bleu de la v7.18.2 au dépôt avec les leçons du week-end.
   (les correctifs d'affichage des relances chevauchées, la famille de
   l'erreur « removeChild », garantis présents) ; `pandas>=2.0,<3` (la
   lignée éprouvée — pandas 3, changements profonds de chaînes, sera jugé
-  sur le banc « formation » avant adoption). Les lignes commentées
+  sur le banc « gestapp » — dite « formation » jusqu'à la v7.22.0 —
+  avant adoption). Les lignes commentées
   orphelines du bas du fichier sont nettoyées.
 - **LE RITUEL DE DÉPLOIEMENT ÉCRIT** — en tête du requirements : Python
   3.12 obligatoire dans « Advanced settings » (le libsql épinglé n'a pas
   de binaire au-delà de 3.13 — le mur du week-end) ; ré-attribution du
   sous-domaine après tout redéploiement (l'URL change sinon, elle se
-  réclame dans Settings). Le circuit devient : kit → branche « formation »
-  → app miroir → fusion vers « main ». Reboot / Rebuild pour un simple
-  redémarrage — jamais un delete sans raison majeure.
+  réclame dans Settings). Le circuit devient : kit → branche « gestapp »
+  (dite « formation » jusqu'à la v7.22.0 — supprimée pour les imbroglios
+  qu'elle causait) → app miroir → fusion vers « main ». Reboot / Rebuild
+  pour un simple redémarrage — jamais un delete sans raison majeure.
 - **Banc d'épreuve** — `scripts/test_v7183.py` (le panneau aux deux
   entrées, les deux gestes database, la colonne « N° » uniforme aux deux
   bilans, les bornes requirements, les ancêtres v7.18.1/v7.18.0 intacts,
