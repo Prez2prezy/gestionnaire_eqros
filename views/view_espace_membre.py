@@ -197,7 +197,7 @@ from mysteres import get_mysteres_du_jour, COULEURS_TYPES, MYSTERES, get_mystere
 # v7.9.8 — UNE SEULE version pour TOUTE la vue : la carte d'accueil affichait
 # encore « v7.6 » (jamais suivie à chaque livraison) — désormais la carte et
 # le pied de page lisent la MÊME constante, mise à jour à chaque version.
-_VERSION_APPLI = "v7.21.6"
+_VERSION_APPLI = "v7.22.0"
 
 # v7.9.9 — la page Facebook du Mouvement / du diocèse : renseignée, l'icône
 # apparaît dans la barre de copyright du pied de page (même disposition que
@@ -5621,10 +5621,20 @@ def _etat_cotisations_membre(membre, _du=None):
                             + (_ech_c.strftime("%d/%m/%Y") if _ech_c
                                else str(_l[11] or "?")))
             _decl_le = _l[12] if len(_l) > 12 else None
+            # v7.22.0 — LE VERSEMENT PARTIEL SE DIT : ce qui est déjà
+            # confirmé (montant_verse) et ce qui reste, au mot juste.
+            _verse_l = int(_l[17] or 0) if len(_l) > 17 else 0
+            _restant_l = max(0, int(_l[2] or 0) - _verse_l)
+            _seg_partiel = (f" · déjà versé {_fr(_verse_l)} · restant "
+                            f"{_fr(_restant_l)} FCFA"
+                            if (_verse_l > 0 and _restant_l > 0
+                                and not _decl_le) else "")
             if _decl_le:
                 # v7.16.5 — LA DÉCLARATION EST POSÉE (ambre) : le membre a
                 # dit son mode et son « Reçu par » ; la trésorerie confirme
                 # dans « 💰 Versement » — le registre reste à elle.
+                # v7.22.0 — le montant déclaré voyage avec elle (le
+                # versement partiel de la maison).
                 _dh_d = None
                 try:
                     _dh_d = datetime.fromisoformat(str(_decl_le))
@@ -5635,6 +5645,8 @@ def _etat_cotisations_membre(membre, _du=None):
                 _mode_decl = _modes_lbls.get(_l[13] or "", _l[13] or "—")
                 _dest_decl = (cotis_destination_label(_l[14])
                               if (len(_l) > 14 and _l[14]) else None)
+                _decl_mont = (int(_l[18]) if (len(_l) > 18 and _l[18] is not None)
+                              else int(_l[2] or 0))
                 # v7.18.0 — la suite dit l'autorisation au mot juste
                 # v7.19.0 — la chaîne entière (les deux portes) voyage
                 _suite_l = _suite_declaration_membre(
@@ -5648,7 +5660,9 @@ def _etat_cotisations_membre(membre, _du=None):
                     "inline-block; margin:1px 0;'>🕊️ versé et déclaré le "
                     f"{_d_decl} · {_mode_decl}"
                     + (f" · {_dest_decl}" if _dest_decl else "")
-                    + f"{_seg_prec} · {_fr(_l[2])} FCFA"
+                    + f"{_seg_prec} · {_fr(_decl_mont)} FCFA"
+                    + (f" (sur {_fr(_l[2] or 0)})"
+                       if _decl_mont < int(_l[2] or 0) else "")
                     + _suite_l + "</span>", unsafe_allow_html=True)
                 if st.button("✖ Retirer ma déclaration",
                              key=f"cotis_decl_ret_{_l[0]}",
@@ -5664,6 +5678,7 @@ def _etat_cotisations_membre(membre, _du=None):
                     " border-radius:8px; padding:2px 8px; display:"
                     "inline-block; margin:1px 0;'>⏳ à régler · "
                     f"{_d_txt}{_seg_prec}{_seg_exp} · {_fr(_l[2])} FCFA"
+                    f"{_seg_partiel}"
                     "</span>", unsafe_allow_html=True)
                 if st.button("Régler", key=f"cotis_decl_btn_{_l[0]}",
                              help="Tu as versé ? Déclare-le : ton mode de "
@@ -5827,20 +5842,29 @@ def _etat_cotisations_membre(membre, _du=None):
                     cotis_declaration_retirer(_decl_abo["id"])
                     st.rerun()
             else:
+                # v7.22.0 — LE VERSEMENT PARTIEL SE DIT AU CHIP : ce qui est
+                # déjà versé sur l'abonnement (le reçu posé à sa première
+                # confirmation) et le restant, au mot juste.
+                _verse_abo_z1 = int(_du.get("abonnement_verse") or 0)
+                _seg_partiel_abo = (f" · déjà versé {_fr(_verse_abo_z1)}"
+                                    f" · restant {_fr(_du['abonnement'])} FCFA"
+                                    if _verse_abo_z1 > 0 else "")
                 st.markdown(
                     "<span style='font-size:0.8rem; color:#1b5e20;"
                     " background:#e8f5e9; border:1px solid #a5d6a7;"
                     " border-radius:8px; padding:2px 8px; display:"
                     "inline-block; margin:1px 0;'>⏳ à régler · 📅 "
                     f"{_nat_z1} {_annee} - {_annee + 1} · "
-                    f"{_fr(_du['abonnement_attendu'])} FCFA"
+                    f"{_fr(_du['abonnement'])} FCFA"
+                    + _seg_partiel_abo
                     + (f" · échéance le {_ech_z1}" if _ech_z1 else "")
                     + " · chez ta responsable d'équipe (reçu numéroté)"
                     "</span>", unsafe_allow_html=True)
                 if st.button("Régler", key="cotis_declabo_btn",
-                             help="Tu as versé ton abonnement ? Déclare-le : "
-                                  "ton mode de paiement et ton « Reçu par » "
-                                  "partent à ta trésorerie, qui confirme "
+                             help="Tu as versé ton abonnement — en tout ou "
+                                  "en partie ? Déclare-le : ton mode de "
+                                  "paiement et ton « Reçu par » partent à "
+                                  "ta trésorerie, qui confirme "
                                   "dans sa caisse (« 💰 Versement ») — le "
                                   "reçu numéroté naît à sa confirmation."):
                     st.session_state['cotis_decl_cible'] = "abonnement"
@@ -5889,7 +5913,11 @@ def _etat_cotisations_membre(membre, _du=None):
         except Exception:
             pass
     _fresh_abo = False
-    _r_ab72 = (_du.get("abonnement_recu") if _du["abonnement_paye"] else None)
+    # v7.22.0 — LE VERSEMENT PARTIEL RÉCENT SE DIT AUSSI : un versement
+    # d'abonnement confirmé il y a peu apparaît ici même si l'abonnement
+    # n'est pas encore complet — le membre vérifie tranquillement.
+    _r_ab72 = _du.get("abonnement_recu")
+    _r_ab_partiel = False
     if _r_ab72:
         _inst_ab = _r_ab72.get("cree_le") or _r_ab72.get("date") or ""
         try:
@@ -5900,6 +5928,8 @@ def _etat_cotisations_membre(membre, _du=None):
                               >= (date.today() - timedelta(days=3)))
             except Exception:
                 _fresh_abo = False
+        _r_ab_partiel = (not _du["abonnement_paye"]
+                         and int(_du.get("abonnement_verse") or 0) > 0)
     if _fresh or _fresh_abo:
         st.markdown("**✅ Réglés — les dernières 24 heures**")
         for _l in _fresh:
@@ -5922,11 +5952,17 @@ def _etat_cotisations_membre(membre, _du=None):
                             if _r_ab.get("mode") else "")
             _seg_dest_ab = (f" · {cotis_destination_label(_r_ab['destination'])}"
                             if _r_ab.get("destination") else "")
+            # v7.22.0 — le versement partiel se dit : total versé, restant.
+            _seg_partiel_ab = (" · versement partiel — total versé "
+                               f"{_fr(_r_ab['montant'])} FCFA, reste "
+                               f"{_fr(_du.get('abonnement_restant') or 0)} FCFA"
+                               if _r_ab_partiel else "")
             st.markdown(f"<span style='font-size:0.8rem; color:#1b5e20;'>"
                         f"📅 {_d_ab} · {_fr(_r_ab['montant'])} FCFA"
-                        + _seg_mode_ab + _seg_dest_ab
+                        + _seg_mode_ab + _seg_dest_ab + _seg_partiel_ab
                         + (f" · reçu {_r_ab['numero']}" if _r_ab["numero"] else "")
-                        + " ✅</span>", unsafe_allow_html=True)
+                        + (" ✅</span>" if not _r_ab_partiel
+                           else " 🟡</span>"), unsafe_allow_html=True)
         st.caption("🕊️ Ce qui vient d'être confirmé reste trois jours sous les "
                    "yeux, le temps de vérifier tranquillement, puis rejoint "
                    "les archives ci-dessous.")
@@ -6141,16 +6177,28 @@ def _panneau_declaration_membre(membre):
             _montant_c = (int(_du_p["tarif_mensuel"]) * len(_sel_mois))
             st.info(f"🧮 {_fr(_montant_c)} FCFA — {len(_sel_mois)} mois × "
                     f"{_fr(_du_p['tarif_mensuel'])} FCFA (le tarif réglé "
-                    "dans « 💼 Caisse du diocèse »).")
+                    "dans « 💼 Caisse du diocèse »). "
+                    "💡 Régler une partie des mois dus, c'est déjà un "
+                    "versement partiel — le restant attendra sa fois.")
         else:
-            _montant_c = int(_du_p["abonnement_attendu"])
+            # v7.22.0 — LE RESTANT PARLE : l'abonnement partiellement versé
+            # se déclare de son restant, et le membre choisit son geste —
+            # partiel ou total, vers la trésorerie de son équipe.
+            _montant_c = int(_du_p["abonnement_restant"]
+                             if _du_p.get("abonnement_restant") else
+                             _du_p["abonnement_attendu"])
             if _du_p["abonnement_paye"] or _montant_c <= 0:
                 del st.session_state['cotis_decl_cible']
                 st.info("🕊️ Ton abonnement est déjà à jour — rien à "
                         "déclarer. Ton encart dit la vérité du registre.")
                 return
-            st.info(f"📅 {_fr(_montant_c)} FCFA — le reçu numéroté naîtra "
-                    "à la confirmation de ta trésorerie, pas avant.")
+            _verse_abo_p = int(_du_p.get("abonnement_verse") or 0)
+            _seg_verse_p = (f" Déjà versé : {_fr(_verse_abo_p)} FCFA sur "
+                            f"{_fr(_du_p['abonnement_attendu'])} FCFA."
+                            if _verse_abo_p > 0 else "")
+            st.info(f"📅 {_fr(_montant_c)} FCFA restants — le reçu numéroté "
+                    "naîtra à la confirmation de ta trésorerie, pas avant."
+                    + _seg_verse_p)
         st.success(
             f"📮 Ta déclaration de versement — {_nat_c}. Dis comment tu as "
             "versé et où : ta trésorerie confirme dans sa caisse (« 💰 "
@@ -6168,6 +6216,28 @@ def _panneau_declaration_membre(membre):
                                       "l'accord de ton responsable d'équipe "
                                       "puis celui du responsable de ta "
                                       "paroisse (Wave).")
+        # v7.22.0 — LA PRÉCISION DE LA MAISON : le versement PARTIEL ne
+        # concerne que la trésorerie de l'équipe, depuis ton espace
+        # personnel. Vers la paroisse ou le diocèse, le versement se
+        # déclare TOTAL — et cela vaut pour toutes tes cotisations.
+        if _cible == "abonnement":
+            if _dest_codes[_dest_lbl] == "equipe":
+                _montant_decl = st.number_input(
+                    "Montant que tu déclares avoir versé (FCFA)",
+                    min_value=1, max_value=max(1, _montant_c),
+                    value=max(1, _montant_c), step=500,
+                    key="cotis_decl_mont_abo",
+                    help="Partiel ou total — un versement partiel compte "
+                         "déjà : le restant se règle à ta prochaine "
+                         "rencontre avec ta responsable.")
+            else:
+                _montant_decl = _montant_c
+                st.caption("🏛️ Vers la paroisse ou le diocèse, le versement "
+                           "se déclare TOTAL (" + _fr(_montant_c)
+                           + " FCFA) — le versement partiel ne concerne "
+                           "que la trésorerie de ton équipe.")
+        else:
+            _montant_decl = _montant_c
         _pc1, _pc2 = st.columns(2)
         with _pc1:
             if st.button("📮 Déclarer mon versement", key="cotis_decl_go_cible",
@@ -6187,7 +6257,7 @@ def _panneau_declaration_membre(membre):
                             destination=_dest_code)
                 else:
                     _ok_c = cotis_declaration_poser(
-                        _mid, _annee, "abonnement", _montant_c,
+                        _mid, _annee, "abonnement", int(_montant_decl),
                         mode_paiement=_mode_code, destination=_dest_code)
                 if st.session_state.get('cotis_decl_cible'):
                     del st.session_state['cotis_decl_cible']
@@ -6218,14 +6288,26 @@ def _panneau_declaration_membre(membre):
                             + _qui_c + " : une fois les accords posés, "
                             + _caisse + " confirmera.")
                     else:
+                        # v7.22.0 — LE MOT JUSTE : un versement partiel se
+                        # dit — le restant reste à régler, en toute clarté.
+                        _partiel_c = (_cible == "abonnement"
+                                      and int(_montant_decl) < int(_montant_c))
                         st.session_state['cotis_decl_flash'] = (
                             ("🕊️ Ta mensuelle est déclarée — ta trésorerie la "
                              "confirmera dans sa caisse (« 💰 Versement »), et "
                              "les mois déclarés se vendront à sa confirmation.")
                             if _cible == "mensuelle" else
-                            "🕊️ Ton abonnement est déclaré — ta trésorerie le "
-                            "confirmera dans sa caisse (« 💰 Versement ») ; le "
-                            "reçu numéroté naît à sa confirmation.")
+                            ("🕊️ Ton versement d'abonnement ("
+                             + _fr(_montant_decl) + " FCFA) est déclaré — ta "
+                             "trésorerie le confirmera dans sa caisse (« 💰 "
+                             "Versement ») ; le restant "
+                             + _fr(int(_montant_c) - int(_montant_decl))
+                             + " FCFA restera à régler, le reçu numéroté "
+                               "naît à sa confirmation."
+                             if _partiel_c else
+                             "🕊️ Ton abonnement est déclaré — ta trésorerie le "
+                             "confirmera dans sa caisse (« 💰 Versement ») ; le "
+                             "reçu numéroté naît à sa confirmation."))
                 else:
                     st.session_state['cotis_decl_flash'] = (
                         "La déclaration n'a pas pu être posée — réessaie.")
@@ -6253,7 +6335,14 @@ def _panneau_declaration_membre(membre):
             st.info("🕊️ Rien à régler — ton état est déjà à jour.")
             return
 
-    _tot_cibles = sum(int(_l[2] or 0) for _l in _cibles)
+    # v7.22.0 — LE RESTANT PARLE : une ligne partiellement versée se
+    # déclare de son restant (le montant de l'expédition moins ce qui est
+    # déjà confirmé).
+    _restants = {int(_l[0]): max(0, int(_l[2] or 0)
+                                 - (int(_l[17] or 0)
+                                    if len(_l) > 17 else 0))
+                 for _l in _cibles}
+    _tot_cibles = sum(_restants.values())
     st.success(
         "📮 Ta déclaration de versement — "
         + (f"{len(_cibles)} ligne(s) · {_fr(_tot_cibles)} FCFA"
@@ -6265,11 +6354,15 @@ def _panneau_declaration_membre(membre):
         _d_l = safe_date(_l[3])
         _d_txt = _d_l.strftime("%d/%m/%Y") if _d_l else (_l[3] or "—")
         _prec = str(_l[7] or "").strip() if len(_l) > 7 else ""
+        _rest_l = _restants[int(_l[0])]
         st.markdown(f"<span style='font-size:0.8rem; color:#5a5470;'>"
                     f"{_lbls_types.get(_l[1], _l[1])}"
                     + (f" — {_prec}" if _prec else "")
-                    + f" du {_d_txt} · {_fr(_l[2])} FCFA</span>",
-                    unsafe_allow_html=True)
+                    + f" du {_d_txt} · {_fr(_rest_l)} FCFA"
+                    + (f" (sur {_fr(_l[2] or 0)} — déjà versé "
+                       f"{_fr(int(_l[2] or 0) - _rest_l)})"
+                       if _rest_l < int(_l[2] or 0) else "")
+                    + "</span>", unsafe_allow_html=True)
     _mode_lbl = st.selectbox("Mode de paiement", list(_modes_lbls.values()),
                              key="cotis_decl_mode",
                              help="Comment ton versement est passé — "
@@ -6282,6 +6375,27 @@ def _panneau_declaration_membre(membre):
                                   "l'accord de ton responsable d'équipe puis "
                                   "celui du responsable de ta paroisse "
                                   "(Wave).")
+    # v7.22.0 — LA PRÉCISION DE LA MAISON : le versement PARTIEL ne
+    # concerne que la trésorerie de l'équipe, depuis ton espace personnel
+    # (une ligne à la fois). Vers la paroisse ou le diocèse — comme avec
+    # le « Tout régler » — le versement se déclare TOTAL.
+    _montant_decl_l = None
+    if _mono and _dest_codes[_dest_lbl] == "equipe" and len(_cibles) == 1:
+        _l_u = _cibles[0]
+        _rest_u = _restants[int(_l_u[0])]
+        _montant_decl_l = st.number_input(
+            "Montant que tu déclares avoir versé (FCFA)",
+            min_value=1, max_value=max(1, _rest_u),
+            value=max(1, _rest_u), step=500,
+            key="cotis_decl_mont_ligne",
+            help="Partiel ou total — un versement partiel compte déjà : "
+                 "le restant se règle à ta prochaine rencontre avec ta "
+                 "responsable.")
+    elif _mono and len(_cibles) == 1:
+        st.caption("🏛️ Vers la paroisse ou le diocèse, le versement se "
+                   "déclare TOTAL (" + _fr(_tot_cibles)
+                   + " FCFA) — le versement partiel ne concerne que la "
+                   "trésorerie de ton équipe.")
     _pc1, _pc2 = st.columns(2)
     with _pc1:
         if st.button("📮 Déclarer mon versement", key="cotis_decl_go",
@@ -6292,7 +6406,14 @@ def _panneau_declaration_membre(membre):
             _dest_code = _dest_codes[_dest_lbl]
             _ok_n = 0
             for _l in _cibles:
-                if cotis_div_declare(_l[0], _mode_code, destination=_dest_code):
+                _geste_l = None
+                if (_montant_decl_l is not None and len(_cibles) == 1
+                        and _dest_code == "equipe"
+                        and int(_l[0]) == int(_cibles[0][0])):
+                    _geste_l = int(_montant_decl_l)
+                if cotis_div_declare(_l[0], _mode_code,
+                                     destination=_dest_code,
+                                     montant=_geste_l):
                     _ok_n += 1
             if st.session_state.get('cotis_decl_id'):
                 del st.session_state['cotis_decl_id']
@@ -6324,11 +6445,22 @@ def _panneau_declaration_membre(membre):
                         + _qui_n + " : une fois les accords posés, "
                         + _caisse_n + " confirmera.")
                 else:
+                    # v7.22.0 — LE MOT JUSTE : un versement partiel se dit
+                    # — la ligne garde son restant, en toute clarté.
+                    _partiel_n = (_montant_decl_l is not None
+                                  and len(_cibles) == 1
+                                  and int(_montant_decl_l) < _tot_cibles)
                     st.session_state['cotis_decl_flash'] = (
-                        "🕊️ Ton versement est déclaré — ta responsable d'équipe "
-                        f"le confirmera dans sa caisse ({_ok_n} ligne{_plur}). "
-                        "La ligne porte ta déclaration dans « 💰 État de mes "
-                        "cotisations ».")
+                        "🕊️ Ton versement ("
+                        + (_fr(int(_montant_decl_l)) if _montant_decl_l
+                           else _fr(_tot_cibles))
+                        + " FCFA) est déclaré — ta responsable d'équipe le "
+                        f"confirmera dans sa caisse ({_ok_n} ligne{_plur}). "
+                        + ("Le restant de la ligne reste à régler — le "
+                           "membre le voit « ⏳ à régler »."
+                           if _partiel_n else
+                           "La ligne porte ta déclaration dans « 💰 État de "
+                           "mes cotisations »."))
             else:
                 st.session_state['cotis_decl_flash'] = (
                     "La déclaration n'a pas pu être posée — réessaie.")
