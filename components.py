@@ -3417,11 +3417,15 @@ def maison_versement(dest_code, titre, annee, paroisse_id=None,
                     if _l[0] == st.session_state[f'{key_prefix}_refus_id']),
                    None)
         if _dr:
+            # v7.22.0 — le montant déclaré voyage avec la ligne.
+            _decl_m_dr = ((int(_dr[13]) if (_dr[13] is not None)
+                           else int(_dr[1] or 0))
+                          if len(_dr) > 13 else int(_dr[1] or 0))
             st.warning(f"🕊️ Refuser la déclaration de {_dr[8]} {_dr[9]} "
                        f"({_dr[12] or '—'}) — "
                        f"{cotis_div_type_label(_dr[2]) or _dr[2]}"
                        + (f" — {_dr[4]}" if _dr[4] else "")
-                       + f" · {_fr(_dr[1])} FCFA) ? La ligne reprend son "
+                       + f" · {_fr(_decl_m_dr)} FCFA) ? La ligne reprend son "
                        "« ⏳ à régler » paisible — le membre peut déclarer "
                        "à nouveau.")
             _rc1, _rc2 = st.columns(2)
@@ -3479,6 +3483,12 @@ def maison_versement(dest_code, titre, annee, paroisse_id=None,
             _nom_r = f"{_l_r[8]} {_l_r[9]}"
             _cote_r = (f"{cotis_div_type_label(_l_r[2]) or _l_r[2]}"
                        + (f" — {_l_r[4]}" if _l_r[4] else ""))
+            # v7.22.0 — le montant déclaré se dit au mot juste (les
+            # déclarations vers cette maison restent TOTALES : le
+            # versement partiel ne concerne que la trésorerie de l'équipe).
+            _decl_m_r = ((int(_l_r[13]) if (_l_r[13] is not None)
+                          else int(_l_r[1] or 0))
+                         if len(_l_r) > 13 else int(_l_r[1] or 0))
             _modes_r = list(_modes_lbls.values())
             _dests_r = list(_dest_lbls.keys())
             _idx_mode_r = (list(_modes_lbls.values()).index(
@@ -3487,7 +3497,7 @@ def maison_versement(dest_code, titre, annee, paroisse_id=None,
             _idx_dest_r = (list(_dest_lbls.keys()).index(_lbl_maison_r)
                            if _lbl_maison_r in _dest_lbls else 0)
             st.info(f"🕊️ {_nom_r} ({_l_r[10] or '—'}) déclare avoir versé — "
-                    f"{_cote_r} · {_fr(_l_r[1])} FCFA du {_l_r[3] or '?'} "
+                    f"{_cote_r} · {_fr(_decl_m_r)} FCFA du {_l_r[3] or '?'} "
                     f"({_modes_lbls.get(_l_r[6] or '', _l_r[6] or '—')}). "
                     "Vérifie et confirme : le formulaire arrive prérempli "
                     "avec sa déclaration.")
