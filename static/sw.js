@@ -13,10 +13,12 @@
    dans sa poche — /app/static/livret_dizaine.html, la dizaine qui prie
    sans internet ni base lointaine. Réseau d'abord (les mises à jour
    passent), cache en repli (hors ligne, le livret s'ouvre quand même).
+   v7.24.0 — le livret vit AUSSI embarqué dans l'Espace de Prière
+   (?embarque=1 — même page, même mémoire du téléphone, même cache).
    ================================================================== */
 const ICONES = '/app/static/icon_espace_192.png';
 const LIVRET = '/app/static/livret_dizaine.html';
-const CACHE_LIVRET = 'livret-v7230';
+const CACHE_LIVRET = 'livret-v7240';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
