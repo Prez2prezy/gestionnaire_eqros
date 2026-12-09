@@ -197,7 +197,7 @@ from mysteres import get_mysteres_du_jour, COULEURS_TYPES, MYSTERES, get_mystere
 # v7.9.8 — UNE SEULE version pour TOUTE la vue : la carte d'accueil affichait
 # encore « v7.6 » (jamais suivie à chaque livraison) — désormais la carte et
 # le pied de page lisent la MÊME constante, mise à jour à chaque version.
-_VERSION_APPLI = "v7.23.0"
+_VERSION_APPLI = "v7.24.0"
 
 # v7.9.9 — la page Facebook du Mouvement / du diocèse : renseignée, l'icône
 # apparaît dans la barre de copyright du pied de page (même disposition que
@@ -3724,6 +3724,9 @@ def _render_dizaine_du_jour(numero_meditation=None, est_membre=False, matloc=Non
     if (not st.session_state.get("diz_ouvert")
             and (_eng_session or _lire_cookie_pdr("pdr_engagement") == _jour_eng
                  or carte_deja_vue(_cle_lecteur, "dizaine_engagement"))):
+        # v7.24.0 — le focus ne laisse pas une page vide derrière lui : la
+        # carte refermée renvoie le fidèle à son fil de l'actualité.
+        st.session_state.pop("diz_focus", None)
         return
 
     st.markdown("---")
@@ -3770,6 +3773,13 @@ def _render_dizaine_du_jour(numero_meditation=None, est_membre=False, matloc=Non
                     if saisie is not None and 1 <= int(saisie) <= 31:
                         st.session_state["diz_jrnais"] = int(saisie)
                         st.session_state.pop("diz_erreur", None)
+                        # v7.24.0 — LA PAGE RESSERRÉE (la suggestion 01 de la
+                        # maison) : la validation dépose le fidèle devant SON
+                        # registre — l'entête, le pack « 📿 Ta dizaine du
+                        # jour », le pied de page. Rien d'autre. Le fil de
+                        # l'actualité l'attend derrière « ← Retour au fil ».
+                        st.session_state["diz_focus"] = True
+                        st.rerun()
                     else:
                         st.session_state["diz_erreur"] = "Entrez d'abord votre jour de naissance (chiffre entre 1 et 31)."
             if st.session_state.get("diz_erreur"):
@@ -3837,6 +3847,11 @@ def _render_dizaine_du_jour(numero_meditation=None, est_membre=False, matloc=Non
         if st.button("📿 Égrener la dizaine", key="diz_commencer", width="stretch", type="primary"):
             st.session_state["diz_ouvert"] = True
             st.session_state["diz_page"] = 0
+            # v7.24.0 — LE LIVRET HORS-LIGNE VIT ICI (la suggestion 02 de la
+            # maison) : le clic « Égrener » ouvre le livret embarqué — la
+            # page autonome qui prie sans la base lointaine — dans le même
+            # onglet, entre l'entête et le pied de page.
+            st.session_state["diz_livret"] = True
             st.session_state.pop("flt_ouvert", None)  # v7.8 : un seul livre ouvert à la fois
             st.rerun()
         # v7.9.4 — AU RETOUR DE LA MÉDITATION : « J'ai honoré mon engagement
@@ -3865,10 +3880,53 @@ def _render_dizaine_du_jour(numero_meditation=None, est_membre=False, matloc=Non
                              key="diz_engagement", width="stretch"):
                     st.session_state[_cle_eng] = True
                     marquer_carte_vue(_cle_lecteur, "dizaine_engagement")
+                    # v7.24.0 — l'engagement honoré referme le focus avec la
+                    # carte : le fil de l'actualité revient aussitôt.
+                    st.session_state.pop("diz_focus", None)
                     st.rerun()
+        # v7.24.0 — « ← Retour au fil de l'actualité » (la suggestion 01) :
+        # la page resserrée se referme et le fil retrouve tout son monde.
+        if st.session_state.get("diz_focus"):
+            if st.button("← Retour au fil de l'actualité", key="diz_retour_fil",
+                         width="stretch"):
+                st.session_state.pop("diz_focus", None)
+                st.rerun()
         return
 
-    # ---------- LE LIVRE ----------
+    # ---------- LE LIVRET HORS-LIGNE EMBARQUÉ (v7.24.0, suggestion 02) ----------
+    # La demande de la maison : « ce qui se passe après le clic sur
+    # 📿 Ta dizaine du jour » — la page qui s'affiche se présente ainsi :
+    # l'entête, le livret hors-ligne et le pied de page, DANS LE MÊME
+    # ONGLET du fil de l'actualité. Le livret vit dans une iframe de même
+    # origine (static/…) : sa mémoire (localStorage) est celle du
+    # téléphone, et le pont remonte les journées par la même porte que le
+    # livret de poche. Il voyage PRÉ-RÉGLÉ (?num=…&embarque=1) : pas de
+    # saisie à refaire, la couverture est déjà couverte par le pack.
+    if st.session_state.get("diz_livret"):
+        _src = ("/app/static/livret_dizaine.html?num=" + str(int(num))
+                + "&embarque=1")
+        if est_membre and matloc:
+            _src += "&matloc=" + urllib.parse.quote(str(matloc))
+        elif st.session_state.get("diz_jrnais"):
+            _src += "&jrnais=" + str(int(st.session_state["diz_jrnais"]))
+        st.markdown(
+            '<div style="margin:10px 6px 4px 6px;">'
+            '<iframe src="' + _src + '" title="Le livret de la dizaine — hors-ligne" '
+            'style="width:100%; min-height:900px; height:900px; display:block;'
+            ' border:2px solid #FFD700; border-radius:15px; background:#0d1033;'
+            '"></iframe></div>', unsafe_allow_html=True)
+        st.caption("📖 Le livret prie ici sans la base lointaine : ses pages se "
+                   "tournent à l'instant. Ton pointage dort dans le téléphone — "
+                   "« 🔗 Remettre mes journées dans la chaîne » (le pont) le verse "
+                   "dans la chaîne, dans le même onglet.")
+        if st.button("✖ Fermer le livre", key="diz_fermer_livret", width="stretch"):
+            for _k in ("diz_ouvert", "diz_livret", "diz_page"):
+                st.session_state.pop(_k, None)
+            st.rerun()
+        return
+
+    # ---------- LE LIVRE (l'ancien, gardé en secours — une session ouverte
+    # avant la mise à jour finit sa lecture sans surprise) ----------
     pages = []
     for m in mysteres_jour:
         if m["id"] == 1:
@@ -7054,6 +7112,81 @@ def _pont_memoire_hors_ligne(membre):
     st.markdown(_html, unsafe_allow_html=True)
 
 
+def _pont_visiteur_hors_ligne():
+    """v7.24.0 — LE PONT DU VISITEUR : le livret hors-ligne embarqué des
+    visiteurs annonce ses journées priées (?jrnais=…&pont_jours=…) et la
+    chaîne les reçoit par la MÊME porte que les membres
+    (importer_dizaines_hors_ligne, est_membre=False — type='visiteur',
+    contrôle (jrnais, jour) : une journée ne se compte jamais deux fois).
+    Le mot doux se rend sous l'entête et survit au nettoyage de l'adresse
+    (la leçon v7.18.0 : posé en session, rendu au tour suivant)."""
+    # ---- 0) LE MOT DOUX QUI SURVIT — le nettoyage de l'adresse relance
+    # la page ; le mot rendu pendant le versement s'effacerait avant d'être
+    # lu. Posé en session au versement, rendu ICI au tour suivant.
+    _flash_pont = st.session_state.pop("pont_flash", None)
+    if _flash_pont:
+        try:
+            (st.success if _flash_pont[0] == "ok" else st.warning)(
+                _flash_pont[1])
+        except Exception:
+            pass
+    # ---- 1) REÇOIR : les journées annoncées par le livret du visiteur ----
+    _pj = st.query_params.get("pont_jours")
+    if isinstance(_pj, list):
+        _pj = _pj[0] if _pj else None
+    _jrn_brut = st.query_params.get("jrnais")
+    if isinstance(_jrn_brut, list):
+        _jrn_brut = _jrn_brut[0] if _jrn_brut else None
+    if not _pj or not _jrn_brut:
+        return
+    try:
+        _jrn = int(str(_jrn_brut).strip())
+    except (TypeError, ValueError):
+        return
+    if not (1 <= _jrn <= 31):
+        return
+    _jours = []
+    for _b in str(_pj).split(","):
+        _b = _b.strip()
+        try:
+            if date.fromisoformat(_b) <= date.today():
+                _jours.append(_b)
+        except ValueError:
+            continue
+    if _jours:
+        try:
+            _aj, _dj, _ig = importer_dizaines_hors_ligne(
+                jrnais=_jrn, est_membre=False, jours=_jours)
+            if _aj:
+                _mot_pont = (
+                    "🕊️ " + str(_aj)
+                    + (" journée" if _aj == 1 else " journées")
+                    + " priée(s) hors ligne "
+                    + ("vient de rejoindre" if _aj == 1 else "viennent de rejoindre")
+                    + " la chaîne de prière universelle — Merci pour ta fidélité ! 📿")
+                st.session_state["pont_flash"] = ("ok", _mot_pont)
+                st.success(_mot_pont)
+            elif _dj:
+                _phr = ("Ta journée priée hors ligne était déjà dans la chaîne"
+                        if _dj == 1 else
+                        "Tes " + str(_dj) + " journées priées hors ligne étaient "
+                        "déjà dans la chaîne")
+                _phr = _phr + " — rien n'a été recompté. 🕊️"
+                st.session_state["pont_flash"] = ("warn", _phr)
+                st.warning(_phr)
+        except Exception:
+            logger.warning("_pont_visiteur_hors_ligne : réception manquée")
+    # l'adresse s'allège — les paramètres ont vécu
+    try:
+        del st.query_params["pont_jours"]
+    except Exception:
+        pass
+    try:
+        del st.query_params["jrnais"]
+    except Exception:
+        pass
+
+
 def _bouton_retour_application(matloc=None):
     """v7.13.13 — LA SECONDE BERGE, le « retour dans l'application » posé par
     l'Espace : un bouton sous la carte mémoire. La route madizaine:// porte
@@ -7706,7 +7839,9 @@ def show_espace_membre(matloc_membre=None):
     # autre rubrique (Rosaire, Thème, Galerie, Archives, évènements…).
     # v7.13.11 — la page d'installation a pris sa retraite avec le
     # raccourci : plus aucune condition d'installation ici.
-    if not (st.session_state.get("diz_ouvert") or st.session_state.get("flt_ouvert")):
+    if not (st.session_state.get("diz_ouvert") or st.session_state.get("flt_ouvert")
+            or st.session_state.get("diz_focus")):
+        # v7.24.0 — le focus vit comme le livre ouvert : pas de carte vidéo.
         # v7.13.4 — la page visiteur (21 jours) reste épurée : pas de carte vidéo.
         _vis_q = st.query_params.get("vis")
         if isinstance(_vis_q, list):
@@ -7728,8 +7863,21 @@ def _corps_espace_membre(matloc_membre=None):
     # v7.8 — lien profond « Ouvrir le livret » (?flt=1&fa=&fm=) AVANT tout
     # affichage : il positionne la session et force un rerun propre.
     _traiter_lien_profond_livret()
+    # v7.24.0 — LE FOCUS DE LA DIZAINE (la suggestion 01 de la maison) vit
+    # comme un livre ouvert : l'entête, le pack « 📿 Ta dizaine du jour »,
+    # le pied de page — rien d'autre. Et il ne vit qu'à l'accueil : une
+    # navigation vers une autre rubrique le referme sans prévenir.
+    if st.session_state.get("diz_focus"):
+        try:
+            _rub_focus, _ = _lire_nav(RUBRIQUES_MEMBRE if matloc_membre
+                                      else RUBRIQUES_PUBLIC)
+            if _rub_focus != "🏠 Actualités":
+                st.session_state.pop("diz_focus", None)
+        except Exception:
+            pass
     livre_ouvert = (st.session_state.get("diz_ouvert", False)
-                    or st.session_state.get("flt_ouvert", False))
+                    or st.session_state.get("flt_ouvert", False)
+                    or bool(st.session_state.get("diz_focus")))
 
     _render_theme(compact=livre_ouvert)
 
@@ -7843,6 +7991,11 @@ def _corps_espace_membre(matloc_membre=None):
         _render_header(masquer_bandes=livre_ouvert,
                        rubriques=(None if livre_ouvert else RUBRIQUES_PUBLIC),
                        rub_act=rub, sub_act=sub, pid=pid_pub)
+        # v7.24.0 — LE PONT DU VISITEUR : le livret embarqué des visiteurs
+        # annonce ses journées priées par la même porte que les membres
+        # (?jrnais=…&pont_jours=…) — la chaîne compte le jour du visiteur
+        # sans jamais le compter deux fois.
+        _pont_visiteur_hors_ligne()
         # Accueil personnalisé si arrivée par QR paroissial signé
         _origine = st.session_state.get("paroisse_origine")
         if _origine:
