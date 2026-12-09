@@ -2048,7 +2048,10 @@ def injecter_icone_pwa(espace=False, matloc=None):
     lit plus rien dans le localStorage.
     (Le paramètre matloc reste accepté pour la compatibilité des appels ;
      il n'est plus nécessaire à rien.)"""
-    _ver_pwa = "71611"
+    # v7.23.0 — la version PWA suit : le service worker porte désormais le
+    # livret hors-ligne (réseau d'abord, cache en repli) — les téléphones
+    # doivent re-télécharger la nouvelle feuille, pas garder l'ancienne.
+    _ver_pwa = "72300"
 
     def _icon_data(nom_fichier):
         """v7.9.10 — l'icône lue sur le disque et INCORPORÉE en base64 :
@@ -2128,7 +2131,7 @@ def injecter_icone_pwa(espace=False, matloc=None):
         try { f = window.parent; } catch(e) { return; }
         if (!f || !f.navigator || !('serviceWorker' in f.navigator)) { return; }
         f.navigator.serviceWorker
-          .register('/app/static/sw.js?v=71611').catch(function(){ });
+          .register('/app/static/sw.js?v=72300').catch(function(){ });
       } catch(e) { }
     })();
     </script>
