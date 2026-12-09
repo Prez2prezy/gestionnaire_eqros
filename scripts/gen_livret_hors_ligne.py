@@ -29,7 +29,7 @@ import re
 from pathlib import Path
 
 DOSSIER_APP = Path(__file__).resolve().parents[1]
-VERSION = "v7.24.0"
+VERSION = "v7.24.1"
 
 # ── 1) LES MYSTÈRES ET LES COULEURS (mysteres.py, sans import) ────────
 _arbre_m = ast.parse((DOSSIER_APP / "mysteres.py").read_text(encoding="utf-8"))
@@ -153,15 +153,28 @@ const COULEURS = __COULEURS_JSON__;
 const PRIERES = __PRIERES_JSON__;
 const VERSION = "__VERSION__";
 
-/* ── L'ARRIVÉE DEPUIS L'APPLICATION (v7.24.0 — le livret embarqué) ──
+/* ── L'ARRIVÉE DEPUIS L'APPLICATION (v7.24.1 — l'incrustation) ──
    ?embarque=1 : la page vit dans l'Espace de Prière (iframe de même
                  origine) — son chrome se tait, le pont navigue l'onglet.
+   __PREGEL_LIVRET__ : v7.24.1 — incrusté dans l'Espace, la page ne
+                 demande PLUS son adresse (le sas du nuage retenait
+                 /app/static/… — boucles indéfinies) : l'application lit
+                 la page sur son disque, dépose les mêmes paramètres dans
+                 la fenêtre AVANT ce script, et l'incruste dans la sienne.
+                 L'adresse garde la parole quand elle parle (?num=…).
    ?num=N      : le numéro de méditation (1-20) posé par l'application —
                  pas de saisie à refaire, le livre s'ouvre tout seul.
    ?matloc=…   : le membre qui prie — le pont verse SES journées.
    ?jrnais=…   : le jour de naissance du visiteur — le pont verse LES
                  siennes (la même porte, côté public). */
 const _Q = new URLSearchParams(window.location.search);
+/* v7.24.1 — le pré-réglage incorporé : la fenêtre parle d'abord. */
+try {
+  const _PRE = window.__PREGEL_LIVRET__;
+  if (_PRE && typeof _PRE === "object") {
+    for (const _k in _PRE) { _Q.set(_k, _PRE[_k]); }
+  }
+} catch (_) { }
 const EMBARQUE = _Q.get("embarque") === "1";
 const PARAM_NUM = parseInt(_Q.get("num") || "", 10);
 const PARAM_MATLOC = (_Q.get("matloc") || "").trim();
