@@ -2764,6 +2764,56 @@ l'abonnement déclarables. »
   base de production n'est jamais touchée.
 - `_VERSION_APPLI = "v7.16.6"`.
 
+### 83. v7.24.0 — Le livret vit dans l'Espace : la page resserrée, l'égrenage embarqué, le pont du visiteur
+
+MOT DU USER : « À quel moment, le livret hors-ligne est-il actionné ? Si c'est lorsque l'on
+clique sur "📿 Ta dizaine du jour" alors ça ne fonctionne pas encore. Suggestions — 01. Je
+préconise qu'après avoir entré son jour de naissance et validé, la page qui suivra ne doit
+contenir que l'entête, le pack "📿 Ta dizaine du jour" et le pied de page. 02. Ce qui serait
+intéressant pour la communauté et les équipiers est ce qui se passe après le clic sur
+"📿 Ta dizaine du jour" : que la page qui s'affichera se présente ainsi — l'entête, le livret
+hors-ligne et le pied de page. À noter que ces différentes pages s'affichent toujours dans le
+même onglet du fil de l'actualité. » — La maison répond d'abord : en v7.23.0, le livret
+s'ouvrait par le bouton or du livret de poche (nouvel onglet) ; le clic sur « Ta dizaine du
+jour » ouvrait l'ancien livre, page lente de la base lointaine. La v7.24.0 branche le livret
+là où la maison le veut.
+
+- **LA PAGE RESSERRÉE (01)** — la validation du jour de naissance (✅) dépose le visiteur
+  devant SON registre : l'entête, le pack « 📿 Ta dizaine du jour » (le badge du jour,
+  l'intention de la chaîne, « 📿 Égrener la dizaine ») et le pied de page — rien d'autre.
+  « ← Retour au fil de l'actualité » referme la page resserrée ; une navigation vers une
+  autre rubrique la referme aussi ; l'engagement honoré la referme avec la carte ; la carte
+  vidéo se tait pendant le focus, comme pendant un livre ouvert.
+- **LE LIVRET EMBARQUÉ (02)** — « 📿 Égrener la dizaine » ouvre MAINTENANT le livret
+  hors-ligne LUI-MÊME (`static/livret_dizaine.html`), pour les visiteurs comme pour les
+  équipiers : une iframe de même origine posée entre l'entête et le pied de page, DANS LE
+  MÊME ONGLET du fil de l'actualité. Il voyage pré-réglé (`?num=…&embarque=1`) : pas de
+  saisie à refaire, le livre s'ouvre au premier feuillet ; son propre chrome se tait (le
+  site le porte) ; sa barre de pages coule dans le fil du texte ; il taille son cadre au
+  contenu et remonte l'écran à chaque page tournée — un seul défilement. L'ancien livre
+  reste en secours : une session ouverte avant la mise à jour finit sa lecture sans surprise.
+- **LE PONT DU VISITEUR** — le livret embarqué porte QUI prie dans son adresse :
+  `?matloc=…` (membre) ou `?jrnais=…` (visiteur). « 🔗 Remettre mes journées dans la
+  chaîne » navigue le MÊME onglet (la demande du fil) et la chaîne reçoit les journées à la
+  bonne porte — `importer_dizaines_hors_ligne`, `type='visiteur'`, contrôle (jrnais, jour) :
+  jamais deux fois la même journée. Le mot doux survit au nettoyage de l'adresse (la leçon
+  v7.18.0), rendu au tour suivant sous l'entête.
+- **UNE SEULE MÉMOIRE DU TÉLÉPHONE** — la page embarquée est la MÊME page que le livret de
+  poche (même origine, même localStorage) : ce qui est prié dans l'Espace est déjà dans le
+  livret de poche, et réciproquement. Le service worker avance (cache `livret-v7240`,
+  `sw.js?v=72400`) ; hors ligne comme embarquée, la règle du jour reste éprouvée contre le
+  moteur Python (36 540 cas, 0 écart).
+- **Banc d'épreuve** — `scripts/test_v7240.py` (63 vérifications : la page resserrée, le
+  livret embarqué et ses paramètres, le pont du visiteur éprouvé sur base neuve — deux
+  journées neuves, zéro recompte, demain refusé —, les deux moteurs d'accord, le service
+  worker, le bouton or du livret de poche toujours en place). Le banc v7.23.0 passe en
+  lecture souple de la version. Régressions repassées : v7.23.0 (42 ✅), v7.22.0 (54 ✅),
+  v7.21.6 (30 ✅), v7.19.0 (86 ✅) + sa vue (24 ✅), les imports (14/14). La page embarquée
+  a vécu dans un vrai navigateur : cadre taillé au contenu, entête et pied du site aux
+  places, pages tournées à l'instant.
+- `_VERSION_APPLI = "v7.24.0"` · `VERSION = "v7.24.0"` (générateur + livret) ·
+  `_ver_pwa = "72400"`.
+
 ### 82. v7.23.0 — Le registre dit son membre, la validation se dit au fil, et la dizaine prie hors ligne
 
 MOT DU USER : « Les deux précisions sont appliquées — 01 : le versement partiel ne vit que chez
