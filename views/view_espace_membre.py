@@ -197,7 +197,7 @@ from mysteres import get_mysteres_du_jour, COULEURS_TYPES, MYSTERES, get_mystere
 # v7.9.8 — UNE SEULE version pour TOUTE la vue : la carte d'accueil affichait
 # encore « v7.6 » (jamais suivie à chaque livraison) — désormais la carte et
 # le pied de page lisent la MÊME constante, mise à jour à chaque version.
-_VERSION_APPLI = "v7.22.0"
+_VERSION_APPLI = "v7.23.0"
 
 # v7.9.9 — la page Facebook du Mouvement / du diocèse : renseignée, l'icône
 # apparaît dans la barre de copyright du pied de page (même disposition que
@@ -5562,7 +5562,10 @@ def _etat_cotisations_membre(membre, _du=None):
     La ligne en attente garde son vert « ⏳ à régler » ; le « Total dû à
     ce jour » garde ses trois dettes (mensuelle écoulée, abonnement,
     autres catégories vivantes). Pas de reçu numéroté ici pour le
-    registre : le reçu reste réservé à l'abonnement annuel."""
+    registre : le reçu reste réservé à l'abonnement annuel.
+    v7.23.0 — LE REGISTRE DIT À QUI IL APPARTIENT : l'identité du membre
+    (nom, MatLoc, équipe, paroisse) campe en tête du registre — la page
+    ne peut plus être confondue avec celle d'un autre."""
     if not membre:
         return
     _mid = membre[0]
@@ -5587,6 +5590,26 @@ def _etat_cotisations_membre(membre, _du=None):
 
     st.caption(f"Année pastorale {_annee} - {_annee + 1} — noté par ta "
                "responsable d'équipe")
+    # v7.23.0 — LE REGISTRE DIT À QUI IL APPARTIENT (l'observation 01 de
+    # la maison) : aucun élément ne distinguait le registre d'un membre
+    # d'un autre. L'identité campe en tête — nom, MatLoc, équipe,
+    # paroisse — et le « Tout régler » se lit pour ce qu'il est : le
+    # geste de CE membre, jamais celui de l'équipe.
+    _nom_etat = ((membre[1] or "") + " " + (membre[2] or "")).strip() or "Membre"
+    _mat_etat = str(membre[3] or "").strip()
+    _seg_etat = []
+    if membre[8]:
+        _seg_etat.append("👥 Équipe : <b>" + html.escape(str(membre[8])) + "</b>")
+    if membre[9]:
+        _seg_etat.append("🏘️ Paroisse : <b>" + html.escape(str(membre[9])) + "</b>")
+    _seg_txt = (" · " + " · ".join(_seg_etat)) if _seg_etat else ""
+    st.markdown(
+        '<div style="background:linear-gradient(135deg,#ede7f6 0%,#e8eaf6 100%);'
+        ' border:1px solid #b39ddb; border-radius:10px; padding:8px 12px;'
+        ' margin-top:4px; font-size:0.9rem; color:#311b92; line-height:1.6;">'
+        '👤 <b>' + html.escape(_nom_etat) + '</b>'
+        + (f' · 🏷️ MatLoc <code>{html.escape(_mat_etat)}</code>' if _mat_etat else '')
+        + _seg_txt + '</div>', unsafe_allow_html=True)
     if not _etat["lignes"]:
         st.info("🕊️ Rien de noté pour l'instant — ta responsable d'équipe "
                 "ouvrira ton registre dès ta première cotisation (mensuelle, "
@@ -5891,8 +5914,10 @@ def _etat_cotisations_membre(membre, _du=None):
     if _dues:
         if st.button("💰 Tout régler", key="cotis_decl_tous_btn",
                      help="Tu as tout versé d'un coup (espèces, une Wave) ? "
-                          "Déclare-le : ta responsable d'équipe confirme "
-                          "chaque ligne dans sa caisse."):
+                          "Déclare-le — SEULEMENT tes propres lignes : ton "
+                          "geste ne touche jamais le dû d'un autre membre. "
+                          "Ta responsable d'équipe confirme chaque ligne "
+                          "dans sa caisse."):
             st.session_state['cotis_decl_tous'] = True
             st.rerun()
 
@@ -6094,6 +6119,103 @@ def _etat_cotisations_membre(membre, _du=None):
                        "trésorerie, dans le registre de l'année d'origine "
                        f"({_annee - 1} - {_annee}) — ils ne pèsent pas sur "
                        "l'année en cours.")
+
+
+def _cotis_regles_fil(membre):
+    """v7.23.0 — LA NOTIFICATION DE VALIDATION AU FIL DE L'ACTUALITÉ
+    (l'harmonisation demandée, observation 03) : la validation d'un
+    paiement se voyait dans « 💰 État de mes cotisations » (✅ Réglés —
+    les dernières 24 heures, fenêtre de trois jours), mais le fil lui
+    même ne disait rien de la durée — rien de la validation. ICI, la MÊME
+    notification campe sur le fil, MÊME TITRE, MÊME FENÊTRE : ce qui
+    vient d'être confirmé reste trois jours sous les yeux aux deux
+    endroits, puis se tait. Silencieuse quand il n'y a rien de frais —
+    le fil allégé garde sa paix. Lecture pure : jamais d'écriture."""
+    if not membre:
+        return
+    _mid_f = membre[0]
+    _annee_f = get_periode_pastorale()[0]
+    try:
+        _etat_f = cotis_div_etat(_mid_f, _annee_f)
+        _du_f = cotis_div_total_du(_mid_f, _annee_f)
+    except Exception:
+        return
+    _modes_f = {"especes": "💵 Espèces", "wave": "🌊 Wave",
+                "orange_money": "📱 Orange Money", "mtn_momo": "🟡 MTN MoMo",
+                "autre": "💳 Autre"}
+    _lim_f = datetime.now() - timedelta(hours=72)
+    _frais = []
+    for _l_f in _etat_f["lignes"]:
+        _rg = _l_f[8] if len(_l_f) > 8 else None
+        if not _rg:
+            continue
+        try:
+            if datetime.fromisoformat(str(_rg)) >= _lim_f:
+                _frais.append(_l_f)
+        except Exception:
+            pass
+    _ab_f = None
+    _part_f = False
+    _r_ab_f = _du_f.get("abonnement_recu")
+    if _r_ab_f:
+        _inst_f = _r_ab_f.get("cree_le") or _r_ab_f.get("date") or ""
+        try:
+            _ab_frais = datetime.fromisoformat(str(_inst_f)) >= _lim_f
+        except Exception:
+            try:
+                _ab_frais = (safe_date(str(_inst_f)[:10])
+                             >= (date.today() - timedelta(days=3)))
+            except Exception:
+                _ab_frais = False
+        if _ab_frais:
+            _ab_f = _r_ab_f
+            _part_f = ((not _du_f["abonnement_paye"])
+                       and int(_du_f.get("abonnement_verse") or 0) > 0)
+    if not _frais and not _ab_f:
+        return
+    # v7.23.0 — la bande se rend en UN SEUL bloc HTML (les divs ouverts
+    # dans un appel st.markdown se referment au suivant — la boîte verte
+    # doit porter ses lignes, pas s'ouvrir à vide).
+    _bloc_f = [
+        '<div style="background:linear-gradient(135deg,#e8f5e9 0%,#f1f8e9 100%);'
+        ' border:1px solid #a5d6a7; border-radius:12px; padding:10px 14px;'
+        ' margin:6px 10px;">'
+        '<div style="color:#1b5e20; font-weight:bold; font-size:0.95rem;">'
+        '✅ Réglés — les dernières 24 heures</div>']
+    for _l_f in _frais[:3]:
+        _d_f = safe_date(_l_f[3])
+        _d_txt = _d_f.strftime("%d/%m/%Y") if _d_f else (_l_f[3] or "—")
+        _dest_f = (cotis_destination_label(_l_f[9])
+                   if (len(_l_f) > 9 and _l_f[9]) else None)
+        _seg_d = f" · {_dest_f}" if _dest_f else ""
+        _bloc_f.append(
+            f"<div style='font-size:0.8rem; color:#1b5e20; margin-top:3px;'>"
+            f"{_d_txt} · {_fr_cotis_fil(_l_f[2])} FCFA · "
+            f"{_modes_f.get(_l_f[4] or '', _l_f[4] or '—')}"
+            f"{_seg_d} ✅</div>")
+    if _ab_f:
+        _d_p_f = safe_date(_ab_f["date"])
+        _d_ab = _d_p_f.strftime("%d/%m/%Y") if _d_p_f else (_ab_f["date"] or "—")
+        _seg_ab = (" · versement partiel" if _part_f else "")
+        _num_f = _ab_f.get("numero")
+        _bloc_f.append(
+            f"<div style='font-size:0.8rem; color:#1b5e20; margin-top:3px;'>"
+            f"📅 {_d_ab} · {_fr_cotis_fil(_ab_f['montant'])} FCFA"
+            + _seg_ab
+            + (f" · reçu {_num_f}" if _num_f else "")
+            + (" 🟡</div>" if _part_f else " ✅</div>"))
+    _bloc_f.append(
+        '<div style="font-size:0.75rem; color:#2e7d32; margin-top:6px;">'
+        "🕊️ Ce qui vient d'être confirmé reste trois jours sous les yeux "
+        "— la même fenêtre que dans l'encart cotisations.</div></div>")
+    st.markdown("".join(_bloc_f), unsafe_allow_html=True)
+    if len(_frais) > 3:
+        st.caption(f"🕊️ Et {len(_frais) - 3} autre(s) dans l'encart « 💰 État "
+                   "de mes cotisations ».")
+
+
+def _fr_cotis_fil(_n):
+    return f"{int(_n or 0):,}".replace(",", " ")
 
 
 def _panneau_declaration_membre(membre):
@@ -7979,6 +8101,12 @@ def _corps_espace_membre(matloc_membre=None):
         # trésorerie confirme dans « 💰 Versement ».
         _panneau_declaration_membre(membre)
 
+        # v7.23.0 — LA NOTIFICATION AU FIL (l'harmonisation demandée,
+        # observation 03) : la validation d'un paiement se dit aussi ICI,
+        # même titre, même fenêtre de trois jours que dans l'encart — le
+        # membre la voit sans ouvrir l'encart.
+        _cotis_regles_fil(membre)
+
     # v7.7.2 — le badge de bienvenue n'apparaît QUE sur l'accueil
     if rub == "🏠 Actualités":
         st.markdown('<div style="background:linear-gradient(135deg,#f3e5f5 0%,#e8eaf6 100%); padding:20px; border-radius:15px; text-align:center; margin:6px 10px; box-shadow:0 4px 12px rgba(0,0,0,0.35); border:1px solid #d1c4e9;">'
@@ -8100,6 +8228,23 @@ def _corps_espace_membre(matloc_membre=None):
         # v7.12.0 — la carte des rappels (calendrier + notification) sous la
         # dizaine du jour : le membre arme son téléphone une fois pour tout.
         _carte_rappels_dizaine(est_membre=True, matloc=membre[3])
+        # v7.23.0 — LE LIVRET HORS-LIGNE (l'observation 04 de la maison) :
+        # la dizaine vit aussi SANS internet — une page autonome gardée
+        # par le service worker, qui ne va plus chercher la base
+        # lointaine ; les journées priées remontent par le pont
+        # (?pont_jours=…), comme l'application du téléphone.
+        st.markdown(
+            '<div style="text-align:center; margin:2px 10px 4px 10px;">'
+            '<a href="/app/static/livret_dizaine.html" target="_blank" '
+            'style="display:inline-block; background:linear-gradient(135deg,#1A237E 0%,#283593 100%);'
+            ' color:#FFD700; font-weight:bold; padding:10px 22px; border-radius:12px;'
+            ' text-decoration:none; border:2px solid #FFD700; font-size:0.95rem;">'
+            '📖 Le livret hors-ligne — prier sans internet</a></div>',
+            unsafe_allow_html=True)
+        st.caption("📥 Une fois ouverte, la page se garde dans le téléphone "
+                   "(même sans réseau, même sans la base lointaine). Tes "
+                   "journées priées remontent dans la chaîne par le lien du "
+                   "livret — le pont de la mémoire.")
         _lien_theme_m = ("?espace=1&matloc=" + str(matloc_membre)
                          + (f"&p={pid_m}" if pid_m else "") + "&nav=1&r=1")
         _render_fil_actualites(pid=pid_m, lien_theme=_lien_theme_m,
