@@ -2764,6 +2764,54 @@ l'abonnement déclarables. »
   base de production n'est jamais touchée.
 - `_VERSION_APPLI = "v7.16.6"`.
 
+### 82. v7.23.0 — Le registre dit son membre, la validation se dit au fil, et la dizaine prie hors ligne
+
+MOT DU USER : « Les deux précisions sont appliquées — 01 : le versement partiel ne vit que chez
+l'équipe ; 02 : toutes les cotisations du membre. Observations et Suggestions : 01. Aucun élément
+dans la page "💰 État de mes cotisations" ne permet de différencier tel membre d'un autre.
+02. Est-ce à cause du point précédent, "Tout régler" le dû d'un membre entraîne "Tout régler" de
+tous les membres de l'équipe ? 03. La notification de la validation d'un paiement a une durée de
+24h dans "💰 État de mes cotisations". Cette durée est inconnue dans le fil de l'actualité.
+À harmoniser avec l'autre. 04. De façon générale, il y a une lenteur dans le rechargement d'une
+page web mais elle est encore plus perceptible lorsque l'on égrène le livret de "📿 Ta dizaine
+du jour". N'est-il pas possible de l'avoir comme un livret en hors-ligne ? Plus besoin d'aller
+chercher dans une base de données "lointaine". » — La maison confirme d'abord les deux
+précisions de la v7.22.0, éprouvées chez elle, puis ouvre quatre chantiers.
+
+- **LE REGISTRE DIT À QUI IL APPARTIENT (01)** — « 💰 État de mes cotisations » porte son
+  identité en tête : nom, MatLoc, équipe, paroisse. La page ne peut plus être confondue avec
+  celle d'un autre, et le « 💰 Tout régler » se lit pour ce qu'il est.
+- **LE « TOUT RÉGLER » ÉTAIT DÉJÀ PERSONNEL (02)** — le code le prouve : le panneau ne cible
+  que `_dues_expeditions_membre(cotis_div_lignes(_mid, _annee))` — le membre connecté, lui
+  seul ; les cinq lignes « Versements en attente » de la caisse sont cinq membres qui ont
+  chacun déclaré le leur (la caisse, elle, doit voir les déclarations de tous — c'est son
+  office). L'aide du bouton le dit maintenant au mot (« SEULEMENT tes propres lignes : ton
+  geste ne touche jamais le dû d'un autre membre »), et l'identité en tête referme la question.
+- **LA NOTIFICATION HARMONISÉE (03)** — la validation d'un paiement campe MAINTENANT AUSSI
+  sur le fil de l'actualité : même titre (« ✅ Réglés — les dernières 24 heures »), même
+  fenêtre de trois jours que dans l'encart (`_cotis_regles_fil` — lecture pure, muette quand
+  rien n'est frais, le fil allégé garde sa paix). La durée se dit aux deux endroits au mot
+  juste.
+- **LE LIVRET HORS-LIGNE (04)** — `static/livret_dizaine.html` : une page AUTONOME (HTML +
+  CSS + JavaScript, aucun appel réseau, aucune base lointaine) qui porte les 20 mystères de
+  `mysteres.py` et les prières de la vue (introductions, Notre Père, grains et clausules,
+  Gloria, Salve Regina), avec la règle du jour réécrite en JavaScript — ÉPROUVÉE contre le
+  moteur Python sur 36 540 cas (chaque numéro × chaque journée de 2024 à 2028, les
+  28-29 février compris : 0 écart). Le service worker la garde dans le téléphone (réseau
+  d'abord, cache en repli — `sw.js?v=72300`) ; le bouton or de l'accueil (« 📖 Le livret
+  hors-ligne — prier sans internet ») l'ouvre. Elle fait tourner ses pages dans les deux
+  sens — l'application, elle, ne recule jamais —, marque la journée priée dans la mémoire
+  du téléphone et la remet dans la chaîne par le pont de la mémoire
+  (`/?espace=1&pont_jours=…`), la même porte que l'application du téléphone ; la chaîne ne
+  compte jamais deux fois la même journée. Le générateur (`scripts/gen_livret_hors_ligne.py`)
+  lit les mêmes sources que l'application — le livret ne peut pas dire autre chose qu'elle.
+- **Banc d'épreuve** — `scripts/test_v7230.py` (40 vérifications : l'identité en tête, le
+  « Tout régler » strictement personnel, la notification harmonisée au fil, le livret entier
+  et ses deux moteurs d'accord, le service worker, la version PWA). Régressions repassées :
+  v7.22.0 (54 ✅), v7.21.6 (30 ✅), v7.19.0 (86 ✅) + sa vue (24 ✅), les imports (14/14).
+  La base de production n'est jamais touchée.
+- `_VERSION_APPLI = "v7.23.0"`.
+
 ### 81. v7.22.0 — Le versement partiel pour TOUTES les cotisations, vers l'équipe seule
 
 MOT DU USER : « 01. Les versements partiels ou totaux ne concernent que le membre à la
