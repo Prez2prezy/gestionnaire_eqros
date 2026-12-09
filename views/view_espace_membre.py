@@ -1,5 +1,17 @@
 # ====================================================================
 # view_espace_membre.py — VERSION 7.8.11 (mise en page du feuillet)
+# v7.24.1 : LE LIVRET INCRUSTÉ — chez l'hébergeur, les adresses
+#   /app/static/… sont retenues par le sas d'entrée du nuage : le Cloud
+#   renvoie chaque demande vers sa page de connexion (HTTP 303 observé le
+#   9 décembre 2026) — l'iframe du livret, l'adresse directe du livret de
+#   poche, tout tourne sans fin (« boucles indéfinies » de la maison).
+#   Désormais le livret ne demande PLUS son adresse : l'application lit
+#   SA page static/livret_dizaine.html sur son propre disque, dépose le
+#   pré-réglage (num, embarque, matloc/jrnais) dans
+#   window.__PREGEL_LIVRET__ et l'incruste dans la page même du fil
+#   (st.iframe, même origine, cadre taillé au contenu). La mémoire du
+#   téléphone (localStorage) et le pont (?pont_jours=…) restent au même
+#   endroit ; le livre intérieur prend le relais si la page manque.
 # v7.21.5 : LA VITRINE NE RESTE JAMAIS VIDE (dossier « Feuillet N°3 invisible »)
 #   Le feuillet validé en FIN de mois (ex. N°3 de novembre, validé par le
 #   diocèse le 5 décembre) était relégué aux seules archives dès que le
@@ -103,6 +115,7 @@ import re
 import html
 import unicodedata
 import base64
+import sys
 import urllib.parse
 import json
 import streamlit as st
@@ -197,7 +210,7 @@ from mysteres import get_mysteres_du_jour, COULEURS_TYPES, MYSTERES, get_mystere
 # v7.9.8 — UNE SEULE version pour TOUTE la vue : la carte d'accueil affichait
 # encore « v7.6 » (jamais suivie à chaque livraison) — désormais la carte et
 # le pied de page lisent la MÊME constante, mise à jour à chaque version.
-_VERSION_APPLI = "v7.24.0"
+_VERSION_APPLI = "v7.24.1"
 
 # v7.9.9 — la page Facebook du Mouvement / du diocèse : renseignée, l'icône
 # apparaît dans la barre de copyright du pied de page (même disposition que
@@ -3697,6 +3710,105 @@ def _rendre_page_merci(est_membre=False, matloc=None):
         unsafe_allow_html=True)
 
 
+# ─── v7.24.1 — LE LIVRET INCRUSTÉ (trois gestes, zéro adresse demandée) ──
+# Chez l'hébergeur, le sas du nuage retient les adresses /app/static/…
+# (redirection vers sa page de connexion — les « boucles indéfinies »).
+# Le remède : le livret ne voyage plus par une adresse — l'application
+# le lit sur son propre disque et l'incruste dans la page du fil.
+
+
+def _chemin_livret_hors_ligne():
+    """Le chemin du livret sur le disque (v7.24.1).
+
+    Trois portes, la première qui s'ouvre gagne :
+      1. à côté du script principal (app.py) — le dépôt de l'hébergeur
+         (racine) comme le kit lancé dans son dossier ;
+      2. depuis le dossier courant ;
+      3. à côté de CE fichier (views/…) — le paquet.
+    Rend None si aucune porte ne s'ouvre : le livre intérieur prend alors
+    le relais — jamais de page vide, jamais de boucle."""
+    _candidats = []
+    try:
+        _principal = sys.modules.get("__main__")
+        _fichier = getattr(_principal, "__file__", None)
+        if _fichier:
+            _candidats.append(os.path.join(
+                os.path.dirname(os.path.abspath(_fichier)),
+                "static", "livret_dizaine.html"))
+    except Exception:
+        pass
+    _candidats.append(os.path.join(
+        os.getcwd(), "static", "livret_dizaine.html"))
+    try:
+        _candidats.append(os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            "static", "livret_dizaine.html"))
+    except Exception:
+        pass
+    for _chemin in _candidats:
+        try:
+            if os.path.isfile(_chemin):
+                return _chemin
+        except Exception:
+            pass
+    return None
+
+
+def _livret_html_embarque(num, matloc=None, jrnais=None):
+    """La page du livret, lue sur le disque et pré-réglée (v7.24.1).
+
+    Le pré-réglage (numéro de méditation, mode embarqué, matloc du membre
+    ou jrnais du visiteur) est déposé dans window.__PREGEL_LIVRET__, juste
+    après <body> : la page du livret le lit AVANT son propre script (le
+    livret dit v7.24.1) — l'adresse n'a plus rien à porter. Rend None si
+    la page manque au disque."""
+    _chemin = _chemin_livret_hors_ligne()
+    if not _chemin:
+        return None
+    try:
+        with open(_chemin, "r", encoding="utf-8") as _f:
+            _src = _f.read()
+    except Exception:
+        return None
+    _pregel = {"num": int(num), "embarque": 1}
+    if matloc:
+        _pregel["matloc"] = str(matloc)
+    elif jrnais:
+        try:
+            _pregel["jrnais"] = int(jrnais)
+        except (TypeError, ValueError):
+            pass
+    _injection = ('<script>window.__PREGEL_LIVRET__ = '
+                  + json.dumps(_pregel, ensure_ascii=True) + ';</script>')
+    if re.search(r"<body[^>]*>", _src):
+        # Le remplacement passe par une fonction : aucune interprétation
+        # des barres obliques du pré-réglage (matloc quelconque).
+        _src = re.sub(r"<body([^>]*)>",
+                      lambda _m: _m.group(0) + _injection, _src, count=1)
+    else:
+        _src = _injection + _src
+    return _src
+
+
+def _livret_iframe(_html):
+    """Incruste la page du livret dans celle du fil (v7.24.1).
+
+    st.iframe (Streamlit 1.66+) pose une iframe de même origine dont le
+    cadre se taille au contenu (height="content") — JavaScript et accès
+    à la page exprès promis par l'API : le livret tourne son moteur, se
+    taille son cadre et pose son pont. Rend True quand le rendu est
+    parti ; False sinon (l'appelant prend le repli vétuste)."""
+    _st_iframe = getattr(st, "iframe", None)
+    if _st_iframe is None:
+        return False
+    try:
+        _st_iframe(_html, height="content",
+                   alt="Le livret de la dizaine — hors-ligne")
+        return True
+    except Exception:
+        return False
+
+
 def _render_dizaine_du_jour(numero_meditation=None, est_membre=False, matloc=None,
                             nom_membre=None, equipe_id=None, paroisse_id=None):
     """La dizaine du jour — UNIQUEMENT sur l'Accueil. Livre = page autonome."""
@@ -3893,37 +4005,44 @@ def _render_dizaine_du_jour(numero_meditation=None, est_membre=False, matloc=Non
                 st.rerun()
         return
 
-    # ---------- LE LIVRET HORS-LIGNE EMBARQUÉ (v7.24.0, suggestion 02) ----------
+    # ---------- LE LIVRET HORS-LIGNE EMBARQUÉ (v7.24.1, suggestion 02) ----------
     # La demande de la maison : « ce qui se passe après le clic sur
     # 📿 Ta dizaine du jour » — la page qui s'affiche se présente ainsi :
     # l'entête, le livret hors-ligne et le pied de page, DANS LE MÊME
-    # ONGLET du fil de l'actualité. Le livret vit dans une iframe de même
-    # origine (static/…) : sa mémoire (localStorage) est celle du
-    # téléphone, et le pont remonte les journées par la même porte que le
-    # livret de poche. Il voyage PRÉ-RÉGLÉ (?num=…&embarque=1) : pas de
-    # saisie à refaire, la couverture est déjà couverte par le pack.
+    # ONGLET du fil de l'actualité.
+    # v7.24.1 — L'INCRUSTATION : chez l'hébergeur, le sas du nuage retenait
+    # l'adresse /app/static/livret_dizaine.html (redirection vers sa page
+    # de connexion — les « boucles indéfinies » observées le 9 décembre).
+    # Le livret ne demande PLUS son adresse : l'application lit SA page
+    # (static/livret_dizaine.html) sur son propre disque, dépose le
+    # pré-réglage dans window.__PREGEL_LIVRET__ et l'incruste dans la page
+    # même du fil (st.iframe, même origine, cadre taillé au contenu). La
+    # mémoire du téléphone (localStorage) et le pont (?pont_jours=…)
+    # restent au même endroit ; le livre intérieur prend le relais si la
+    # page manque au disque — jamais de cadre qui tourne dans le vide.
     if st.session_state.get("diz_livret"):
-        _src = ("/app/static/livret_dizaine.html?num=" + str(int(num))
-                + "&embarque=1")
-        if est_membre and matloc:
-            _src += "&matloc=" + urllib.parse.quote(str(matloc))
-        elif st.session_state.get("diz_jrnais"):
-            _src += "&jrnais=" + str(int(st.session_state["diz_jrnais"]))
-        st.markdown(
-            '<div style="margin:10px 6px 4px 6px;">'
-            '<iframe src="' + _src + '" title="Le livret de la dizaine — hors-ligne" '
-            'style="width:100%; min-height:900px; height:900px; display:block;'
-            ' border:2px solid #FFD700; border-radius:15px; background:#0d1033;'
-            '"></iframe></div>', unsafe_allow_html=True)
-        st.caption("📖 Le livret prie ici sans la base lointaine : ses pages se "
-                   "tournent à l'instant. Ton pointage dort dans le téléphone — "
-                   "« 🔗 Remettre mes journées dans la chaîne » (le pont) le verse "
-                   "dans la chaîne, dans le même onglet.")
-        if st.button("✖ Fermer le livre", key="diz_fermer_livret", width="stretch"):
-            for _k in ("diz_ouvert", "diz_livret", "diz_page"):
-                st.session_state.pop(_k, None)
-            st.rerun()
-        return
+        _html = _livret_html_embarque(
+            num,
+            matloc=(matloc if est_membre else None),
+            jrnais=(st.session_state.get("diz_jrnais") if not est_membre else None))
+        if _html:
+            if not _livret_iframe(_html):
+                _comp_html(_html, height=1200)
+            st.caption("📖 Le livret prie ici sans la base lointaine : ses pages se "
+                       "tournent à l'instant. Ton pointage dort dans le téléphone — "
+                       "« 🔗 Remettre mes journées dans la chaîne » (le pont) le verse "
+                       "dans la chaîne, dans le même onglet.")
+            if st.button("✖ Fermer le livre", key="diz_fermer_livret", width="stretch"):
+                for _k in ("diz_ouvert", "diz_livret", "diz_page"):
+                    st.session_state.pop(_k, None)
+                st.rerun()
+            return
+        # v7.24.1 — la page du livret manque au disque (versement incomplet
+        # chez l'hébergeur) : le livre intérieur prend le relais, la page
+        # ne reste jamais vide et rien ne tourne dans le vide.
+        st.session_state.pop("diz_livret", None)
+        st.caption("📴 Le livret hors-ligne est introuvable chez l'hébergeur — "
+                   "le livre intérieur prend le relais.")
 
     # ---------- LE LIVRE (l'ancien, gardé en secours — une session ouverte
     # avant la mise à jour finit sa lecture sans surprise) ----------
@@ -8397,7 +8516,9 @@ def _corps_espace_membre(matloc_membre=None):
         st.caption("📥 Une fois ouverte, la page se garde dans le téléphone "
                    "(même sans réseau, même sans la base lointaine). Tes "
                    "journées priées remontent dans la chaîne par le lien du "
-                   "livret — le pont de la mémoire.")
+                   "livret — le pont de la mémoire. Si la page tourne en "
+                   "boucle chez l'hébergeur (sas du nuage), le livret prie "
+                   "déjà dans l'Espace : bouton « 📿 Égrener la dizaine ».")
         _lien_theme_m = ("?espace=1&matloc=" + str(matloc_membre)
                          + (f"&p={pid_m}" if pid_m else "") + "&nav=1&r=1")
         _render_fil_actualites(pid=pid_m, lien_theme=_lien_theme_m,
