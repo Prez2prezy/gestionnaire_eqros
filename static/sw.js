@@ -5,23 +5,51 @@
    (06h00 · 12h00 · 18h00 · 21h00) frappe, il montre la notification
    « 📿 Ta dizaine du jour t'attend » — même si l'application est
    fermée. Un tap sur la notification ouvre l'Espace de Prière.
-   v7.12.2 — LE PASSEUR : il écoute aussi chaque demande (fetch) et la
-   laisse passer telle quelle vers le réseau. L'application reste
-   exactement la même — mais le téléphone qui regarde la page
-   d'installation la déclare désormais « vraie application poseable » :
-   le menu ⋮ propose « Installer l'application » et le raccourci posé
-   porte le bon visage, ouvre plein écran et se souvient du fidèle.
+   v7.13.11 — LE RACCOURCI PREND SA RETRAITE : la plateforme ne propose
+   plus rien à installer. Le passeur reste silencieux à son poste pour
+   ses vrais habitants : les rappels 🔔 des rondes, qui frappent même
+   quand l'application est fermée.
+   v7.23.0 — LE LIVRET HORS-LIGNE : le passeur GARDE DÉSORMAIS une page
+   dans sa poche — /app/static/livret_dizaine.html, la dizaine qui prie
+   sans internet ni base lointaine. Réseau d'abord (les mises à jour
+   passent), cache en repli (hors ligne, le livret s'ouvre quand même).
    ================================================================== */
 const ICONES = '/app/static/icon_espace_192.png';
+const LIVRET = '/app/static/livret_dizaine.html';
+const CACHE_LIVRET = 'livret-v7230';
 
-self.addEventListener('install', (e) => { self.skipWaiting(); });
+self.addEventListener('install', (e) => {
+  e.waitUntil(
+    caches.open(CACHE_LIVRET)
+      .then((c) => c.add(LIVRET).catch(() => { })));
+  self.skipWaiting();
+});
 
-self.addEventListener('activate', (e) => { e.waitUntil(self.clients.claim()); });
+self.addEventListener('activate', (e) => {
+  e.waitUntil(
+    caches.keys()
+      .then((cles) => Promise.all(
+        cles.filter((c) => c.startsWith('livret-') && c !== CACHE_LIVRET)
+            .map((c) => caches.delete(c))))
+      .then(() => self.clients.claim()));
+});
 
-// v7.12.2 — LE PASSEUR : chaque demande file droit au réseau, rien n'est
-// retenu, rien n'est modifié (pas de respondWith). Il rend la page
-// d'installation « installable » aux yeux du téléphone — c'est tout.
-self.addEventListener('fetch', () => { });
+// Le reste file droit au réseau, rien n'est retenu, rien n'est modifié.
+// (v7.23.0 — sauf le livret : répondu du cache quand le réseau dort.)
+self.addEventListener('fetch', (e) => {
+  let chemin = '';
+  try { chemin = new URL(e.request.url).pathname; } catch (_) { return; }
+  if (chemin !== LIVRET) return;
+  e.respondWith(
+    fetch(e.request)
+      .then((r) => {
+        const copie = r.clone();
+        caches.open(CACHE_LIVRET)
+          .then((c) => c.put(e.request, copie)).catch(() => { });
+        return r;
+      })
+      .catch(() => caches.match(LIVRET)));
+});
 
 self.addEventListener('push', (e) => {
   let d = {};
