@@ -1,6 +1,9 @@
 # -*- coding: utf-8 -*-
-"""v7.23.0 — LE GÉNÉRATEUR DU LIVRET HORS-LIGNE (l'observation 04 de la
-maison) : la dizaine du jour qui prie SANS internet ni base lointaine.
+"""v7.23.0/v7.24.0 — LE GÉNÉRATEUR DU LIVRET HORS-LIGNE (l'observation 04
+de la maison, puis sa suggestion 02) : la dizaine du jour qui prie SANS
+internet ni base lointaine — et qui vit AUSSI embarquée dans l'Espace de
+Prière, entre l'entête et le pied de page, dans le même onglet du fil de
+l'actualité.
 
 Il lit LES MÊMES SOURCES que l'application — les 20 mystères de
 mysteres.py et les prières (introductions, Salve Regina) de la vue
@@ -26,7 +29,7 @@ import re
 from pathlib import Path
 
 DOSSIER_APP = Path(__file__).resolve().parents[1]
-VERSION = "v7.23.0"
+VERSION = "v7.24.0"
 
 # ── 1) LES MYSTÈRES ET LES COULEURS (mysteres.py, sans import) ────────
 _arbre_m = ast.parse((DOSSIER_APP / "mysteres.py").read_text(encoding="utf-8"))
@@ -120,6 +123,14 @@ MODELE = r"""<!DOCTYPE html>
   .liste-jours { font-size:0.8rem; color:#2e7d32; margin-top:8px; line-height:1.7; }
   details { margin:10px 8px; }
   summary { cursor:pointer; color:var(--indigo); font-weight:bold; padding:8px; }
+  /* v7.24.0 — le livret embarqué dans l'Espace : la page vit dans une
+     iframe de même origine. Son propre chrome se tait (l'entête et le
+     pied du site le portent), et sa barre de pages coule avec le texte —
+     plus de barre flottante qui se cachait sous le cadre. */
+  body.embarque .entete, body.embarque .pied { display:none !important; }
+  body.embarque .nav { position:static; margin:10px 8px 6px 8px;
+                       border-radius:12px; }
+  body.embarque { padding-bottom:6px; }
 </style>
 </head>
 <body>
@@ -141,6 +152,21 @@ const MYSTERES = __MYSTERES_JSON__;
 const COULEURS = __COULEURS_JSON__;
 const PRIERES = __PRIERES_JSON__;
 const VERSION = "__VERSION__";
+
+/* ── L'ARRIVÉE DEPUIS L'APPLICATION (v7.24.0 — le livret embarqué) ──
+   ?embarque=1 : la page vit dans l'Espace de Prière (iframe de même
+                 origine) — son chrome se tait, le pont navigue l'onglet.
+   ?num=N      : le numéro de méditation (1-20) posé par l'application —
+                 pas de saisie à refaire, le livre s'ouvre tout seul.
+   ?matloc=…   : le membre qui prie — le pont verse SES journées.
+   ?jrnais=…   : le jour de naissance du visiteur — le pont verse LES
+                 siennes (la même porte, côté public). */
+const _Q = new URLSearchParams(window.location.search);
+const EMBARQUE = _Q.get("embarque") === "1";
+const PARAM_NUM = parseInt(_Q.get("num") || "", 10);
+const PARAM_MATLOC = (_Q.get("matloc") || "").trim();
+const PARAM_JRNAIS = parseInt(_Q.get("jrnais") || "", 10);
+if (EMBARQUE) { document.body.classList.add("embarque"); }
 
 /* ── LA RÈGLE DU JOUR (portage fidèle de mysteres.py — le VBA) ─────── */
 function normalise(v) { while (v > 20) { v -= 20; } while (v <= 0) { v += 20; } return v; }
@@ -228,6 +254,41 @@ function titreBloc(t, couleur) {
   return '<div class="p-titre" style="color:' + couleur + ';">' + esc(t) + '</div>';
 }
 function couleurDe(m) { return COULEURS[(m.type || "autre").toLowerCase()] || COULEURS["autre"]; }
+
+/* ── LE CADRE (v7.24.0, embarqué) : la page se taille à son contenu et
+   remonte l'écran du fil à chaque page tournée — un seul défilement. ── */
+function ajusterCadre() {
+  if (window.parent === window) return;
+  try {
+    const f = window.frameElement;
+    if (f) f.style.height = Math.max(720, document.documentElement.scrollHeight + 24) + "px";
+  } catch (_) { }
+  try { window.parent.scrollTo(0, 0); } catch (_) { }
+  try {
+    const sc = window.parent.document.querySelector(
+      "[data-testid='stAppViewContainer'] > .main, section.stMain, .stApp");
+    if (sc && sc.scrollTo) sc.scrollTo(0, 0);
+  } catch (_) { }
+}
+
+/* ── LE PONT (v7.24.0) : l'adresse porte QUI prie (?matloc= le membre,
+   ?jrnais= le visiteur) pour que la chaîne reçoive les journées à la
+   bonne porte. Embarqué, le pont navigue le MÊME onglet (la demande du
+   fil) ; le livret de poche garde son nouvel onglet d'origine. ── */
+function pontHref() {
+  let u = "/?espace=1";
+  if (PARAM_MATLOC) u += "&matloc=" + encodeURIComponent(PARAM_MATLOC);
+  else if (PARAM_JRNAIS >= 1 && PARAM_JRNAIS <= 31) u += "&jrnais=" + PARAM_JRNAIS;
+  return u + "&pont_jours=" + encodeURIComponent(joursPries().join(","));
+}
+function pontEmbarque(e) {
+  if (!EMBARQUE) return true;
+  if (e && e.preventDefault) e.preventDefault();
+  const u = pontHref();
+  try { window.top.location.href = u; }
+  catch (_) { window.open(u, "_blank"); }
+  return false;
+}
 const CLE_JOURS = "pdr_jours_hl";
 const CLE_MODE = "pdr_mode_hl";
 function joursPries() {
@@ -341,8 +402,8 @@ function ecranAccueil() {
     h += '<details open><summary>🧵 Mes journées priées hors ligne (' + js.length + ')</summary>'
       + '<div class="liste-jours">' + esc(js.join(" · ")) + '</div>'
       + '<div style="text-align:center; margin-top:10px;">'
-      + '<a class="btn" target="_blank" rel="noopener" href="/?espace=1&pont_jours='
-      + encodeURIComponent(js.join(",")) + '">🔗 Remettre mes journées dans la chaîne</a>'
+      + '<a class="btn" target="_blank" rel="noopener" href="' + pontHref()
+      + '" onclick="return pontEmbarque(event)">🔗 Remettre mes journées dans la chaîne</a>'
       + ' <button class="btn btn-doux" onclick="effacerJours()">🧹 Effacer ma mémoire</button></div>'
       + '<div class="note-doux">Le lien ouvre l\'Espace de Prière (il faut le réseau) —'
       + ' la chaîne ne compte jamais deux fois la même journée. Hors ligne,'
@@ -401,7 +462,9 @@ function pageCouverture() {
     + ' · ' + VERSION + '</div></div>';
   h += '<div style="text-align:center; margin:14px 8px;">'
     + '<button class="btn" onclick="etat.idx=0;dessiner();window.scrollTo(0,0)">📿 Égrener la dizaine</button>'
-    + ' <button class="btn btn-doux" onclick="retourAccueil()">✖ Quitter le livre</button></div>';
+    + (EMBARQUE ? ""
+        : ' <button class="btn btn-doux" onclick="retourAccueil()">✖ Quitter le livre</button>')
+    + '</div>';
   return h;
 }
 
@@ -442,8 +505,8 @@ function pageHtml(p) {
       h += '<div class="liste-jours">🧵 Dans la mémoire de ce téléphone : '
         + esc(pries.join(" · ")) + '</div>'
         + '<div style="text-align:center; margin-top:10px;">'
-        + '<a class="btn" target="_blank" rel="noopener" href="/?espace=1&pont_jours='
-        + encodeURIComponent(pries.join(",")) + '">🔗 Remettre mes journées dans la chaîne</a></div>'
+        + '<a class="btn" target="_blank" rel="noopener" href="' + pontHref()
+        + '" onclick="return pontEmbarque(event)">🔗 Remettre mes journées dans la chaîne</a></div>'
         + '<div class="note-doux">Le lien ouvre l\'Espace de Prière (il faut le réseau).'
         + ' Hors ligne, tes journées attendent ici — la chaîne ne compte jamais deux'
         + ' fois la même journée.</div>';
@@ -520,6 +583,7 @@ function dessiner() {
     const ancien = (etat.num ? String(etat.num) : "");
     const champ = document.getElementById("champ-num");
     if (champ && ancien) champ.value = ancien;
+    ajusterCadre();
     return;
   }
   let h = pageCouverture();
@@ -541,6 +605,7 @@ function dessiner() {
       + '</div>';
   }
   app.innerHTML = h;
+  ajusterCadre();
 }
 function tourner(delta) {
   const total = etat.pages ? etat.pages.length : 0;
@@ -555,7 +620,10 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "ArrowRight") tourner(1);
   if (e.key === "ArrowLeft") tourner(-1);
 });
-dessiner();
+/* v7.24.0 — arrivé de l'application (?num=…) : le livre s'ouvre tout
+   seul, à la première page de la dizaine du jour. Sinon, l'accueil. */
+if (PARAM_NUM >= 1 && PARAM_NUM <= 20) { lancerLivre(PARAM_NUM); }
+else { dessiner(); }
 </script>
 </body>
 </html>
