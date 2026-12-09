@@ -1,0 +1,573 @@
+# -*- coding: utf-8 -*-
+"""v7.23.0 — LE GÉNÉRATEUR DU LIVRET HORS-LIGNE (l'observation 04 de la
+maison) : la dizaine du jour qui prie SANS internet ni base lointaine.
+
+Il lit LES MÊMES SOURCES que l'application — les 20 mystères de
+mysteres.py et les prières (introductions, Salve Regina) de la vue
+membre — puis fabrique UNE page autonome (static/livret_dizaine.html) :
+HTML + CSS + JavaScript, aucun appel réseau, aucun serveur, aucune base.
+
+La règle du jour (le portage fidèle du VBA) est réécrite en JavaScript,
+mot pour mot depuis mysteres.py ; le banc d'essai test_v7230.py compare
+les deux moteurs jour par jour pour chaque numéro — ils doivent dire la
+même chose partout.
+
+Les journées priées dorment dans le téléphone (localStorage) et
+remontent dans la chaîne par le pont de la mémoire (?pont_jours=…) —
+la même porte que l'application du téléphone.
+
+Usage :  python3 scripts/gen_livret_hors_ligne.py
+Lancement sans Streamlit : ast.parse lit les constantes, jamais d'import.
+"""
+
+import ast
+import json
+import re
+from pathlib import Path
+
+DOSSIER_APP = Path(__file__).resolve().parents[1]
+VERSION = "v7.23.0"
+
+# ── 1) LES MYSTÈRES ET LES COULEURS (mysteres.py, sans import) ────────
+_arbre_m = ast.parse((DOSSIER_APP / "mysteres.py").read_text(encoding="utf-8"))
+MYSTERES = None
+COULEURS = None
+for _noeud in ast.walk(_arbre_m):
+    if isinstance(_noeud, ast.Assign) and len(_noeud.targets) == 1 \
+            and isinstance(_noeud.targets[0], ast.Name):
+        _nom = _noeud.targets[0].id
+        if _nom == "MYSTERES":
+            MYSTERES = ast.literal_eval(_noeud.value)
+        elif _nom == "COULEURS_TYPES":
+            COULEURS = ast.literal_eval(_noeud.value)
+assert MYSTERES and len(MYSTERES) == 20, "les 20 mystères doivent être lus"
+assert COULEURS, "les couleurs doivent être lues"
+
+# ── 2) LES PRIÈRES DE LA VUE (view_espace_membre.py, sans import) ─────
+_arbre_v = ast.parse(
+    (DOSSIER_APP / "views" / "view_espace_membre.py").read_text(encoding="utf-8"))
+PRIERES = {}
+for _noeud in ast.walk(_arbre_v):
+    if isinstance(_noeud, ast.Assign) and len(_noeud.targets) == 1 \
+            and isinstance(_noeud.targets[0], ast.Name) \
+            and _noeud.targets[0].id in ("DIZ_INTRO1", "DIZ_INTRO2",
+                                         "DIZ_INTRO3", "DIZ_OUTRO"):
+        PRIERES[_noeud.targets[0].id] = ast.literal_eval(_noeud.value)
+for _cle in ("DIZ_INTRO1", "DIZ_INTRO2", "DIZ_INTRO3", "DIZ_OUTRO"):
+    assert _cle in PRIERES, f"{_cle} doit être lu de la vue"
+
+# ── 3) LA PAGE AUTONOME ───────────────────────────────────────────────
+MODELE = r"""<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1A237E">
+<title>📿 Livret de la dizaine — hors-ligne · Diocèse de Grand-Bassam</title>
+<style>
+  :root { --indigo:#1A237E; --indigo2:#283593; --or:#FFD700; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:Georgia,'Times New Roman',serif; background:#12142e;
+         color:#1a1a1a; min-height:100vh; padding-bottom:90px; }
+  .entete { background:linear-gradient(135deg,var(--indigo) 0%,var(--indigo2) 100%);
+            padding:18px 14px; text-align:center; border-bottom:3px solid var(--or); }
+  .entete .t1 { color:var(--or); font-weight:bold; font-size:1.25rem; }
+  .entete .t2 { color:#9fa6d8; font-size:0.8rem; margin-top:4px; }
+  .carte { background:#FFF9C4; border-radius:12px; padding:18px; margin:10px 8px; }
+  .carte-hd { color:var(--indigo); font-weight:bold; font-size:1.05rem;
+              border-bottom:2px solid var(--indigo); padding-bottom:6px; margin-bottom:10px; }
+  .tete-mys { border-radius:12px 12px 0 0; padding:12px 16px; margin:10px 8px 0 8px; color:#fff; }
+  .tete-mys .m1 { font-weight:bold; font-size:1.05rem; }
+  .tete-mys .m2 { font-size:0.85rem; opacity:.92; }
+  .p-para { line-height:1.75; margin:7px 0; font-size:1rem; }
+  .p-titre { font-weight:bold; font-size:1rem; margin:14px 0 6px 0; }
+  .p-centre { text-align:center; color:var(--indigo); font-weight:bold; line-height:1.8; }
+  .p-italique { font-style:italic; color:#455a64; }
+  .carrés { display:flex; gap:5px; margin:8px 0 10px 0; flex-wrap:wrap; }
+  .carré { width:22px; height:22px; border-radius:4px; display:flex; align-items:center;
+           justify-content:center; font-size:0.7rem; font-weight:bold; }
+  .pastilles { display:flex; justify-content:center; gap:10px; margin:16px 0; flex-wrap:wrap; }
+  .pastille { width:52px; height:52px; border-radius:50%; background:var(--or); color:var(--indigo);
+              font-weight:bold; font-size:1.2rem; display:flex; align-items:center;
+              justify-content:center; }
+  .banniere { background:linear-gradient(135deg,var(--indigo) 0%,var(--indigo2) 100%);
+              padding:22px; border-radius:15px; text-align:center; margin:12px 8px;
+              border:2px solid var(--or); }
+  .banniere .b-or { color:var(--or); font-size:1.3rem; font-weight:bold; }
+  .banniere .b-blanc { color:#fff; font-size:1rem; margin-top:8px; }
+  .banniere .b-doux { color:#9fa6d8; font-size:0.85rem; margin-top:10px; }
+  .chaine-ban { display:inline-block; margin-top:12px; background:rgba(255,215,0,0.14);
+                border:1px solid var(--or); border-radius:20px; padding:5px 16px;
+                color:#FFD000; font-size:0.8rem; line-height:1.6; }
+  .modes { display:flex; flex-direction:column; gap:10px; margin:14px 8px; }
+  .champ { background:#fff; border:2px solid var(--indigo); border-radius:10px;
+           padding:10px 14px; font-size:1.1rem; width:100%; max-width:220px;
+           font-family:inherit; text-align:center; }
+  .btn { display:inline-block; background:linear-gradient(135deg,var(--indigo) 0%,var(--indigo2) 100%);
+         color:var(--or); font-weight:bold; padding:12px 22px; border-radius:12px;
+         border:2px solid var(--or); font-size:0.98rem; cursor:pointer;
+         font-family:inherit; text-align:center; text-decoration:none; }
+  .btn:active { transform:scale(.98); }
+  .btn-doux { background:#fff; color:var(--indigo); border:2px solid var(--indigo); }
+  .nav { position:fixed; bottom:0; left:0; right:0; background:#1A237E;
+         border-top:2px solid var(--or); padding:10px 12px; display:flex;
+         gap:10px; align-items:center; justify-content:space-between; z-index:9; }
+  .nav .compteur { color:#9fa6d8; font-size:0.8rem; text-align:center; flex:1; }
+  .nav .btn { padding:8px 16px; font-size:0.9rem; }
+  .lien-pont { color:#1565c0; font-weight:bold; }
+  .note-doux { font-size:0.82rem; color:#5d5570; line-height:1.6; margin-top:8px; }
+  .pied { text-align:center; color:#9fa6d8; font-size:0.78rem; margin:20px 12px; line-height:1.7; }
+  .liste-jours { font-size:0.8rem; color:#2e7d32; margin-top:8px; line-height:1.7; }
+  details { margin:10px 8px; }
+  summary { cursor:pointer; color:var(--indigo); font-weight:bold; padding:8px; }
+</style>
+</head>
+<body>
+<div class="entete">
+  <div class="t1">📿 Le livret de la dizaine</div>
+  <div class="t2">hors-ligne — il prie sans internet · Diocèse de Grand-Bassam · __VERSION__</div>
+</div>
+<div id="app"></div>
+<div class="pied">
+  🕊️ Les Équipes du Rosaire — Diocèse de Grand-Bassam · __VERSION__<br>
+  Portage fidèle de l'application Android © MOTIAN TOFFÉ Ahua Innocent<br>
+  Une fois ouverte, cette page se garde dans le téléphone : elle prie sans réseau.<br>
+  <a href="?pont_jours=" style="display:none" id="pont_masque"></a>
+</div>
+<script>
+"use strict";
+/* ── LES DONNÉES (les mêmes que l'application) ─────────────────────── */
+const MYSTERES = __MYSTERES_JSON__;
+const COULEURS = __COULEURS_JSON__;
+const PRIERES = __PRIERES_JSON__;
+const VERSION = "__VERSION__";
+
+/* ── LA RÈGLE DU JOUR (portage fidèle de mysteres.py — le VBA) ─────── */
+function normalise(v) { while (v > 20) { v -= 20; } while (v <= 0) { v += 20; } return v; }
+function bissextile(a) { if (a % 4 !== 0) return false; if (a % 100 !== 0) return true; return a % 400 === 0; }
+function pairStandard(j, n) {
+  let r = j + n + (9 - 20);
+  if (r < 21) { r = j + n + (9 - 20); if (r <= 0) { r = j + n + 9; } }
+  else { r = j + n + (9 - 40); if (r <= 0) { r = j + n + (9 - 20); } }
+  return r;
+}
+function pair31(n) {
+  let r = 30 + n + (9 - 20);
+  if (r < 21) { } else { r = 30 + n + (9 - 40); if (r <= 0) { r = 30 + n + (9 - 20); } }
+  return r;
+}
+function impairStandard(j, n) {
+  let r = j + n + (9 - 10);
+  if (r < 21) {
+    if (n < 11) { r = j + n + (9 - 10); if (r <= 0) { r = j + n + (9 - 20); } }
+    else { r = j + n + (9 - 10); if (r <= 0) { r = j + n + (9 - 20); } }
+  } else { r = j + n + (9 - 30); if (r <= 0) { r = j + n + (9 - 10); } }
+  return r;
+}
+function impair31(n) {
+  let r = 30 + n + (9 - 30);
+  if (r < 21) {
+    if (n < 11) { r = 30 + n + (9 - 30); if (r <= 0) { r = 30 + n + (9 - 20); } }
+    else { r = 30 + n + (9 - 50); if (r <= 0) { r = 30 + n + (9 - 30); } }
+  } else {
+    if (n < 11) { r = 30 + n + (9 - 30); if (r <= 0) { r = 30 + n + (9 - 20); } }
+    else { r = 30 + n + (9 - 50); if (r <= 0) { r = 30 + n + (9 - 30); } }
+  }
+  return r;
+}
+function fev28(n) {
+  let r = 28 + n + (9 - 20);
+  if (r < 21) { } else { r = 28 + n + (9 - 40); if (r <= 0) { r = 28 + n + (9 - 20); } }
+  return r;
+}
+function fev29(n) {
+  let r = 29 + n + (9 - 20);
+  if (r < 21) { } else { r = 29 + n + (9 - 40); if (r <= 0) { r = 29 + n + (9 - 20); } }
+  return r;
+}
+function idsDuJour(num, j, m, a) {
+  if (num <= 0 || num > 20) return [];
+  const derFev = (m === 2 && j === 28 && bissextile(a)) ? 29 : 28;
+  const idx = [];
+  if (m % 2 === 0) {
+    if (m === 2) {
+      if (j === 28) {
+        if (derFev === 28) {
+          const f = normalise(fev28(num)); idx.push(f);
+          const g = f < 20 ? f + 1 : 1; idx.push(g);
+          const h = g < 20 ? g + 1 : 1; idx.push(h);
+        } else { idx.push(normalise(fev28(num))); }
+      } else if (j === 29) {
+        const f = normalise(fev29(num)); idx.push(f);
+        const g = f < 20 ? f + 1 : 1; idx.push(g);
+      } else { idx.push(normalise(pairStandard(j, num))); }
+    } else {
+      if (j === 31) { idx.push(normalise(pair31(num))); }
+      else { idx.push(normalise(pairStandard(j, num))); }
+    }
+  } else {
+    if (j === 31) { idx.push(normalise(impair31(num))); }
+    else { idx.push(normalise(impairStandard(j, num))); }
+  }
+  return idx;
+}
+function parId(id) { return MYSTERES.find(m => m.id === id) || null; }
+
+/* ── LES OUTILS ────────────────────────────────────────────────────── */
+function esc(s) {
+  return String(s == null ? "" : s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+function nl(s) { return esc(s).replace(/\n/g, "<br>"); }
+function para(t, couleur, gras, taille) {
+  return '<p class="p-para" style="' + (couleur ? 'color:' + couleur + ';' : '')
+    + (gras ? 'font-weight:bold;' : '') + (taille ? 'font-size:' + taille + ';' : '')
+    + '">' + nl(t) + '</p>';
+}
+function titreBloc(t, couleur) {
+  return '<div class="p-titre" style="color:' + couleur + ';">' + esc(t) + '</div>';
+}
+function couleurDe(m) { return COULEURS[(m.type || "autre").toLowerCase()] || COULEURS["autre"]; }
+const CLE_JOURS = "pdr_jours_hl";
+const CLE_MODE = "pdr_mode_hl";
+function joursPries() {
+  try { return JSON.parse(localStorage.getItem(CLE_JOURS) || "[]"); }
+  catch (_) { return []; }
+}
+function pointerJour(iso) {
+  const js = joursPries();
+  if (js.indexOf(iso) < 0) { js.push(iso); js.sort(); localStorage.setItem(CLE_JOURS, JSON.stringify(js)); }
+  dessiner();
+}
+function retirerJour(iso) {
+  const js = joursPries().filter(j => j !== iso);
+  localStorage.setItem(CLE_JOURS, JSON.stringify(js));
+  dessiner();
+}
+/* les [R]…[/R] (vers centrés) et [I]…[/I] (italiques) du Père Eyquem */
+function blocsTexte(t) {
+  const out = [];
+  let centre = false, ital = false;
+  for (let l0 of t.split("\n")) {
+    let l = l0, fin = false;
+    if (l.indexOf("[R]") >= 0) { centre = true; l = l.split("[R]").join(""); }
+    if (l.indexOf("[/R]") >= 0) { l = l.split("[/R]").join(""); fin = true; }
+    if (l.indexOf("[I]") >= 0) { ital = true; l = l.split("[I]").join(""); }
+    if (l.indexOf("[/I]") >= 0) { l = l.split("[/I]").join(""); fin = true; }
+    out.push({ l: l, centre: centre, ital: ital, fin: fin });
+    if (fin) { if (centre) centre = false; if (ital) ital = false; }
+  }
+  return out;
+}
+function renduRiche(t) {
+  let out = "";
+  for (const b of blocsTexte(t)) {
+    if (!b.l.trim()) { out += "<br>"; continue; }
+    const style = (b.centre ? 'text-align:center; color:var(--indigo); font-weight:bold;' : '')
+      + (b.ital ? 'font-style:italic; color:#455a64;' : '');
+    out += '<p class="p-para" style="' + style + '">' + nl(b.l) + '</p>';
+  }
+  return out;
+}
+
+/* ── LES PAGES DU LIVRE ───────────────────────────────────────────── */
+function pagesPour(ids) {
+  const pages = [];
+  for (const id of ids) {
+    const m = parId(id);
+    if (!m) continue;
+    if (m.id === 1) {
+      pages.push({ t: "intro", i: 0 });
+      pages.push({ t: "intro", i: 1 });
+      pages.push({ t: "intro", i: 2 });
+    }
+    pages.push({ t: "contenu", m: m });
+    pages.push({ t: "intentions", m: m });
+    pages.push({ t: "notrepere", m: m });
+    for (let g = 1; g <= 10; g++) { pages.push({ t: "grain", m: m, g: g }); }
+    pages.push({ t: "gloria", m: m });
+    if (m.id === 20) { pages.push({ t: "outro" }); }
+  }
+  pages.push({ t: "merci" });
+  return pages;
+}
+
+/* ── L'ÉTAT ───────────────────────────────────────────────────────── */
+let etat = { vue: "accueil", num: null, pages: null, idx: 0 };
+let modeChoix = "membre";
+try {
+  const mSauv = JSON.parse(localStorage.getItem(CLE_MODE) || "null");
+  if (mSauv && mSauv.mode) modeChoix = mSauv.mode;
+} catch (_) { }
+
+function aujourdhuiIso() {
+  const d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0")
+    + "-" + String(d.getDate()).padStart(2, "0");
+}
+
+/* ── LES ÉCRANS ───────────────────────────────────────────────────── */
+function ecranAccueil() {
+  const auj = new Date();
+  const js = joursPries();
+  let h = '<div class="banniere">'
+    + '<div class="b-or">📿 Ta dizaine du jour — hors-ligne</div>'
+    + '<div class="b-blanc">Un jour, une dizaine — la même règle que l\'application,'
+    + ' sans internet ni base lointaine.</div>'
+    + '<div class="b-doux">' + auj.toLocaleDateString("fr-FR",
+      { weekday: "long", day: "numeric", month: "long", year: "numeric" })
+    + ' · ' + VERSION + '</div>'
+    + '<div class="chaine-ban">🕯️ Au cœur de votre dizaine : l\'intention du prochain,'
+    + ' à porter pendant 20 jours — LA CHAÎNE DE PRIÈRE UNIVERSELLE</div>'
+    + '</div>';
+  h += '<div class="modes">'
+    + '<button class="btn' + (modeChoix === "membre" ? "" : " btn-doux") + '" onclick="choisirMode(\'membre\')">📿 Je suis membre — mon N° de méditation (1 - 20)</button>'
+    + '<button class="btn' + (modeChoix === "visiteur" ? "" : " btn-doux") + '" onclick="choisirMode(\'visiteur\')">🕯️ Je suis visiteur — mon jour de naissance (1 - 31)</button>'
+    + '</div>';
+  if (modeChoix === "membre") {
+    h += '<div style="text-align:center; margin:14px 8px;">'
+      + '<input id="champ-num" class="champ" type="number" min="1" max="20" placeholder="N° 1 - 20">'
+      + '<div style="margin-top:12px;"><button class="btn" onclick="ouvrirMembre()">📿 Égrener la dizaine</button></div>'
+      + '<div class="note-doux">Ton numéro de méditation est celui de ta fiche —'
+      + ' demande-le à ta responsable d\'équipe s\'il t\'échappe.</div></div>';
+  } else {
+    h += '<div style="text-align:center; margin:14px 8px;">'
+      + '<input id="champ-num" class="champ" type="number" min="1" max="31" placeholder="Jour 1 - 31">'
+      + '<div style="margin-top:12px;"><button class="btn" onclick="ouvrirVisiteur()">🕯️ Égrener la dizaine</button></div>'
+      + '<div class="note-doux">Comme dans l\'application : au-delà de 20, ton jour'
+      + ' porte la dizaine du jour correspondant (21 → 1, 31 → 11).</div></div>';
+  }
+  if (js.length) {
+    h += '<details open><summary>🧵 Mes journées priées hors ligne (' + js.length + ')</summary>'
+      + '<div class="liste-jours">' + esc(js.join(" · ")) + '</div>'
+      + '<div style="text-align:center; margin-top:10px;">'
+      + '<a class="btn" target="_blank" rel="noopener" href="/?espace=1&pont_jours='
+      + encodeURIComponent(js.join(",")) + '">🔗 Remettre mes journées dans la chaîne</a>'
+      + ' <button class="btn btn-doux" onclick="effacerJours()">🧹 Effacer ma mémoire</button></div>'
+      + '<div class="note-doux">Le lien ouvre l\'Espace de Prière (il faut le réseau) —'
+      + ' la chaîne ne compte jamais deux fois la même journée. Hors ligne,'
+      + ' tes journées attendent sagement dans ce téléphone.</div></details>';
+  }
+  h += '<div class="pied">Cette page vit sans serveur : ni base lointaine, ni attente.'
+    + ' Le reçu et le pointage de la chaîne restent dans l\'application connectée.</div>';
+  return h;
+}
+function choisirMode(m) { modeChoix = m; etat.num = null;
+  try { localStorage.setItem(CLE_MODE, JSON.stringify({ mode: m })); } catch (_) { }
+  dessiner(); }
+function effacerJours() { localStorage.removeItem(CLE_JOURS); dessiner(); }
+function ouvrirMembre() {
+  const v = parseInt((document.getElementById("champ-num") || {}).value, 10);
+  if (!v || v < 1 || v > 20) { alert("Entre ton numéro de méditation (1 à 20)."); return; }
+  etat.num = v;
+  lancerLivre(v);
+}
+function ouvrirVisiteur() {
+  const v = parseInt((document.getElementById("champ-num") || {}).value, 10);
+  if (!v || v < 1 || v > 31) { alert("Entre ton jour de naissance (1 à 31)."); return; }
+  /* le jour de naissance se ramène au numéro, comme dans l'application
+     (au-delà de 20 : 21 → 1, 25 → 5, 31 → 11) — la couverture aussi. */
+  etat.num = v > 20 ? v - 20 : v;
+  lancerLivre(etat.num);
+}
+function lancerLivre(num) {
+  etat.num = num; /* la couverture dit toujours le numéro qui prie */
+  const d = new Date();
+  const ids = idsDuJour(num, d.getDate(), d.getMonth() + 1, d.getFullYear());
+  if (!ids.length) { alert("Ce numéro n'ouvre aucune dizaine."); return; }
+  etat.vue = "livre";
+  etat.pages = pagesPour(ids);
+  etat.idx = 0;
+  dessiner();
+  window.scrollTo(0, 0);
+}
+
+function pageCouverture() {
+  const d = new Date();
+  const j = d.getDate(), m = d.getMonth() + 1, a = d.getFullYear();
+  const ids = idsDuJour(etat.num, j, m, a);
+  const mys = ids.map(parId).filter(Boolean);
+  const pastilles = mys.map(x => '<div class="pastille">' + String(x.id).padStart(2, "0") + '</div>').join("");
+  const titres = mys.map(x => (x.titre || "").toLowerCase()
+    .replace(/(^|[\s(\u2019'\-])(\p{L})/gu, (tout, sep, lettre) => sep + lettre.toUpperCase())).join(" • ");
+  let h = '<div class="banniere">'
+    + '<div class="b-or">📿 Ta dizaine du jour</div>'
+    + '<div class="pastilles">' + pastilles + '</div>'
+    + '<div class="b-blanc">' + esc(titres) + '</div>'
+    + '<div class="chaine-ban">🕯️ Au cœur de votre dizaine : l\'intention du prochain,'
+    + ' à porter pendant 20 jours (20 mystères) — LA CHAÎNE DE PRIÈRE UNIVERSELLE</div>'
+    + '<div class="b-doux">N° méd. ' + etat.num + ' — '
+    + String(j).padStart(2, "0") + "/" + String(m).padStart(2, "0") + "/" + a
+    + ' · ' + VERSION + '</div></div>';
+  h += '<div style="text-align:center; margin:14px 8px;">'
+    + '<button class="btn" onclick="etat.idx=0;dessiner();window.scrollTo(0,0)">📿 Égrener la dizaine</button>'
+    + ' <button class="btn btn-doux" onclick="retourAccueil()">✖ Quitter le livre</button></div>';
+  return h;
+}
+
+function cartePage(interieur, couleurTete, tete1, tete2) {
+  let h = "";
+  if (couleurTete) {
+    h += '<div class="tete-mys" style="background:' + couleurTete + ';">'
+      + '<div class="m1">' + tete1 + '</div>'
+      + (tete2 ? '<div class="m2">' + tete2 + '</div>' : "") + '</div>'
+      + '<div class="carte" style="border-radius:0 0 12px 12px; margin-top:0;">' + interieur + '</div>';
+  } else {
+    h += '<div class="carte">' + interieur + '</div>';
+  }
+  return h;
+}
+
+function pageHtml(p) {
+  const INTROS = [PRIERES.DIZ_INTRO1, PRIERES.DIZ_INTRO2, PRIERES.DIZ_INTRO3];
+  if (p.t === "intro") {
+    return cartePage('<div class="carte-hd">INTRODUCTION</div>' + renduRiche(INTROS[p.i]));
+  }
+  if (p.t === "outro") {
+    return cartePage('<div class="carte-hd">FIN DU ROSAIRE</div>' + renduRiche(PRIERES.DIZ_OUTRO));
+  }
+  if (p.t === "merci") {
+    const auj = aujourdhuiIso();
+    const pries = joursPries();
+    const pointe = pries.indexOf(auj) >= 0;
+    let h = '<div class="carte"><div class="carte-hd">📿 LA CHAÎNE COMPTE SUR TOI</div>'
+      + '<p class="p-para" style="text-align:center; font-size:1.15rem; color:#1A237E; font-weight:bold; margin:14px 0;">'
+      + '🙏 Merci Sainte Mère de Dieu pour ton aide de ce jour !</p>';
+    h += '<div style="text-align:center; margin:12px 0;">'
+      + (pointe
+        ? '<button class="btn btn-doux" onclick="retirerJour(\'' + auj + '\')">✅ Prié aujourd\'hui — toucher pour retirer</button>'
+        : '<button class="btn" onclick="pointerJour(\'' + auj + '\')">✅ J\'ai prié ma dizaine aujourd\'hui</button>')
+      + '</div>';
+    if (pries.length) {
+      h += '<div class="liste-jours">🧵 Dans la mémoire de ce téléphone : '
+        + esc(pries.join(" · ")) + '</div>'
+        + '<div style="text-align:center; margin-top:10px;">'
+        + '<a class="btn" target="_blank" rel="noopener" href="/?espace=1&pont_jours='
+        + encodeURIComponent(pries.join(",")) + '">🔗 Remettre mes journées dans la chaîne</a></div>'
+        + '<div class="note-doux">Le lien ouvre l\'Espace de Prière (il faut le réseau).'
+        + ' Hors ligne, tes journées attendent ici — la chaîne ne compte jamais deux'
+        + ' fois la même journée.</div>';
+    }
+    h += '<div style="text-align:center; margin-top:14px;">'
+      + '<button class="btn btn-doux" onclick="retourAccueil()">📖 Retour à la couverture</button></div>'
+      + '</div>';
+    return h;
+  }
+  const m = p.m;
+  const coul = couleurDe(m);
+  if (p.t === "contenu") {
+    return cartePage(
+      titreBloc("PASSAGE", coul) + para(m.passage)
+      + titreBloc("MÉDITATION", coul) + para(m.meditation),
+      coul, esc(m.id + " — " + m.titre), "📖 " + esc(m.reference));
+  }
+  if (p.t === "intentions") {
+    let ih = "";
+    for (let ligne of (m.intentions || "").split("\n")) {
+      ligne = ligne.trim().replace(/^\*+/, "").trim();
+      if (!ligne) continue;
+      if (ligne.toLowerCase().indexOf("intention du prochain") >= 0) {
+        ih += para("🕯️ Vierge Marie, mère de Dieu, intercède : " + ligne, "#1a1a1a", true);
+      } else {
+        ih += para("🕯️ Vierge Marie, mère de Dieu, intercède : " + ligne);
+      }
+    }
+    let fh = "";
+    for (let ligne of (m.fruits || "").split("\n")) {
+      if (ligne.trim()) fh += para("✨ " + ligne.trim());
+    }
+    return cartePage(titreBloc("INTENTIONS", coul) + ih
+      + titreBloc("FRUITS DU MYSTÈRE", coul) + fh,
+      coul, esc(m.id + " — " + m.titre), "📖 " + esc(m.reference));
+  }
+  if (p.t === "notrepere") {
+    return cartePage(titreBloc("NOTRE PÈRE", coul)
+      + para("Notre Père, qui es aux cieux,\nque ton nom soit sanctifié,\nque ton règne vienne,\nque ta volonté soit faite\nsur la terre comme au ciel.\n\nDonne-nous aujourd’hui notre pain de ce jour. Pardonne-nous nos offenses, comme nous pardonnons aussi à ceux qui nous ont offensés. Et ne nous laisse pas entrer en tentation, mais délivre-nous du Mal. Amen!"),
+      coul, esc(m.id + " — " + m.titre), "📖 " + esc(m.reference));
+  }
+  if (p.t === "grain") {
+    const claus = (m.clausules || [])[p.g - 1] || "";
+    let carrés = "";
+    for (let i = 1; i <= 10; i++) {
+      carrés += '<div class="carré" style="background:' + (i <= p.g ? "#1A237E" : "#cccccc")
+        + ';color:' + (i === p.g ? "#ffffff" : "#888888") + ';">' + i + '</div>';
+    }
+    return cartePage('<div class="carrés">' + carrés + '</div>'
+      + para("Je vous salue Marie, pleine de grâce,\nle Seigneur est avec vous.\nVous êtes bénie entre toutes les femmes,")
+      + para("et Jésus, " + claus, coul, true, "1.1rem")
+      + para("le fruit de vos entrailles, est béni.")
+      + para("Sainte Marie, Mère de Dieu,\npriez pour nous pauvres pécheurs,\nmaintenant et à l’heure de notre mort.\nAmen!"),
+      coul, esc(m.id + " — " + m.titre), "📖 Grain " + p.g + " sur 10");
+  }
+  if (p.t === "gloria") {
+    return cartePage(titreBloc("GLORIA PATRI", coul)
+      + para("Gloria patri, et Filio, et Spiritui Sancto.\nSicut erat in principio, et nunc, et semper, et in saecula saeculorum. Amen!\n\nÔ mon Jésus, pardonne-nous nos péchés; préserve-nous du feu de l’Enfer, attire au Ciel toutes les âmes, principalement celles qui ont le plus besoin de ta miséricorde. Amen!\n\nNotre Dame du très Saint Rosaire!\nPriez pour nous!"),
+      coul, esc(m.id + " — " + m.titre), "📖 " + esc(m.reference));
+  }
+  return "";
+}
+
+function retourAccueil() {
+  etat.vue = "accueil";
+  dessiner();
+  window.scrollTo(0, 0);
+}
+
+function dessiner() {
+  const app = document.getElementById("app");
+  if (etat.vue === "accueil") {
+    app.innerHTML = ecranAccueil();
+    const ancien = (etat.num ? String(etat.num) : "");
+    const champ = document.getElementById("champ-num");
+    if (champ && ancien) champ.value = ancien;
+    return;
+  }
+  let h = pageCouverture();
+  if (etat.pages && etat.pages.length) {
+    const p = etat.pages[etat.idx];
+    h += pageHtml(p);
+    const total = etat.pages.length;
+    h += '<div class="nav">'
+      + '<button class="btn btn-doux" onclick="tourner(-1)"'
+      + (etat.idx === 0 ? ' style="visibility:hidden"' : "") + '>◀ Page</button>'
+      + '<div class="compteur">page ' + (etat.idx + 2) + ' sur ' + (total + 1)
+      + ' — ' + (p.t === "intro" ? "introduction"
+        : p.t === "outro" ? "fin du rosaire"
+        : p.t === "merci" ? "remerciement"
+        : p.t === "grain" ? p.m.titre.toLowerCase() + " · je vous salue " + p.g
+        : p.m ? p.m.titre.toLowerCase() : "") + '</div>'
+      + '<button class="btn" onclick="tourner(1)"'
+      + (etat.idx >= total - 1 ? ' style="visibility:hidden"' : "") + '>Page ▶</button>'
+      + '</div>';
+  }
+  app.innerHTML = h;
+}
+function tourner(delta) {
+  const total = etat.pages ? etat.pages.length : 0;
+  const nouveau = etat.idx + delta;
+  if (nouveau < 0 || nouveau >= total) return;
+  etat.idx = nouveau;
+  dessiner();
+  window.scrollTo(0, 0);
+}
+document.addEventListener("keydown", (e) => {
+  if (etat.vue !== "livre") return;
+  if (e.key === "ArrowRight") tourner(1);
+  if (e.key === "ArrowLeft") tourner(-1);
+});
+dessiner();
+</script>
+</body>
+</html>
+"""
+
+PAGE = (MODELE
+        .replace("__VERSION__", VERSION)
+        .replace("__MYSTERES_JSON__", json.dumps(MYSTERES, ensure_ascii=False))
+        .replace("__COULEURS_JSON__", json.dumps(COULEURS, ensure_ascii=False))
+        .replace("__PRIERES_JSON__", json.dumps(PRIERES, ensure_ascii=False)))
+
+SORTIE = DOSSIER_APP / "static" / "livret_dizaine.html"
+SORTIE.write_text(PAGE, encoding="utf-8")
+_octets = SORTIE.stat().st_size
+print(f"📖 Livret écrit : {SORTIE.relative_to(DOSSIER_APP)} ({_octets:,} octets)".replace(",", " "))
