@@ -73,9 +73,11 @@ def lire(chemin):
 
 print("\n=== 1. LA VERSION ET LA COMPILATION ===")
 _vue = lire("views/view_espace_membre.py")
-ok('_VERSION_APPLI = "v7.24.0"' in _vue, "la version dit v7.24.0")
+ok(re.search(r'_VERSION_APPLI = "v7\.\d+\.\d+"', _vue) is not None,
+   "la version de la vue est posée (lecture souple — v7.24.1 l'incruste)")
 _gen = lire("scripts/gen_livret_hors_ligne.py")
-ok('VERSION = "v7.24.0"' in _gen, "le générateur dit v7.24.0")
+ok(re.search(r'VERSION = "v7\.\d+\.\d+"', _gen) is not None,
+   "le générateur porte sa version (lecture souple — v7.24.1 l'incruste)")
 import py_compile  # noqa: E402
 for _mod in ("views/view_espace_membre.py", "database.py", "components.py",
              "app.py", "mysteres.py", "services.py",
@@ -106,13 +108,16 @@ ok("or st.session_state.get(\"diz_focus\")):" in _vue,
 print("\n=== 3. LE LIVRET EMBARQUÉ (suggestion 02) ===")
 ok('st.session_state["diz_livret"] = True' in _vue,
    "le clic « Égrener » ouvre le livret embarqué")
-ok('"/app/static/livret_dizaine.html?num="' in _vue,
-   "l'iframe pointe le livret pré-réglé (?num=…)")
-ok('"&embarque=1"' in _vue, "le livret voyage en mode embarqué")
-ok('"&matloc=" + urllib.parse.quote(str(matloc))' in _vue,
-   "le membre voyage avec son MatLoc (le pont verse SES journées)")
-ok('"&jrnais=" + str(int(st.session_state["diz_jrnais"]))' in _vue,
-   "le visiteur voyage avec son jour de naissance")
+ok('"/app/static/livret_dizaine.html?num="' not in _vue,
+   "v7.24.1 — l'iframe d'adresse /app/static/… est retirée (l'incrustation)")
+ok('window.__PREGEL_LIVRET__' in _vue,
+   "v7.24.1 — le livret voyage pré-réglé par la fenêtre (?num=… recopié)")
+ok('"embarque": 1' in _vue,
+   "v7.24.1 — le livret voyage en mode embarqué")
+ok('"matloc"] = str(matloc)' in _vue,
+   "v7.24.1 — le membre voyage avec son MatLoc (le pont verse SES journées)")
+ok('"jrnais"] = int(jrnais)' in _vue,
+   "v7.24.1 — le visiteur voyage avec son jour de naissance")
 ok('for _k in ("diz_ouvert", "diz_livret", "diz_page"):' in _vue,
    "« ✖ Fermer le livre » referme le livre entier")
 ok(_vue.index("LE LIVRET HORS-LIGNE EMBARQUÉ")
@@ -120,8 +125,8 @@ ok(_vue.index("LE LIVRET HORS-LIGNE EMBARQUÉ")
    "le livret embarqué campe AVANT l'ancien livre")
 ok("    pages = []" in _vue.split("LE LIVRE (l'ancien, gardé en secours")[-1],
    "l'ancien livre reste en secours (session ouverte avant la mise à jour)")
-ok('title="Le livret de la dizaine — hors-ligne"' in _vue,
-   "l'iframe porte son titre (accessibilité)")
+ok('alt="Le livret de la dizaine — hors-ligne"' in _vue,
+   "v7.24.1 — l'incrustation porte son titre (accessibilité)")
 
 print("\n=== 4. LE PONT DU VISITEUR ===")
 ok("def _pont_visiteur_hors_ligne():" in _vue,
