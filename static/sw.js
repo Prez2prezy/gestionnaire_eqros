@@ -15,10 +15,15 @@
    passent), cache en repli (hors ligne, le livret s'ouvre quand même).
    v7.24.0 — le livret vit AUSSI embarqué dans l'Espace de Prière
    (?embarque=1 — même page, même mémoire du téléphone, même cache).
+   v7.24.2 — LA CACHE LAVÉE : la copie du 9 décembre était blessée (le
+   double-encodage du versement — « DiocÃ¨se », « carrÃ©s »). La cache
+   change de nom (livret-v7242) : à l'activation, l'ancienne copie
+   blessée est jetée et le livret sain re-prend sa place — même sur les
+   téléphones qui n'ont plus le réseau au réveil.
    ================================================================== */
 const ICONES = '/app/static/icon_espace_192.png';
 const LIVRET = '/app/static/livret_dizaine.html';
-const CACHE_LIVRET = 'livret-v7240';
+const CACHE_LIVRET = 'livret-v7242';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
