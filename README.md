@@ -2764,6 +2764,52 @@ l'abonnement déclarables. »
   base de production n'est jamais touchée.
 - `_VERSION_APPLI = "v7.16.6"`.
 
+### 88. v7.25.2 — Les derniers ajustements : « Page ▶ » sur le PC seulement, la page du livret sans porte, le pont dans le même onglet
+
+MOT DU USER (les retours du 11 décembre) : « "Page ▶" reste visible aussi sur téléphone, en secours
+du geste. ---> À retirer! Pas la pagination. — La visibilité aussi de "Page ▶" comme secours du
+geste sur le téléphone était ta proposition. À cela, je t'ai demandé de la retirer. Je ne comprends
+pas le "Page ▶ retiré partout." Rétablis-la sur PC "UNIQUEMENT" et que la flèche "→" du clavier
+soit son secours. J'ai été bloqué lorsque je ne le voyais pas puisque rien n'indiquait ce qu'il
+fallait faire. J'ai dû revenir relire les notes ici. Les utilisateurs n'auront cette chance. » ;
+« À retirer le bouton "← Retour au fil de l'actualité" dans le livret. L'idée est d'accentuer la
+concentration du priant et de ne pas tenter "le Diable" comme dit l'adage ☺. » ; « "🔗 Remettre mes
+journées dans la chaîne" doit ouvrir la page suivante dans le même onglet. »
+
+- **e.1 — « PAGE ▶ » SUR LE PC SEULEMENT** — le bouton revient dans la barre des pages, rendu par
+  le seul média `(hover:hover) and (pointer:fine)` (la souris) : le téléphone ne le voit jamais,
+  son geste de la droite vers la gauche suffit. La flèche → du clavier reste son secours (v7.24.0).
+  Le bouton suit le verrou des 20 secondes (`reglerBouton` lit `pageEncoreCompte`) : il dort
+  pendant le décompte (habit discret `.btn-page[disabled]`), s'allume AU MOMENT où le ✅ paraît —
+  rien ne se tourne avant le ✅ — et se tait sur la dernière page (`etat.idx < total - 1`, rien
+  derrière elle). Plus personne ne reste bloqué : le bouton indique le geste, et 5 secondes après
+  le ✅ la page se tourne toute seule.
+- **e.2 — LA PAGE DU LIVRET SANS AUCUNE PORTE** — le bouton « ← Retour au fil de l'actualité »
+  quitte la page du livret (avec son ménage `for _k`) : l'entête, le livret, le pied de page —
+  rien d'autre. Accentuer la concentration du priant, ne pas tenter « le Diable ». Le fil de
+  l'actualité attend derrière le geste de retour du navigateur — ou derrière un rafraîchissement,
+  qui repart propre, le livre refermé. Le pack garde SON bouton retour (page du badge, suggestion
+  01) ; les anciens bancs lisent le retrait en lecture souple.
+- **e.3 — LE PONT DANS LE MÊME ONGLET** — « 🔗 Remettre mes journées dans la chaîne » ouvre la page
+  suivante DANS LE MÊME ONGLET, partout : les deux portes (couverture du pocket + remerciement)
+  perdent leur `target="_blank"`/`rel="noopener"`, et le repli du pont (`pontEmbarque`) ne
+  fabrique plus d'onglet — il essaie le haut de la fenêtre, puis le parent, puis soi
+  (`window.top` → `window.parent` → `window.location`).
+- **LE SERVICE WORKER AVANCE** — `livret-v7252` remplace `livret-v7251` : même mécanique, les
+  téléphones re-téléchargent la page neuve au premier passage en ligne ; `_ver_pwa` ne bouge pas
+  (`sw.js?v=72400` — le sw.js se retélécharge à l'octet près).
+- **Banc d'épreuve** — `scripts/test_v7252.py` (76 vérifications : les versions, « Page ▶ » PC seul
+  avec son verrou et son allumage au ✅, la page du livret sans porte, le pont dans le même onglet,
+  le verrou et le défilement automatique intacts, l'animation, les retraits d.3/d.4, les
+  intouchables du 9 décembre, les régressions). Régressions repassées et actualisées : v7.25.1
+  (63 ✅), v7.25.0 (56 ✅), v7.24.2 (46 ✅), v7.24.1 (59 ✅), v7.24.0 (64 ✅), v7.23.0 (42 ✅),
+  v7.22.0 (54 ✅), v7.21.6 (30 ✅), v7.19.0 (86 ✅) — les anciens bancs lisent désormais le bouton
+  et son ménage en lecture souple. Le banc `test_v7190_vue` exige le vrai module Streamlit
+  (`AppTest`) : il tourne chez l'hébergeur, pas dans le sable de la maison. Base de production
+  jamais touchée.
+- `_VERSION_APPLI = "v7.25.2"` · `VERSION = "v7.25.2"` (livret + générateur) ·
+  `CACHE_LIVRET = 'livret-v7252'` (sw.js) · `_ver_pwa = "72400"` (inchangé).
+
 ### 87. v7.25.1 — Le livre apprend ses gestes : la barre sans bouton, le verrou des 20 secondes, le défilement automatique, la mémoire qui ne s'efface plus
 
 MOT DU USER (le même matin que le v7.25.0) : « Fantastique! De plus en plus ce que je recherche.
