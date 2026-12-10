@@ -1,5 +1,35 @@
 # ====================================================================
 # view_espace_membre.py — VERSION 7.8.11 (mise en page du feuillet)
+# v7.25.0 : LA PAGE QUI SE RESERRRE ENCORE (les observations et suggestions
+#   du 10 décembre) : (01) après la validation du jour de naissance, la page
+#   ne porte plus le badge « 🕯️ Un jour, une dizaine » ni sa saisie —
+#   l'entête, le pack « 📿 Ta dizaine du jour », le bouton « ← Retour au
+#   fil de l'actualité », le pied de page ; (02) le clic « Égrener » ouvre
+#   le livret SANS sa couverture (le badge et « 📿 Égrener la dizaine » ne
+#   vivent plus sur la page du livret) et sans le bouton « ✖ Fermer le
+#   livre » — le retour au fil reprend la voix de la suggestion 01 ;
+#   (b) le raccourci « 📖 Le livret hors-ligne — prier sans internet » et
+#   son explication quittent la page (le livret de poche reste dans les
+#   téléphones qui l'ont sauvé) ; (c) le livret perd le mot « hors-ligne »,
+#   le bouton « ◀ Page » (« on ne recule pas quand on médite le Rosaire »)
+#   et le geste inverse — les pages se tournent d'un clic, de la flèche →
+#   ou du geste de la droite vers la gauche — et chaque grain des 10
+#   « Je vous salue Marie » porte son décompte invisible de 20 secondes au
+#   bout duquel un ✅ centré sous les grains dit : tu peux tourner.
+# v7.24.2 : L'AUTO-RÉPARATION DU LIVRET — le 9 décembre, le livret incrusté
+#   s'affichait en « DiocÃ¨se », « fidÃ¨le »… coquillage vide (entête + pied,
+#   aucun contenu) : le fichier static/livret_dizaine.html versé chez
+#   l'hébergeur avait traversé un outil qui lit les octets UTF-8 comme du
+#   CP1252 puis les resauve en UTF-8 (« double-encodage »). Le couteau : le
+#   JS du livret portait un nom de variable accentué (let carrés) devenu
+#   « carrÃ©s » — © n'est pas une lettre en JavaScript → SyntaxError → le
+#   script entier meurt. Trois gestes : (a) le code du livret ne porte plus
+#   AUCUN accent (noms ASCII, génération regénérée v7.24.2) ; (b) la vue
+#   DÉTECTE et RÉPARE le double-encodage à la lecture (_reparer_…)
+#   — même si le fichier versé reste blessé, le livre s'affiche propre ;
+#   (c) si la page reste structurellement blessée (fin manquante, données
+#   amputées), la vue renvoie None : le livre intérieur prend le relais —
+#   jamais de coquillage vide à l'écran.
 # v7.24.1 : LE LIVRET INCRUSTÉ — chez l'hébergeur, les adresses
 #   /app/static/… sont retenues par le sas d'entrée du nuage : le Cloud
 #   renvoie chaque demande vers sa page de connexion (HTTP 303 observé le
@@ -210,7 +240,7 @@ from mysteres import get_mysteres_du_jour, COULEURS_TYPES, MYSTERES, get_mystere
 # v7.9.8 — UNE SEULE version pour TOUTE la vue : la carte d'accueil affichait
 # encore « v7.6 » (jamais suivie à chaque livraison) — désormais la carte et
 # le pied de page lisent la MÊME constante, mise à jour à chaque version.
-_VERSION_APPLI = "v7.24.1"
+_VERSION_APPLI = "v7.25.0"
 
 # v7.9.9 — la page Facebook du Mouvement / du diocèse : renseignée, l'icône
 # apparaît dans la barre de copyright du pied de page (même disposition que
@@ -3715,6 +3745,54 @@ def _rendre_page_merci(est_membre=False, matloc=None):
 # (redirection vers sa page de connexion — les « boucles indéfinies »).
 # Le remède : le livret ne voyage plus par une adresse — l'application
 # le lit sur son propre disque et l'incruste dans la page du fil.
+# v7.24.2 — la lecture devient blindée : réparation du double-encodage
+# puis contrôle des organes vitaux avant l'incrustation.
+
+_MOJIBAKE_SIGNE = "Ã"
+# Les paires caractéristiques du double-encodage (« é » lu comme « Ã© »…) :
+# leur nombre dans une page saine est nul ou négligeable.
+_MOJIBAKE_PAIRES = ("Ã©", "Ã¨", "Ã¢", "Ã‰", "Ã§", "Ã»", "Ã´", "Ã®",
+                    "Â·", "Â©", "â€")
+
+
+def _reparer_double_encodage(txt):
+    """Répare une page à double-encodage (v7.24.2).
+
+    Le mal : le fichier a traversé un outil qui a lu ses octets UTF-8 comme
+    du CP1252 puis resauvé le résultat en UTF-8 — « é » est devenu « Ã© »,
+    « — » est devenu « â€" », et le JS portant un nom accentué mourait
+    d'un SyntaxError. Le remède : reboucher chaque caractère CP1252 vers
+    son octet d'origine, puis relire ces octets comme de l'UTF-8.
+
+    Rend (page_réparée, booléen « réparée »). Si la page est saine (aucun
+    signe du mal) ou si la réparation n'améliore rien, elle rend la page
+    à l'identique et False — on ne touche jamais à une page saine."""
+    _signes = sum(txt.count(_p) for _p in _MOJIBAKE_PAIRES)
+    if txt.count(_MOJIBAKE_SIGNE) < 5 or _signes < 5:
+        return txt, False
+    try:
+        _reparee = txt.encode("cp1252", errors="replace").decode(
+            "utf-8", errors="replace")
+    except Exception:
+        return txt, False
+    _signes_apres = sum(_reparee.count(_p) for _p in _MOJIBAKE_PAIRES)
+    if _signes_apres < _signes:
+        return _reparee, True
+    return txt, False
+
+
+def _page_livret_valide(txt):
+    """La page du livret peut-elle vivre ? (v7.24.2)
+
+    Trois organes vitaux : ses données (const MYSTERES), sa fin
+    (</html>) et son pré-réglage incorporé (le script du livret lit
+    __PREGEL_LIVRET__ — une page d'avant v7.24.1 l'ignorerait et resterait
+    en accueil autonome dans l'incrustation). Un fichier versé amputé
+    (transfert tronqué) ou trop vieux rend False : l'appelant laisse le
+    livre intérieur prendre le relais — jamais de coquillage vide."""
+    return ("const MYSTERES" in txt
+            and "</html>" in txt
+            and "__PREGEL_LIVRET__" in txt)
 
 
 def _chemin_livret_hors_ligne():
@@ -3755,13 +3833,15 @@ def _chemin_livret_hors_ligne():
 
 
 def _livret_html_embarque(num, matloc=None, jrnais=None):
-    """La page du livret, lue sur le disque et pré-réglée (v7.24.1).
+    """La page du livret, lue sur le disque, réparée et pré-réglée (v7.24.2).
 
     Le pré-réglage (numéro de méditation, mode embarqué, matloc du membre
     ou jrnais du visiteur) est déposé dans window.__PREGEL_LIVRET__, juste
-    après <body> : la page du livret le lit AVANT son propre script (le
-    livret dit v7.24.1) — l'adresse n'a plus rien à porter. Rend None si
-    la page manque au disque."""
+    après <body> : la page du livret le lit AVANT son propre script —
+    l'adresse n'a plus rien à porter. Rend None si la page manque au
+    disque OU si elle reste blessée après réparation (versement amputé,
+    page trop vieille) : le livre intérieur prend alors le relais —
+    jamais de coquillage vide à l'écran."""
     _chemin = _chemin_livret_hors_ligne()
     if not _chemin:
         return None
@@ -3769,6 +3849,29 @@ def _livret_html_embarque(num, matloc=None, jrnais=None):
         with open(_chemin, "r", encoding="utf-8") as _f:
             _src = _f.read()
     except Exception:
+        return None
+    # v7.24.2 — LA RÉPARATION AVANT TOUT : si le versement chez l'hébergeur
+    # a double-encodé la page (« DiocÃ¨se », « carrÃ©s » → SyntaxError JS),
+    # elle est rebouchée ICI, à la lecture — le livre s'affiche propre même
+    # si le fichier blessé dort toujours chez l'hébergeur.
+    _src, _reparee = _reparer_double_encodage(_src)
+    if _reparee:
+        try:
+            logger.info("livret_dizaine.html : double-encodage réparé "
+                        "à la lecture (%s)", _chemin)
+        except Exception:
+            pass
+    # v7.24.2 — LE CONTRÔLE DES ORGANES VITAUX : données présentes, page
+    # entière, pré-réglage compris par la page. Une page blessée au point
+    # de ne pas vivre (fichier tronqué, page trop vieille) n'est PAS
+    # incrustée : None → le livre intérieur prend le relais.
+    if not _page_livret_valide(_src):
+        try:
+            logger.warning("livret_dizaine.html : page impropre à "
+                           "l'incrustation (%s) — livre intérieur",
+                           _chemin)
+        except Exception:
+            pass
         return None
     _pregel = {"num": int(num), "embarque": 1}
     if matloc:
@@ -3803,7 +3906,7 @@ def _livret_iframe(_html):
         return False
     try:
         _st_iframe(_html, height="content",
-                   alt="Le livret de la dizaine — hors-ligne")
+                   alt="Le livret de la dizaine")
         return True
     except Exception:
         return False
@@ -3862,6 +3965,22 @@ def _render_dizaine_du_jour(numero_meditation=None, est_membre=False, matloc=Non
             if not jrnais:
                 st.session_state["diz_ouvert"] = False
                 return
+            num = jrnais - 20 if jrnais > 20 else jrnais
+        elif "diz_jrnais" in st.session_state:
+            # v7.25.0 — LA PAGE QUI SUIT LA VALIDATION (la suggestion 01
+            # renouvelée) : le badge « 🕯️ Un jour, une dizaine » et sa
+            # saisie ne reviennent PLUS une fois le jour connu — la page
+            # porte l'entête, le pack « 📿 Ta dizaine du jour », le bouton
+            # « ← Retour au fil de l'actualité » et le pied de page, rien
+            # d'autre. Le fil du lendemain (nouvelle session) retrouve la
+            # saisie ; le jour connu parle assez tout seul.
+            jrnais = st.session_state["diz_jrnais"]
+            # v7.12.0 — le jour de naissance dévoilé alimente l'abonnement
+            # push de CE téléphone (chaque rendu le confirme, idempotent).
+            try:
+                push_abonnement_note_jrnais(_cle_lecteur_pdr(), jrnais)
+            except Exception:
+                pass
             num = jrnais - 20 if jrnais > 20 else jrnais
         else:
             st.markdown('<div style="background:linear-gradient(135deg,#1A237E 0%,#283593 100%);'
@@ -4028,12 +4147,16 @@ def _render_dizaine_du_jour(numero_meditation=None, est_membre=False, matloc=Non
         if _html:
             if not _livret_iframe(_html):
                 _comp_html(_html, height=1200)
-            st.caption("📖 Le livret prie ici sans la base lointaine : ses pages se "
-                       "tournent à l'instant. Ton pointage dort dans le téléphone — "
-                       "« 🔗 Remettre mes journées dans la chaîne » (le pont) le verse "
-                       "dans la chaîne, dans le même onglet.")
-            if st.button("✖ Fermer le livre", key="diz_fermer_livret", width="stretch"):
-                for _k in ("diz_ouvert", "diz_livret", "diz_page"):
+            # v7.25.0 — LA PAGE DU LIVRET (la suggestion 02 renouvelée) :
+            # l'entête du site, le livret, le pied de page — ni badge,
+            # ni « 📿 Égrener la dizaine » (le livret ouvre directement ses
+            # pages, sa couverture se tait en embarqué), ni « ✖ Fermer le
+            # livre » (retiré dès l'affichage, demandé par la maison). Le
+            # retour au fil reprend la voix de la suggestion 01 — un seul
+            # geste pour sortir, jamais la page piégée.
+            if st.button("← Retour au fil de l'actualité",
+                         key="diz_retour_livre", width="stretch"):
+                for _k in ("diz_ouvert", "diz_livret", "diz_page", "diz_focus"):
                     st.session_state.pop(_k, None)
                 st.rerun()
             return
@@ -4041,7 +4164,7 @@ def _render_dizaine_du_jour(numero_meditation=None, est_membre=False, matloc=Non
         # chez l'hébergeur) : le livre intérieur prend le relais, la page
         # ne reste jamais vide et rien ne tourne dans le vide.
         st.session_state.pop("diz_livret", None)
-        st.caption("📴 Le livret hors-ligne est introuvable chez l'hébergeur — "
+        st.caption("📴 La page du livret est introuvable chez l'hébergeur — "
                    "le livre intérieur prend le relais.")
 
     # ---------- LE LIVRE (l'ancien, gardé en secours — une session ouverte
@@ -8505,20 +8628,12 @@ def _corps_espace_membre(matloc_membre=None):
         # par le service worker, qui ne va plus chercher la base
         # lointaine ; les journées priées remontent par le pont
         # (?pont_jours=…), comme l'application du téléphone.
-        st.markdown(
-            '<div style="text-align:center; margin:2px 10px 4px 10px;">'
-            '<a href="/app/static/livret_dizaine.html" target="_blank" '
-            'style="display:inline-block; background:linear-gradient(135deg,#1A237E 0%,#283593 100%);'
-            ' color:#FFD700; font-weight:bold; padding:10px 22px; border-radius:12px;'
-            ' text-decoration:none; border:2px solid #FFD700; font-size:0.95rem;">'
-            '📖 Le livret hors-ligne — prier sans internet</a></div>',
-            unsafe_allow_html=True)
-        st.caption("📥 Une fois ouverte, la page se garde dans le téléphone "
-                   "(même sans réseau, même sans la base lointaine). Tes "
-                   "journées priées remontent dans la chaîne par le lien du "
-                   "livret — le pont de la mémoire. Si la page tourne en "
-                   "boucle chez l'hébergeur (sas du nuage), le livret prie "
-                   "déjà dans l'Espace : bouton « 📿 Égrener la dizaine ».")
+        # v7.25.0 — LE RACCOURCI À LA RETRAITE (l'observation b de la
+        # maison) : le bouton « 📖 Le livret hors-ligne — prier sans
+        # internet » et son explication quittent la page — le livret prie
+        # désormais au cœur de l'Espace, derrière « 📿 Égrener la dizaine ».
+        # Le livret de poche reste dans les téléphones qui l'ont sauvé : le
+        # service worker garde sa page, la cache avance à chaque version.
         _lien_theme_m = ("?espace=1&matloc=" + str(matloc_membre)
                          + (f"&p={pid_m}" if pid_m else "") + "&nav=1&r=1")
         _render_fil_actualites(pid=pid_m, lien_theme=_lien_theme_m,
