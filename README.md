@@ -2764,6 +2764,60 @@ l'abonnement déclarables. »
   base de production n'est jamais touchée.
 - `_VERSION_APPLI = "v7.16.6"`.
 
+### 87. v7.25.1 — Le livre apprend ses gestes : la barre sans bouton, le verrou des 20 secondes, le défilement automatique, la mémoire qui ne s'efface plus
+
+MOT DU USER (le même matin que le v7.25.0) : « Fantastique! De plus en plus ce que je recherche.
+Merci pour l'aide apportée! » puis les trois choix passés en revue — « Tant que "✅" ne s'affiche
+pas la page ne peut être tournée. Sur le téléphone, un défilement automatique sur PC de la droite
+vers la gauche après les 20s » ; « "Page ▶" reste visible aussi sur téléphone, en secours du
+geste. ---> À retirer! Pas la pagination. » ; et deux retraits avec captures : « À la fin de la
+méditation "✅ Prié aujourd'hui — toucher pour retirer" » et « le retour sur la couverture
+"🧹 Effacer ma mémoire" » ; enfin « Le service worker avance (livret-v7250) : ---> ??? Je ne
+comprends pas bien ce point » (l'explication pas à pas est donnée dans la réponse de la maison).
+
+- **d.1 — LA BARRE NE PORTE PLUS AUCUN BOUTON** — « Page ▶ » quitte la barre des pages (il
+  n'y avait plus que lui) : le compteur « page X sur Y — titre » reste seul, centré, comme la
+  pagination d'un vrai livre. Le PC tourne à la flèche → du clavier (la porte discrète qui
+  vivait depuis v7.24.0), le téléphone au geste de la droite vers la gauche.
+- **d.1 — LE VERROU DES 20 SECONDES** — tant que le ✅ n'est pas affiché, la page ne peut PAS
+  être tournée : le geste et la flèche restent sans effet (`pageEncoreCompte` regarde le ✅ sous
+  les grains — vide = porte fermée). Au bout des 20 secondes, le ✅ paraît (« tu peux tourner
+  maintenant ») et la porte s'ouvre.
+- **d.1 — LE DÉFILEMENT AUTOMATIQUE** — 5 secondes après le ✅ (`DELAI_DEFILE = 5000`), si la
+  page n'a pas déjà été tournée, elle se tourne TOUTE SEULE, de la droite vers la gauche
+  (`lancerDefile` → `tourner(true)` — la porte large). Armé seulement quand le ✅ paraît,
+  annulé à chaque page dessinée (rien ne tourne deux fois) ; la dernière page n'a rien derrière
+  elle : elle reste. Les pages sans décompte (passage, intentions, Notre Père, Gloria…) ne sont
+  jamais verrouillées.
+- **d.2 — LE PETIT MOUVEMENT** — la nouvelle page arrive avec une glissade de la droite
+  (`@keyframes arrivee`, 0,35 s, opacité et translation) : le feuillet du livre qu'on tourne.
+  Le garde-fou `prefers-reduced-motion` coupe le mouvement pour qui l'a réglé ; la barre des
+  pages (hors du paquet animé) ne bouge pas.
+- **d.3 — « 🧹 EFFACER MA MÉMOIRE » À LA RETRAITE** — le bouton quitte la couverture du pocket
+  et sa fonction `effacerJours()` avec lui : les journées priées attendent sagement la chaîne,
+  le téléphone les garde, plus personne ne les efface à la main. Restent la liste « 🧵 Mes
+  journées priées hors ligne », le pont « 🔗 Remettre mes journées dans la chaîne » et sa note.
+- **d.4 — « TOUCHER POUR RETIRER » À LA RETRAITE** — sur la page du remerciement, le bouton
+  « ✅ Prié aujourd'hui — toucher pour retirer » est retiré et sa fonction `retirerJour()` avec
+  lui : une journée priée est priée. Le bouton « ✅ J'ai prié ma dizaine aujourd'hui » ne paraît
+  que si le jour n'est pas encore noté (`if (!pointe)`) ; la mémoire du téléphone, le pont vers
+  la chaîne et « 📖 Retour à la couverture » restent.
+- **LE SERVICE WORKER AVANCE** — `livret-v7251` remplace `livret-v7250` : même mécanique du
+  10 décembre, les téléphones re-téléchargent la page neuve au premier passage en ligne ;
+  `_ver_pwa` ne bouge pas (`sw.js?v=72400` — le sw.js se retélécharge à l'octet près).
+- **Banc d'épreuve** — `scripts/test_v7251.py` (63 vérifications : les versions, la barre sans
+  bouton avec son compteur, le verrou `pageEncoreCompte`/`tourner(auto)`, le défilement armé au
+  ✅ et son souffle de 5 s, la garde de la dernière page, l'animation et son garde-fou, les deux
+  fonctions de mémoire retirées avec leurs boutons, le pointage qui reste, les intouchables du
+  9 décembre, les régressions v7.24.x/v7.25.0). Régressions repassées : v7.19.0 (86 ✅),
+  v7.21.6 (30 ✅), v7.22.0 (54 ✅), v7.23.0 (42 ✅), v7.24.0 (64 ✅), v7.24.1 (59 ✅),
+  v7.24.2 (46 ✅) et v7.25.0 assoupli (56 ✅ — versions en lecture souple, « Page ▶ » déclaré
+  retiré à son tour, le décompte lu en `DUREE_GRAIN`). Le banc `test_v7190_vue` exige le vrai
+  module Streamlit (`AppTest`) : il tourne chez l'hébergeur, pas dans le sable de la maison.
+  Base de production jamais touchée.
+- `_VERSION_APPLI = "v7.25.1"` · `VERSION = "v7.25.1"` (livret + générateur) ·
+  `CACHE_LIVRET = 'livret-v7251'` (sw.js) · `_ver_pwa = "72400"` (inchangé).
+
 ### 86. v7.25.0 — La page qui se resserre encore : plus de badge après la validation, le livret ouvre ses pages, on ne recule pas, les grains reçoivent leur ✅
 
 MOT DU USER : « Super ! Une avancée très significative ! » puis les observations du 10 décembre 2026 —
