@@ -29,10 +29,16 @@
    son ✅) et ses boutons de mémoire (« Effacer ma mémoire », « toucher
    pour retirer ») — une journée priée est priée. Même mécanique : au
    premier passage en ligne, la copie neuve remplace l'ancienne.
+   v7.25.2 — LA CACHE AVANCE ENCORE (livret-v7252) : « Page ▶ » revient
+   SUR LE PC SEULEMENT (le téléphone garde son geste), il dort pendant
+   les 20 secondes et s'allume quand le ✅ paraît ; le pont « 🔗 Remettre
+   mes journées dans la chaîne » navigue le MÊME onglet, plus aucun
+   nouvel onglet. Même mécanique : au premier passage en ligne, la copie
+   neuve remplace l'ancienne.
    ================================================================== */
 const ICONES = '/app/static/icon_espace_192.png';
 const LIVRET = '/app/static/livret_dizaine.html';
-const CACHE_LIVRET = 'livret-v7251';
+const CACHE_LIVRET = 'livret-v7252';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
