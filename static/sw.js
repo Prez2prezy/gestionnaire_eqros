@@ -20,10 +20,14 @@
    change de nom (livret-v7242) : à l'activation, l'ancienne copie
    blessée est jetée et le livret sain re-prend sa place — même sur les
    téléphones qui n'ont plus le réseau au réveil.
+   v7.25.0 — LA CACHE AVANCE (livret-v7250) : le livret perd son badge
+   « hors-ligne », son bouton « ◀ Page » et son geste inverse ; chaque
+   grain porte son ✅ après 20 secondes. Les téléphones re-téléchargent
+   la page neuve au premier passage en ligne.
    ================================================================== */
 const ICONES = '/app/static/icon_espace_192.png';
 const LIVRET = '/app/static/livret_dizaine.html';
-const CACHE_LIVRET = 'livret-v7242';
+const CACHE_LIVRET = 'livret-v7250';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
