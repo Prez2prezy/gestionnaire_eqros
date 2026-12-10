@@ -255,7 +255,8 @@ except Exception as _e:  # noqa: BLE001
 
 print("\n=== 8. LE SERVICE WORKER ET LE LIVRET DE POCHE ===")
 _sw = lire("static/sw.js")
-ok("livret-v7240" in _sw, "le cache du service worker avance (livret-v7240)")
+ok(re.search(r"CACHE_LIVRET = 'livret-v\d+'", _sw) is not None,
+   "le cache du service worker avance (lecture souple — v7.24.2 le lave : livret-v7242)")
 ok("livret_dizaine.html" in _sw, "le service worker garde toujours le livret")
 ok("caches.match" in _sw, "hors ligne, le livret s'ouvre du cache")
 ok("v7.24.0" in _sw, "le service worker dit la version")

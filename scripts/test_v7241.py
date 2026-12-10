@@ -71,9 +71,11 @@ def lire(chemin):
 
 print("\n=== 1. LA VERSION ET LA COMPILATION ===")
 _vue = lire("views/view_espace_membre.py")
-ok('_VERSION_APPLI = "v7.24.1"' in _vue, "la version dit v7.24.1")
+ok(re.search(r'_VERSION_APPLI = "v7\.\d+\.\d+"', _vue) is not None,
+   "la version de la vue est posée (lecture souple — v7.24.2 répare le double-encodage)")
 _livret = lire("static/livret_dizaine.html")
-ok('const VERSION = "v7.24.1"' in _livret, "le livret dit v7.24.1")
+ok(re.search(r'const VERSION = "v7\.\d+\.\d+"', _livret) is not None,
+   "le livret porte sa version (lecture souple — v7.24.2 régénère la page)")
 import py_compile  # noqa: E402
 for _mod in ("views/view_espace_membre.py", "database.py", "components.py",
              "app.py", "mysteres.py", "services.py"):
@@ -136,7 +138,10 @@ print("\n=== 3. LES TROIS PORTES ET LE PRÉ-RÉGLAGE (éprouvés pour de vrai) =
 try:
     import tempfile  # noqa: E402
     import shutil  # noqa: E402
-    _debut = _vue.index("def _chemin_livret_hors_ligne():")
+    _debut = _vue.index('_MOJIBAKE_SIGNE = ')
+    # v7.24.2 — la tranche commence aux outils de réparation : la lecture
+    # blindée de _livret_html_embarque les appelle (_reparer_double_encodage,
+    # _page_livret_valide) — sans eux, l'épreuve des portes trébuche.
     _fin = _vue.index("def _render_dizaine_du_jour(")
     _bloc = _vue[_debut:_fin]
 
@@ -144,7 +149,10 @@ try:
         ns = {"os": os, "re": re, "json": json, "sys": sys,
               "__file__": (fichier_vue or os.path.join(
                   APP, "views", "view_espace_membre.py")),
-              "st": None}
+              "st": None,
+              "logger": types.SimpleNamespace(
+                  info=lambda *a, **k: None,
+                  warning=lambda *a, **k: None)}
         if principal:
             _faux_main = types.ModuleType("__main__")
             _faux_main.__file__ = principal
@@ -346,7 +354,8 @@ print("\n=== 7. LES RÉGRESSIONS (le livret de poche, le service worker) ===")
 ok("📖 Le livret hors-ligne — prier sans internet" in _vue,
    "le bouton or du livret de poche reste en place (nouvel onglet)")
 _sw = lire("static/sw.js")
-ok("livret-v7240" in _sw, "le cache du service worker garde sa feuille (livret-v7240)")
+ok(re.search(r"CACHE_LIVRET = 'livret-v\d+'", _sw) is not None,
+   "le cache du service worker garde sa feuille (lecture souple — v7.24.2 la lave)")
 ok("caches.match" in _sw, "hors ligne, le livret de poche s'ouvre du cache")
 _composants = lire("components.py")
 ok("sw.js?v=72400" in _composants,

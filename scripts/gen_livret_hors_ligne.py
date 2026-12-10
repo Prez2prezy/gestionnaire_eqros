@@ -1,9 +1,22 @@
 # -*- coding: utf-8 -*-
-"""v7.23.0/v7.24.0 — LE GÉNÉRATEUR DU LIVRET HORS-LIGNE (l'observation 04
-de la maison, puis sa suggestion 02) : la dizaine du jour qui prie SANS
+"""v7.23.0/v7.24.0/v7.24.2 — LE GÉNÉRATEUR DU LIVRET HORS-LIGNE (l'observation
+04 de la maison, puis sa suggestion 02) : la dizaine du jour qui prie SANS
 internet ni base lointaine — et qui vit AUSSI embarquée dans l'Espace de
 Prière, entre l'entête et le pied de page, dans le même onglet du fil de
 l'actualité.
+
+v7.24.2 — L'INTOUCABLE DES ACCENTS DANS LE CODE (leçon du 9 décembre) : le
+versement d'une page à l'hébergeur peut traverser un outil qui lit les octets
+UTF-8 comme du CP1252 et les resauve en UTF-8 (« double-encodage »). Toute la
+texte française devient « DiocÃ¨se », « fidÃ¨le »… — et surtout : UN NOM DE
+VARIABLE ACCENTUÉ (let carrés) devient « carrÃ©s », et © n'est pas une lettre
+en JavaScript → SyntaxError → le script meurt d'un coup, la page reste un
+coquillage vide (entête + pied, aucun contenu). DÉSORMAIS : (a) le code
+JavaScript et CSS n'utilise QUE des noms ASCII (carres, carre) — les accents
+restent dans les TEXTES, jamais dans le CODE ; (b) une garde à la génération
+refuse toute nouvelle variable accentuée ; (c) la vue lit la page et la
+répare elle-même si un versement à double-encodé (l'auto-réparation v7.24.2
+de _livret_html_embarque).
 
 Il lit LES MÊMES SOURCES que l'application — les 20 mystères de
 mysteres.py et les prières (introductions, Salve Regina) de la vue
@@ -29,7 +42,7 @@ import re
 from pathlib import Path
 
 DOSSIER_APP = Path(__file__).resolve().parents[1]
-VERSION = "v7.24.1"
+VERSION = "v7.24.2"
 
 # ── 1) LES MYSTÈRES ET LES COULEURS (mysteres.py, sans import) ────────
 _arbre_m = ast.parse((DOSSIER_APP / "mysteres.py").read_text(encoding="utf-8"))
@@ -86,8 +99,10 @@ MODELE = r"""<!DOCTYPE html>
   .p-titre { font-weight:bold; font-size:1rem; margin:14px 0 6px 0; }
   .p-centre { text-align:center; color:var(--indigo); font-weight:bold; line-height:1.8; }
   .p-italique { font-style:italic; color:#455a64; }
-  .carrés { display:flex; gap:5px; margin:8px 0 10px 0; flex-wrap:wrap; }
-  .carré { width:22px; height:22px; border-radius:4px; display:flex; align-items:center;
+  /* v7.24.2 — noms ASCII : les accents vivent dans les textes, jamais dans
+     le code (un versement à double-encodage tuerait le sélecteur sinon). */
+  .carres { display:flex; gap:5px; margin:8px 0 10px 0; flex-wrap:wrap; }
+  .carre { width:22px; height:22px; border-radius:4px; display:flex; align-items:center;
            justify-content:center; font-size:0.7rem; font-weight:bold; }
   .pastilles { display:flex; justify-content:center; gap:10px; margin:16px 0; flex-wrap:wrap; }
   .pastille { width:52px; height:52px; border-radius:50%; background:var(--or); color:var(--indigo);
@@ -563,12 +578,12 @@ function pageHtml(p) {
   }
   if (p.t === "grain") {
     const claus = (m.clausules || [])[p.g - 1] || "";
-    let carrés = "";
+    let carres = "";  /* v7.24.2 : nom ASCII — l'ancien nom accentué mourait en double-encodage */
     for (let i = 1; i <= 10; i++) {
-      carrés += '<div class="carré" style="background:' + (i <= p.g ? "#1A237E" : "#cccccc")
+      carres += '<div class="carre" style="background:' + (i <= p.g ? "#1A237E" : "#cccccc")
         + ';color:' + (i === p.g ? "#ffffff" : "#888888") + ';">' + i + '</div>';
     }
-    return cartePage('<div class="carrés">' + carrés + '</div>'
+    return cartePage('<div class="carres">' + carres + '</div>'
       + para("Je vous salue Marie, pleine de grâce,\nle Seigneur est avec vous.\nVous êtes bénie entre toutes les femmes,")
       + para("et Jésus, " + claus, coul, true, "1.1rem")
       + para("le fruit de vos entrailles, est béni.")
@@ -647,6 +662,19 @@ PAGE = (MODELE
         .replace("__MYSTERES_JSON__", json.dumps(MYSTERES, ensure_ascii=False))
         .replace("__COULEURS_JSON__", json.dumps(COULEURS, ensure_ascii=False))
         .replace("__PRIERES_JSON__", json.dumps(PRIERES, ensure_ascii=False)))
+
+# ── 4) LA GARDE DES NOMS (v7.24.2) ────────────────────────────────────
+# Le code (JavaScript, CSS, identifiants) ne doit porter AUCUN accent :
+# un versement à double-encodage transformerait « carrés » en « carrÃ©s »
+# et © n'est pas une lettre JS → SyntaxError → page-coquillage vide.
+# Les accents vivent dans les TEXTES affichés, jamais dans le CODE.
+_garde = re.search(
+    r"(?:let|const|var|function)\s+[A-Za-z_$\u00c0-\u024f]*[éèêëàâäùûüôöîïçÉÈÊËÀÂÄÙÛÜÔÖÎÏÇ]",
+    PAGE)
+assert not _garde, ("v7.24.2 — un identifiant accentué est revenu dans le code : "
+                    + _garde.group(0))
+for _mot in ("carré", "carrés"):
+    assert _mot not in PAGE, "v7.24.2 — l'ancien nom accentué « " + _mot + " » traîne"
 
 SORTIE = DOSSIER_APP / "static" / "livret_dizaine.html"
 SORTIE.write_text(PAGE, encoding="utf-8")
