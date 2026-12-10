@@ -2764,6 +2764,57 @@ l'abonnement déclarables. »
   base de production n'est jamais touchée.
 - `_VERSION_APPLI = "v7.16.6"`.
 
+### 86. v7.25.0 — La page qui se resserre encore : plus de badge après la validation, le livret ouvre ses pages, on ne recule pas, les grains reçoivent leur ✅
+
+MOT DU USER : « Super ! Une avancée très significative ! » puis les observations du 10 décembre 2026 —
+01 : « après avoir entré son jour de naissance et validé, la page qui suivra ne doit contenir que
+l'entête, le pack "📿 Ta dizaine du jour" + le bouton "← Retour au fil de l'actualité" et le pied de
+page — le badge "🕯️ Un jour, une dizaine" ne doit figurer plus » ; 02 : « ce qui se passe après le
+clic sur "📿 Ta dizaine du jour"… que la page se présente ainsi : l'entête, le livret et le pied de
+page — le badge et le bouton "📿 Égrener la dizaine" ne doivent plus figurer » ; b : « retirer de la
+page le raccourci "📖 Le livret hors-ligne — prier sans internet" » ; c : « retirer le "Hors-ligne"
+concernant le livret-ci, retirer "✖ Fermer le livret" dès l'affichage ; le bouton "Page ▶" reste
+valable pour le PC, sur le téléphone les pages sont tournées de la droite vers la gauche ; le bouton
+"◀ Page" à retirer — "on ne recule pas quand on médite le Rosaire" ; il y a un décompte de 20s
+invisible pour chacun des grains des 10 "Je vous salue Marie" au bout duquel un "✅" sous
+l'alignement des grains (centré) s'affiche pour signifier que la page peut être tournée maintenant ».
+
+- **01 — LA PAGE QUI SUIT LA VALIDATION** — le jour de naissance connu court-circuite la saisie :
+  le badge « 🕯️ Un jour, une dizaine » et son champ ne reviennent PLUS une fois validé (le fil du
+  lendemain, nouvelle session, retrouve la porte) ; la page porte l'entête, le pack
+  « 📿 Ta dizaine du jour », le bouton « ← Retour au fil de l'actualité », le pied de page.
+- **02 — LA PAGE DU LIVRET** — la couverture du livret SE TAIT en embarqué (`AVEC_COUV`) : fini le
+  badge « Ta dizaine du jour » et le bouton « 📿 Égrener la dizaine » DANS le livret — les pages du
+  jour ouvrent directement ; le bouton « ✖ Fermer le livre » est retiré dès l'affichage ; un seul
+  geste pour sortir : « ← Retour au fil de l'actualité » (la voix de la suggestion 01). Le pocket
+  garde SA couverture — seule porte de son livre.
+- **b — LE RACCOURCI À LA RETRAITE** — le bouton « 📖 Le livret hors-ligne — prier sans internet »
+  et son explication quittent la page du membre ; le livret prie au cœur de l'Espace, derrière
+  « 📿 Égrener la dizaine ». Le livret de poche reste dans les téléphones qui l'ont sauvé (le
+  service worker garde sa page) ; le récit reste dans les commentaires.
+- **c — LES PAGES QUI SE TOURNENT D'UN SEUL CÔTÉ** — le mot « hors-ligne » quitte l'entête, le
+  titre et la couverture (la page dit ce qu'elle fait : « il prie sans internet ») ; le bouton
+  « ◀ Page » est retiré, la flèche ← ne répond plus, `tourner()` ne connaît qu'un chemin ;
+  « Page ▶ » reste pour le PC ; sur le téléphone, le geste de la droite vers la gauche tourne la
+  page (swipe avant — le geste inverse ne fait rien, le défilement vertical reste entier) ;
+  chaque grain des 10 « Je vous salue Marie » porte un décompte invisible de 20 secondes
+  (`reglerCompte`, annulé et reparti à chaque page) au bout duquel un ✅ centré sous les grains
+  s'affiche — la page peut être tournée maintenant, au clic, à la flèche ou au geste. Jamais
+  automatiquement : la méditation ne presse personne.
+- **LE SERVICE WORKER AVANCE** — `livret-v7250` remplace `livret-v7242` : les téléphones
+  re-téléchargent la page neuve au premier passage en ligne ; `_ver_pwa` ne bouge pas
+  (`sw.js?v=72400` — le sw.js se retélécharge à l'octet près).
+- **Banc d'épreuve** — `scripts/test_v7250.py` (55 vérifications : le elif du jour connu, l'ordre
+  si→elif→else de la saisie, le livret sans Fermer avec son Retour, le lien du pocket absent et le
+  récit resté, les cinq gestes du livret — hors-ligne, ◀ Page, flèches, swipe avant, décompte ✅ —,
+  le compteur à couverture variable, les intouchables du 9 décembre, les régressions v7.24.x).
+  Régressions repassées et actualisées : v7.23.0 (42 ✅), v7.24.0 (64 ✅), v7.24.1 (59 ✅),
+  v7.24.2 (46 ✅) — les anciens bancs lisent désormais la version, la cache et les boutons en
+  lecture souple, l'absence du raccourci prouvée au lien fonctionnel près. Base de production
+  jamais touchée.
+- `_VERSION_APPLI = "v7.25.0"` · `VERSION = "v7.25.0"` (livret) · `CACHE_LIVRET = 'livret-v7250'`
+  (sw.js) · `_ver_pwa = "72400"` (inchangé).
+
 ### 85. v7.24.2 — Le couteau du double-encodage : le code sans accent, la vue qui répare, la cache lavée
 
 MOT DU USER : « Encore un tout petit peu d'effort, on y arrivera ! » puis « Tout le travail que tu
