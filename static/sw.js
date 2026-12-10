@@ -24,10 +24,15 @@
    « hors-ligne », son bouton « ◀ Page » et son geste inverse ; chaque
    grain porte son ✅ après 20 secondes. Les téléphones re-téléchargent
    la page neuve au premier passage en ligne.
+   v7.25.1 — LA CACHE AVANCE ENCORE (livret-v7251) : le livret perd son
+   bouton « Page ▶ » (le compteur reste, la page-grain tourne seule après
+   son ✅) et ses boutons de mémoire (« Effacer ma mémoire », « toucher
+   pour retirer ») — une journée priée est priée. Même mécanique : au
+   premier passage en ligne, la copie neuve remplace l'ancienne.
    ================================================================== */
 const ICONES = '/app/static/icon_espace_192.png';
 const LIVRET = '/app/static/livret_dizaine.html';
-const CACHE_LIVRET = 'livret-v7250';
+const CACHE_LIVRET = 'livret-v7251';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
