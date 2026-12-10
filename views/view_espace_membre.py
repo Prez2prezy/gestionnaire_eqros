@@ -1,5 +1,14 @@
 # ====================================================================
 # view_espace_membre.py — VERSION 7.8.11 (mise en page du feuillet)
+# v7.25.1 : LES RETOURS DU MÊME MATIN (le livret de l'Espace les vit de
+#   l'intérieur, la page du membre ne change pas) : le livret embarqué
+#   perd le bouton « Page ▶ » (le compteur « page X sur Y » reste seul —
+#   le PC tourne à la flèche → du clavier, la page-grain tourne seule
+#   après son ✅) ; dans le livret, tant que le ✅ des 20 secondes n'est
+#   pas affiché, la page ne peut PAS être tournée ; « 🧹 Effacer ma
+#   mémoire » et « ✅ Prié aujourd'hui — toucher pour retirer » sont
+#   retirés du livret de poche : une journée priée est priée, elle attend
+#   sagement la chaîne.
 # v7.25.0 : LA PAGE QUI SE RESERRRE ENCORE (les observations et suggestions
 #   du 10 décembre) : (01) après la validation du jour de naissance, la page
 #   ne porte plus le badge « 🕯️ Un jour, une dizaine » ni sa saisie —
@@ -240,7 +249,7 @@ from mysteres import get_mysteres_du_jour, COULEURS_TYPES, MYSTERES, get_mystere
 # v7.9.8 — UNE SEULE version pour TOUTE la vue : la carte d'accueil affichait
 # encore « v7.6 » (jamais suivie à chaque livraison) — désormais la carte et
 # le pied de page lisent la MÊME constante, mise à jour à chaque version.
-_VERSION_APPLI = "v7.25.0"
+_VERSION_APPLI = "v7.25.1"
 
 # v7.9.9 — la page Facebook du Mouvement / du diocèse : renseignée, l'icône
 # apparaît dans la barre de copyright du pied de page (même disposition que
