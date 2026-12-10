@@ -1,9 +1,24 @@
 # -*- coding: utf-8 -*-
-"""v7.23.0/v7.24.0/v7.24.2 — LE GÉNÉRATEUR DU LIVRET HORS-LIGNE (l'observation
-04 de la maison, puis sa suggestion 02) : la dizaine du jour qui prie SANS
-internet ni base lointaine — et qui vit AUSSI embarquée dans l'Espace de
-Prière, entre l'entête et le pied de page, dans le même onglet du fil de
-l'actualité.
+"""v7.23.0/v7.24.0/v7.24.2/v7.25.0 — LE GÉNÉRATEUR DU LIVRET HORS-LIGNE
+(l'observation 04 de la maison, puis sa suggestion 02) : la dizaine du jour
+qui prie SANS internet ni base lointaine — et qui vit AUSSI embarquée dans
+l'Espace de Prière, entre l'entête et le pied de page, dans le même onglet
+du fil de l'actualité.
+
+v7.25.0 — LES PAGES QUI SE TOURNENT D'UN SEUL CÔTÉ (les suggestions du 10
+décembre) : (c.1) le mot « hors-ligne » quitte l'entête et le titre — la
+page dit ce qu'elle fait (« il prie sans internet »), plus d'étiquette ;
+(c.2 côté page) en embarqué, la couverture SE TAIT — le livret ouvre
+directement ses pages, le badge et « 📿 Égrener la dizaine » ne vivent plus
+sur la page du livret (le pocket garde sa couverture, seule porte du livre) ;
+(c.3) le bouton « Page ▶ » reste (PC, et téléphone en secours) ; les pages
+se tournent AUSSI du geste de la droite vers la gauche (swipe avant) ;
+(c.4) le bouton « ◀ Page » est retiré, la flèche ← ne tourne plus, le geste
+inverse ne fait rien — « on ne recule pas quand on médite le Rosaire » ;
+(c.5) chaque grain des 10 « Je vous salue Marie » porte un décompte
+invisible de 20 secondes au bout duquel un ✅ centré sous les grains
+s'affiche : la page peut être tournée maintenant (au clic, à la flèche ou
+au geste — jamais automatiquement, la méditation ne presse personne).
 
 v7.24.2 — L'INTOUCABLE DES ACCENTS DANS LE CODE (leçon du 9 décembre) : le
 versement d'une page à l'hébergeur peut traverser un outil qui lit les octets
@@ -42,7 +57,7 @@ import re
 from pathlib import Path
 
 DOSSIER_APP = Path(__file__).resolve().parents[1]
-VERSION = "v7.24.2"
+VERSION = "v7.25.0"
 
 # ── 1) LES MYSTÈRES ET LES COULEURS (mysteres.py, sans import) ────────
 _arbre_m = ast.parse((DOSSIER_APP / "mysteres.py").read_text(encoding="utf-8"))
@@ -79,7 +94,7 @@ MODELE = r"""<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1A237E">
-<title>📿 Livret de la dizaine — hors-ligne · Diocèse de Grand-Bassam</title>
+<title>📿 Le livret de la dizaine · Diocèse de Grand-Bassam</title>
 <style>
   :root { --indigo:#1A237E; --indigo2:#283593; --or:#FFD700; }
   * { box-sizing:border-box; margin:0; padding:0; }
@@ -104,6 +119,10 @@ MODELE = r"""<!DOCTYPE html>
   .carres { display:flex; gap:5px; margin:8px 0 10px 0; flex-wrap:wrap; }
   .carre { width:22px; height:22px; border-radius:4px; display:flex; align-items:center;
            justify-content:center; font-size:0.7rem; font-weight:bold; }
+  /* v7.25.0 — le ✅ du décompte invisible : réservation de hauteur pour
+     que l'arrivée du signe ne pousse pas la page. */
+  .pret { text-align:center; font-size:1.5rem; color:#2e7d32;
+          min-height:1.9rem; line-height:1.9rem; margin:2px 0 4px 0; }
   .pastilles { display:flex; justify-content:center; gap:10px; margin:16px 0; flex-wrap:wrap; }
   .pastille { width:52px; height:52px; border-radius:50%; background:var(--or); color:var(--indigo);
               font-weight:bold; font-size:1.2rem; display:flex; align-items:center;
@@ -151,7 +170,7 @@ MODELE = r"""<!DOCTYPE html>
 <body>
 <div class="entete">
   <div class="t1">📿 Le livret de la dizaine</div>
-  <div class="t2">hors-ligne — il prie sans internet · Diocèse de Grand-Bassam · __VERSION__</div>
+  <div class="t2">il prie sans internet · Diocèse de Grand-Bassam · __VERSION__</div>
 </div>
 <div id="app"></div>
 <div class="pied">
@@ -195,6 +214,11 @@ const PARAM_NUM = parseInt(_Q.get("num") || "", 10);
 const PARAM_MATLOC = (_Q.get("matloc") || "").trim();
 const PARAM_JRNAIS = parseInt(_Q.get("jrnais") || "", 10);
 if (EMBARQUE) { document.body.classList.add("embarque"); }
+/* v7.25.0 — en embarqué, la couverture se tait : le livret ouvre SES pages
+   directement — le badge et « 📿 Égrener la dizaine » vivent dans l'Espace,
+   plus sur la page du livret. Le pocket garde sa couverture, seule porte
+   de son livre. */
+const AVEC_COUV = !EMBARQUE;
 
 /* ── LA RÈGLE DU JOUR (portage fidèle de mysteres.py — le VBA) ─────── */
 function normalise(v) { while (v > 20) { v -= 20; } while (v <= 0) { v += 20; } return v; }
@@ -317,6 +341,22 @@ function pontEmbarque(e) {
   catch (_) { window.open(u, "_blank"); }
   return false;
 }
+/* v7.25.0 — LE DÉCOMPTE INVISIBLE DES GRAINS : chaque page « Je vous
+   salue Marie » porte 20 secondes de silence ; au bout, un ✅ centré sous
+   les grains dit que la page peut être tournée maintenant — au clic, à
+   la flèche ou au geste. La méditation ne presse personne : la page ne
+   tourne jamais toute seule. */
+var compteTimer = null;
+function reglerCompte() {
+  if (compteTimer) { clearTimeout(compteTimer); compteTimer = null; }
+  const pret = document.getElementById("pret");
+  if (!pret) return;
+  pret.textContent = "";
+  compteTimer = setTimeout(function() {
+    const p2 = document.getElementById("pret");
+    if (p2) { p2.textContent = "\u2705"; }
+  }, 20000);
+}
 const CLE_JOURS = "pdr_jours_hl";
 const CLE_MODE = "pdr_mode_hl";
 function joursPries() {
@@ -400,7 +440,7 @@ function ecranAccueil() {
   const auj = new Date();
   const js = joursPries();
   let h = '<div class="banniere">'
-    + '<div class="b-or">📿 Ta dizaine du jour — hors-ligne</div>'
+    + '<div class="b-or">📿 Ta dizaine du jour</div>'
     + '<div class="b-blanc">Un jour, une dizaine — la même règle que l\'application,'
     + ' sans internet ni base lointaine.</div>'
     + '<div class="b-doux">' + auj.toLocaleDateString("fr-FR",
@@ -584,6 +624,7 @@ function pageHtml(p) {
         + ';color:' + (i === p.g ? "#ffffff" : "#888888") + ';">' + i + '</div>';
     }
     return cartePage('<div class="carres">' + carres + '</div>'
+      + '<div class="pret" id="pret"></div>'
       + para("Je vous salue Marie, pleine de grâce,\nle Seigneur est avec vous.\nVous êtes bénie entre toutes les femmes,")
       + para("et Jésus, " + claus, coul, true, "1.1rem")
       + para("le fruit de vos entrailles, est béni.")
@@ -614,40 +655,60 @@ function dessiner() {
     ajusterCadre();
     return;
   }
-  let h = pageCouverture();
+  let h = (AVEC_COUV ? pageCouverture() : "");
   if (etat.pages && etat.pages.length) {
     const p = etat.pages[etat.idx];
     h += pageHtml(p);
     const total = etat.pages.length;
+    /* v7.25.0 — « on ne recule pas quand on médite le Rosaire » : le
+       bouton « ◀ Page » est parti, la flèche ← ne tourne plus, le geste
+       inverse ne fait rien. Il reste « Page ▶ » (PC, et téléphone en
+       secours), le geste de la droite vers la gauche, et le compteur —
+       qui ne compte la couverture que quand elle existe (le pocket). */
     h += '<div class="nav">'
-      + '<button class="btn btn-doux" onclick="tourner(-1)"'
-      + (etat.idx === 0 ? ' style="visibility:hidden"' : "") + '>◀ Page</button>'
-      + '<div class="compteur">page ' + (etat.idx + 2) + ' sur ' + (total + 1)
+      + '<div class="compteur">page ' + (etat.idx + (AVEC_COUV ? 2 : 1)) + ' sur '
+      + (total + (AVEC_COUV ? 1 : 0))
       + ' — ' + (p.t === "intro" ? "introduction"
         : p.t === "outro" ? "fin du rosaire"
         : p.t === "merci" ? "remerciement"
         : p.t === "grain" ? p.m.titre.toLowerCase() + " · je vous salue " + p.g
         : p.m ? p.m.titre.toLowerCase() : "") + '</div>'
-      + '<button class="btn" onclick="tourner(1)"'
+      + '<button class="btn" onclick="tourner()"'
       + (etat.idx >= total - 1 ? ' style="visibility:hidden"' : "") + '>Page ▶</button>'
       + '</div>';
   }
   app.innerHTML = h;
   ajusterCadre();
+  reglerCompte();
 }
-function tourner(delta) {
+/* v7.25.0 — tourner ne connaît qu'un chemin : le suivant. */
+function tourner() {
   const total = etat.pages ? etat.pages.length : 0;
-  const nouveau = etat.idx + delta;
-  if (nouveau < 0 || nouveau >= total) return;
+  const nouveau = etat.idx + 1;
+  if (nouveau >= total) return;
   etat.idx = nouveau;
   dessiner();
   window.scrollTo(0, 0);
 }
 document.addEventListener("keydown", (e) => {
   if (etat.vue !== "livre") return;
-  if (e.key === "ArrowRight") tourner(1);
-  if (e.key === "ArrowLeft") tourner(-1);
+  if (e.key === "ArrowRight") tourner();
 });
+/* v7.25.0 — LE GESTE DU TÉLÉPHONE : la page se tourne de la droite vers
+   la gauche. Le geste inverse (de la gauche vers la droite) ne fait rien,
+   comme le bouton ◀ parti. Le défilement vertical reste entier. */
+let gesteX = 0, gesteY = 0;
+document.addEventListener("touchstart", (e) => {
+  if (etat.vue !== "livre") return;
+  gesteX = e.changedTouches[0].clientX;
+  gesteY = e.changedTouches[0].clientY;
+}, { passive: true });
+document.addEventListener("touchend", (e) => {
+  if (etat.vue !== "livre") return;
+  const dx = e.changedTouches[0].clientX - gesteX;
+  const dy = e.changedTouches[0].clientY - gesteY;
+  if (dx < -40 && Math.abs(dx) > Math.abs(dy) * 1.5) { tourner(); }
+}, { passive: true });
 /* v7.24.0 — arrivé de l'application (?num=…) : le livre s'ouvre tout
    seul, à la première page de la dizaine du jour. Sinon, l'accueil. */
 if (PARAM_NUM >= 1 && PARAM_NUM <= 20) { lancerLivre(PARAM_NUM); }

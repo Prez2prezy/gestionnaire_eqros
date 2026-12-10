@@ -118,15 +118,15 @@ ok('"matloc"] = str(matloc)' in _vue,
    "v7.24.1 — le membre voyage avec son MatLoc (le pont verse SES journées)")
 ok('"jrnais"] = int(jrnais)' in _vue,
    "v7.24.1 — le visiteur voyage avec son jour de naissance")
-ok('for _k in ("diz_ouvert", "diz_livret", "diz_page"):' in _vue,
-   "« ✖ Fermer le livre » referme le livre entier")
+ok('for _k in ("diz_ouvert", "diz_livret", "diz_page", "diz_focus"):' in _vue,
+   "v7.25.0 — « ← Retour au fil » referme le livre entier (le ✖ Fermer est parti)")
 ok(_vue.index("LE LIVRET HORS-LIGNE EMBARQUÉ")
    < _vue.index("LE LIVRE (l'ancien, gardé en secours"),
    "le livret embarqué campe AVANT l'ancien livre")
 ok("    pages = []" in _vue.split("LE LIVRE (l'ancien, gardé en secours")[-1],
    "l'ancien livre reste en secours (session ouverte avant la mise à jour)")
-ok('alt="Le livret de la dizaine — hors-ligne"' in _vue,
-   "v7.24.1 — l'incrustation porte son titre (accessibilité)")
+ok('alt="Le livret de la dizaine"' in _vue,
+   "v7.25.0 — l'incrustation porte son titre sans « hors-ligne » (accessibilité)")
 
 print("\n=== 4. LE PONT DU VISITEUR ===")
 ok("def _pont_visiteur_hors_ligne():" in _vue,
@@ -263,8 +263,8 @@ ok("v7.24.0" in _sw, "le service worker dit la version")
 _composants = lire("components.py")
 ok('_ver_pwa = "72400"' in _composants, "la version PWA dit 72400")
 ok("sw.js?v=72400" in _composants, "l'enregistrement du service worker porte 72400")
-ok("Le livret hors-ligne — prier sans internet" in _vue,
-   "le bouton or du livret de poche reste en place (nouvel onglet)")
+ok('href="/app/static/livret_dizaine.html" target="_blank"' not in _vue,
+   "v7.25.0 — le bouton or du livret de poche a quitté la page (le récit reste)")
 
 print("\n" + "=" * 60)
 if _ERR:

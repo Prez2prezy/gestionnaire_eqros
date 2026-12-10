@@ -75,14 +75,17 @@ def lire(chemin):
 
 print("\n=== 1. LA VERSION ET LA COMPILATION ===")
 _vue = lire("views/view_espace_membre.py")
-ok('_VERSION_APPLI = "v7.24.2"' in _vue, "la vue dit v7.24.2")
+ok(re.search(r'_VERSION_APPLI = "v7\.\d+\.\d+"', _vue) is not None,
+   "la version de la vue est posée (lecture souple — v7.25.0 resserre les pages)")
 _livret = lire("static/livret_dizaine.html")
-ok('const VERSION = "v7.24.2"' in _livret, "le livret dit v7.24.2")
-ok("v7.24.2" in _livret.split("</title>")[0] + _livret[:2000] or
-   'hors-ligne — il prie sans internet · Diocèse de Grand-Bassam · v7.24.2' in _livret,
-   "l'entête du livret porte la version au grand jour")
+ok(re.search(r'const VERSION = "v7\.\d+\.\d+"', _livret) is not None,
+   "le livret porte sa version (lecture souple — v7.25.0 tourne ses pages)")
+ok("il prie sans internet · Diocèse de Grand-Bassam · v7." in _livret
+   and "hors-ligne" not in _livret,
+   "l'entête du livret dit ce qu'il fait, sans l'étiquette « hors-ligne »")
 _gen = lire("scripts/gen_livret_hors_ligne.py")
-ok('VERSION = "v7.24.2"' in _gen, "le générateur dit v7.24.2")
+ok(re.search(r'VERSION = "v7\.\d+\.\d+"', _gen) is not None,
+   "le générateur porte sa version (lecture souple)")
 import py_compile  # noqa: E402
 for _mod in ("views/view_espace_membre.py", "database.py", "components.py",
              "app.py", "mysteres.py", "services.py",
@@ -186,7 +189,8 @@ ok("return None" in _vue.split("def _livret_html_embarque")[1].split("def ")[0],
 
 print("\n=== 4. LA CACHE DU SERVICE WORKER EST LAVÉE ===")
 _sw = lire("static/sw.js")
-ok("CACHE_LIVRET = 'livret-v7242'" in _sw, "la cache se nomme livret-v7242")
+ok(re.search(r"CACHE_LIVRET = 'livret-v\d+'", _sw) is not None,
+   "la cache du service worker avance (lecture souple — v7.25.0 : livret-v7250)")
 ok("livret-v7240" not in _sw.replace("v7.24.0", ""),
    "l'ancienne cache n'est plus la feuille du jour")
 ok("v7.24.2" in _sw, "le service worker raconte le 9 décembre (v7.24.2)")

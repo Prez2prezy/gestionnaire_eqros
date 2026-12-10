@@ -113,24 +113,24 @@ ok('lambda _m: _m.group(0) + _injection' in _vue,
 ok('_livret_iframe(_html, height="content"' in _vue.replace(
     '_st_iframe(_html, height="content"', '_livret_iframe(_html, height="content"'),
    "le cadre se taille au contenu (height=\"content\")")
-ok('alt="Le livret de la dizaine — hors-ligne"' in _vue,
-   "l'incrustation porte son titre (accessibilité)")
+ok('alt="Le livret de la dizaine"' in _vue,
+   "v7.25.0 — l'incrustation porte son titre sans « hors-ligne » (accessibilité)")
 ok("_comp_html(_html, height=1200)" in _vue,
    "le repli vétuste existe (Streamlit ancien)")
 ok("if not _livret_iframe(_html):" in _vue,
    "le repli ne prend la relais que si st.iframe dit non")
 ok('st.session_state.pop("diz_livret", None)\n'
-   '        st.caption("📴 Le livret hors-ligne est introuvable' in _vue,
+   '        st.caption("📴 La page du livret est introuvable' in _vue,
    "page manquante : le livre intérieur prend le relais (jamais de vide)")
 ok(_vue.index("LE LIVRET HORS-LIGNE EMBARQUÉ")
    < _vue.index("LE LIVRE (l'ancien, gardé en secours"),
    "le livret embarqué campe AVANT l'ancien livre")
 ok("    pages = []" in _vue.split("LE LIVRE (l'ancien, gardé en secours")[-1],
    "l'ancien livre reste en secours (session ouverte avant la mise à jour)")
-ok('for _k in ("diz_ouvert", "diz_livret", "diz_page"):' in _vue,
-   "« ✖ Fermer le livre » referme le livre entier")
-ok("Si la page tourne en " in _vue and "sas du nuage" in _vue,
-   "le livret de poche prévient honnêtement (boucle → l'Espace l'attend)")
+ok('for _k in ("diz_ouvert", "diz_livret", "diz_page", "diz_focus"):' in _vue,
+   "v7.25.0 — « ← Retour au fil » referme le livre entier (le ✖ Fermer est parti)")
+ok("Si la page tourne en " not in _vue,
+   "v7.25.0 — le raccourci et son avertissement ont quitté la page ensemble")
 ok('st.session_state["diz_focus"] = True' in _vue,
    "la page resserrée de la v7.24.0 reste en place (suggestion 01)")
 
@@ -351,8 +351,12 @@ except Exception as _e:  # noqa: BLE001
     ok(False, "l'épreuve de la base a trébuché : " + repr(_e))
 
 print("\n=== 7. LES RÉGRESSIONS (le livret de poche, le service worker) ===")
-ok("📖 Le livret hors-ligne — prier sans internet" in _vue,
-   "le bouton or du livret de poche reste en place (nouvel onglet)")
+ok('href="/app/static/livret_dizaine.html" target="_blank"' not in _vue,
+   "v7.25.0 — le bouton or du livret de poche a quitté la page (le récit reste)")
+ok('key="diz_fermer_livret"' not in _vue,
+   "v7.25.0 — « ✖ Fermer le livre » est retiré dès l'affichage du livret")
+ok("diz_retour_livre" in _vue,
+   "v7.25.0 — la page du livret garde son « ← Retour au fil de l'actualité »")
 _sw = lire("static/sw.js")
 ok(re.search(r"CACHE_LIVRET = 'livret-v\d+'", _sw) is not None,
    "le cache du service worker garde sa feuille (lecture souple — v7.24.2 la lave)")
