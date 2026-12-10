@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""v7.23.0/v7.24.0/v7.24.2/v7.25.0 — LE GÉNÉRATEUR DU LIVRET HORS-LIGNE
+"""v7.23.0/v7.24.0/v7.24.2/v7.25.0/v7.25.1 — LE GÉNÉRATEUR DU LIVRET HORS-LIGNE
 (l'observation 04 de la maison, puis sa suggestion 02) : la dizaine du jour
 qui prie SANS internet ni base lointaine — et qui vit AUSSI embarquée dans
 l'Espace de Prière, entre l'entête et le pied de page, dans le même onglet
@@ -19,6 +19,21 @@ inverse ne fait rien — « on ne recule pas quand on médite le Rosaire » ;
 invisible de 20 secondes au bout duquel un ✅ centré sous les grains
 s'affiche : la page peut être tournée maintenant (au clic, à la flèche ou
 au geste — jamais automatiquement, la méditation ne presse personne).
+
+v7.25.1 — LES RETOURS DU MÊME MATIN (le livre apprend ses gestes) :
+(d.1) le bouton « Page ▶ » quitte la barre des pages — le compteur
+« page X sur Y » reste seul ; le PC tourne à la flèche → du clavier, le
+téléphone au geste de la droite vers la gauche, et chaque page-grain se
+tourne TOUTE SEULE 5 secondes après son ✅ (le défilement automatique de
+la droite vers la gauche) ; tant que le ✅ n'est pas là, la page ne peut
+PAS être tournée — le geste et la flèche restent sans effet ;
+(d.2) la nouvelle page arrive avec un petit mouvement de la droite
+(prefers-reduced-motion respecté) ; (d.3) « 🧹 Effacer ma mémoire »
+quitte la couverture du pocket : les journées priées attendent la chaîne,
+plus personne ne les efface à la main ; (d.4) sur la page du
+remerciement, « ✅ Prié aujourd'hui — toucher pour retirer » est retiré :
+une journée priée est priée — il reste le pointage du jour, la mémoire
+du téléphone et le pont vers la chaîne.
 
 v7.24.2 — L'INTOUCABLE DES ACCENTS DANS LE CODE (leçon du 9 décembre) : le
 versement d'une page à l'hébergeur peut traverser un outil qui lit les octets
@@ -57,7 +72,7 @@ import re
 from pathlib import Path
 
 DOSSIER_APP = Path(__file__).resolve().parents[1]
-VERSION = "v7.25.0"
+VERSION = "v7.25.1"
 
 # ── 1) LES MYSTÈRES ET LES COULEURS (mysteres.py, sans import) ────────
 _arbre_m = ast.parse((DOSSIER_APP / "mysteres.py").read_text(encoding="utf-8"))
@@ -148,9 +163,15 @@ MODELE = r"""<!DOCTYPE html>
   .btn-doux { background:#fff; color:var(--indigo); border:2px solid var(--indigo); }
   .nav { position:fixed; bottom:0; left:0; right:0; background:#1A237E;
          border-top:2px solid var(--or); padding:10px 12px; display:flex;
-         gap:10px; align-items:center; justify-content:space-between; z-index:9; }
+         align-items:center; z-index:9; }
   .nav .compteur { color:#9fa6d8; font-size:0.8rem; text-align:center; flex:1; }
-  .nav .btn { padding:8px 16px; font-size:0.9rem; }
+  /* v7.25.1 — le défilement de la droite vers la gauche : la nouvelle
+     page arrive de ce côté, comme le feuillet d'un livre. Le garde-fou
+     des réglages « réduire les mouvements » est respecté. */
+  @keyframes arrivee { from { opacity:.15; transform:translateX(30px); }
+                       to { opacity:1; transform:none; } }
+  .tourne { animation:arrivee .35s ease-out; }
+  @media (prefers-reduced-motion:reduce) { .tourne { animation:none; } }
   .lien-pont { color:#1565c0; font-weight:bold; }
   .note-doux { font-size:0.82rem; color:#5d5570; line-height:1.6; margin-top:8px; }
   .pied { text-align:center; color:#9fa6d8; font-size:0.78rem; margin:20px 12px; line-height:1.7; }
@@ -341,21 +362,42 @@ function pontEmbarque(e) {
   catch (_) { window.open(u, "_blank"); }
   return false;
 }
-/* v7.25.0 — LE DÉCOMPTE INVISIBLE DES GRAINS : chaque page « Je vous
-   salue Marie » porte 20 secondes de silence ; au bout, un ✅ centré sous
-   les grains dit que la page peut être tournée maintenant — au clic, à
-   la flèche ou au geste. La méditation ne presse personne : la page ne
-   tourne jamais toute seule. */
+/* v7.25.1 — LE DÉCOMPTE INVISIBLE DES GRAINS ET SON VERROU : chaque page
+   « Je vous salue Marie » porte 20 secondes de silence ; tant que le ✅
+   n'est pas là, la page ne peut PAS être tournée — ni au geste, ni à la
+   flèche. Au bout des 20 secondes, le ✅ centré sous les grains s'affiche
+   (« tu peux tourner maintenant ») et, 5 secondes plus tard, si la page
+   n'a pas déjà été tournée, elle se tourne toute seule : le défilement
+   automatique de la droite vers la gauche. Les pages sans décompte
+   (passage, intentions, Notre Père, Gloria…) ne sont jamais verrouillées. */
 var compteTimer = null;
+var defileTimer = null;
+var DUREE_GRAIN = 20000;  /* les 20 secondes de chaque « Je vous salue Marie » */
+var DELAI_DEFILE = 5000;  /* le souffle après le ✅, puis la page tourne seule */
+function pageEncoreCompte() {
+  const pret = document.getElementById("pret");
+  return !!(pret && pret.textContent === "");
+}
 function reglerCompte() {
   if (compteTimer) { clearTimeout(compteTimer); compteTimer = null; }
+  if (defileTimer) { clearTimeout(defileTimer); defileTimer = null; }
   const pret = document.getElementById("pret");
   if (!pret) return;
   pret.textContent = "";
   compteTimer = setTimeout(function() {
     const p2 = document.getElementById("pret");
     if (p2) { p2.textContent = "\u2705"; }
-  }, 20000);
+    lancerDefile();
+  }, DUREE_GRAIN);
+}
+/* v7.25.1 — le défilement automatique : armé quand le ✅ paraît, annulé
+   à chaque page dessinée (si le lecteur a déjà tourné, rien ne tourne
+   deux fois). La dernière page n'a rien derrière elle : elle reste. */
+function lancerDefile() {
+  if (defileTimer) { clearTimeout(defileTimer); defileTimer = null; }
+  const total = etat.pages ? etat.pages.length : 0;
+  if (etat.idx >= total - 1) return;
+  defileTimer = setTimeout(function() { tourner(true); }, DELAI_DEFILE);
 }
 const CLE_JOURS = "pdr_jours_hl";
 const CLE_MODE = "pdr_mode_hl";
@@ -368,11 +410,9 @@ function pointerJour(iso) {
   if (js.indexOf(iso) < 0) { js.push(iso); js.sort(); localStorage.setItem(CLE_JOURS, JSON.stringify(js)); }
   dessiner();
 }
-function retirerJour(iso) {
-  const js = joursPries().filter(j => j !== iso);
-  localStorage.setItem(CLE_JOURS, JSON.stringify(js));
-  dessiner();
-}
+/* v7.25.1 — « Effacer ma mémoire » et « toucher pour retirer » sont
+   retirés : une journée priée est priée — elle attend sagement la chaîne,
+   le téléphone la garde, plus personne ne l'efface à la main. */
 /* les [R]…[/R] (vers centrés) et [I]…[/I] (italiques) du Père Eyquem */
 function blocsTexte(t) {
   const out = [];
@@ -471,8 +511,7 @@ function ecranAccueil() {
       + '<div class="liste-jours">' + esc(js.join(" · ")) + '</div>'
       + '<div style="text-align:center; margin-top:10px;">'
       + '<a class="btn" target="_blank" rel="noopener" href="' + pontHref()
-      + '" onclick="return pontEmbarque(event)">🔗 Remettre mes journées dans la chaîne</a>'
-      + ' <button class="btn btn-doux" onclick="effacerJours()">🧹 Effacer ma mémoire</button></div>'
+      + '" onclick="return pontEmbarque(event)">🔗 Remettre mes journées dans la chaîne</a></div>'
       + '<div class="note-doux">Le lien ouvre l\'Espace de Prière (il faut le réseau) —'
       + ' la chaîne ne compte jamais deux fois la même journée. Hors ligne,'
       + ' tes journées attendent sagement dans ce téléphone.</div></details>';
@@ -484,7 +523,6 @@ function ecranAccueil() {
 function choisirMode(m) { modeChoix = m; etat.num = null;
   try { localStorage.setItem(CLE_MODE, JSON.stringify({ mode: m })); } catch (_) { }
   dessiner(); }
-function effacerJours() { localStorage.removeItem(CLE_JOURS); dessiner(); }
 function ouvrirMembre() {
   const v = parseInt((document.getElementById("champ-num") || {}).value, 10);
   if (!v || v < 1 || v > 20) { alert("Entre ton numéro de méditation (1 à 20)."); return; }
@@ -564,11 +602,14 @@ function pageHtml(p) {
     let h = '<div class="carte"><div class="carte-hd">📿 LA CHAÎNE COMPTE SUR TOI</div>'
       + '<p class="p-para" style="text-align:center; font-size:1.15rem; color:#1A237E; font-weight:bold; margin:14px 0;">'
       + '🙏 Merci Sainte Mère de Dieu pour ton aide de ce jour !</p>';
-    h += '<div style="text-align:center; margin:12px 0;">'
-      + (pointe
-        ? '<button class="btn btn-doux" onclick="retirerJour(\'' + auj + '\')">✅ Prié aujourd\'hui — toucher pour retirer</button>'
-        : '<button class="btn" onclick="pointerJour(\'' + auj + '\')">✅ J\'ai prié ma dizaine aujourd\'hui</button>')
-      + '</div>';
+    /* v7.25.1 — le bouton « toucher pour retirer » est retiré : une
+       journée priée est priée. Il reste le pointage du jour (quand le
+       jour n'est pas encore noté), la mémoire du téléphone et le pont. */
+    if (!pointe) {
+      h += '<div style="text-align:center; margin:12px 0;">'
+        + '<button class="btn" onclick="pointerJour(\'' + auj + '\')">✅ J\'ai prié ma dizaine aujourd\'hui</button>'
+        + '</div>';
+    }
     if (pries.length) {
       h += '<div class="liste-jours">🧵 Dans la mémoire de ce téléphone : '
         + esc(pries.join(" · ")) + '</div>'
@@ -658,13 +699,14 @@ function dessiner() {
   let h = (AVEC_COUV ? pageCouverture() : "");
   if (etat.pages && etat.pages.length) {
     const p = etat.pages[etat.idx];
-    h += pageHtml(p);
+    h += '<div class="tourne">' + pageHtml(p) + '</div>';
     const total = etat.pages.length;
-    /* v7.25.0 — « on ne recule pas quand on médite le Rosaire » : le
-       bouton « ◀ Page » est parti, la flèche ← ne tourne plus, le geste
-       inverse ne fait rien. Il reste « Page ▶ » (PC, et téléphone en
-       secours), le geste de la droite vers la gauche, et le compteur —
-       qui ne compte la couverture que quand elle existe (le pocket). */
+    /* v7.25.1 — « on ne recule pas quand on médite le Rosaire » : la
+       barre des pages ne porte plus AUCUN bouton — « ◀ Page » est parti
+       depuis v7.25.0, « Page ▶ » part ce matin. Le PC tourne à la flèche
+       → du clavier, le téléphone au geste de la droite vers la gauche,
+       la page-grain tourne seule après son ✅. Reste le compteur — qui
+       ne compte la couverture que quand elle existe (le pocket). */
     h += '<div class="nav">'
       + '<div class="compteur">page ' + (etat.idx + (AVEC_COUV ? 2 : 1)) + ' sur '
       + (total + (AVEC_COUV ? 1 : 0))
@@ -673,16 +715,18 @@ function dessiner() {
         : p.t === "merci" ? "remerciement"
         : p.t === "grain" ? p.m.titre.toLowerCase() + " · je vous salue " + p.g
         : p.m ? p.m.titre.toLowerCase() : "") + '</div>'
-      + '<button class="btn" onclick="tourner()"'
-      + (etat.idx >= total - 1 ? ' style="visibility:hidden"' : "") + '>Page ▶</button>'
       + '</div>';
   }
   app.innerHTML = h;
   ajusterCadre();
   reglerCompte();
 }
-/* v7.25.0 — tourner ne connaît qu'un chemin : le suivant. */
-function tourner() {
+/* v7.25.1 — tourner ne connaît qu'un chemin : le suivant. Et tant que
+   le décompte des 20 secondes court (le ✅ absent), le chemin est fermé
+   au geste comme à la flèche — seul le défilement automatique passe
+   (auto = vrai), et il n'entre qu'après le ✅. */
+function tourner(auto) {
+  if (!auto && pageEncoreCompte()) return;
   const total = etat.pages ? etat.pages.length : 0;
   const nouveau = etat.idx + 1;
   if (nouveau >= total) return;
@@ -694,9 +738,10 @@ document.addEventListener("keydown", (e) => {
   if (etat.vue !== "livre") return;
   if (e.key === "ArrowRight") tourner();
 });
-/* v7.25.0 — LE GESTE DU TÉLÉPHONE : la page se tourne de la droite vers
-   la gauche. Le geste inverse (de la gauche vers la droite) ne fait rien,
-   comme le bouton ◀ parti. Le défilement vertical reste entier. */
+/* v7.25.0/v7.25.1 — LE GESTE DU TÉLÉPHONE : la page se tourne de la
+   droite vers la gauche. Le geste inverse (de la gauche vers la droite)
+   ne fait rien, comme le bouton ◀ parti. Le défilement vertical reste
+   entier. Tant que le ✅ n'est pas affiché, le geste reste sans effet. */
 let gesteX = 0, gesteY = 0;
 document.addEventListener("touchstart", (e) => {
   if (etat.vue !== "livre") return;

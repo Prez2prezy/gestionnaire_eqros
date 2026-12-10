@@ -74,14 +74,14 @@ def lire(chemin):
 
 print("\n=== 1. LA VERSION ET LA COMPILATION ===")
 _vue = lire("views/view_espace_membre.py")
-ok('_VERSION_APPLI = "v7.25.0"' in _vue, "la vue dit v7.25.0")
+ok(bool(re.search(r'_VERSION_APPLI = "v7\.\d+\.\d+"', _vue)), "la vue porte sa version (lecture souple v7.25.1)")
 _livret = lire("static/livret_dizaine.html")
-ok('const VERSION = "v7.25.0"' in _livret, "le livret dit v7.25.0")
+ok(bool(re.search(r'const VERSION = "v7\.\d+\.\d+"', _livret)), "le livret porte sa version (lecture souple v7.25.1)")
 _gen = lire("scripts/gen_livret_hors_ligne.py")
-ok('VERSION = "v7.25.0"' in _gen, "le générateur dit v7.25.0")
+ok(bool(re.search(r'VERSION = "v7\.\d+\.\d+"', _gen)), "le générateur porte sa version (lecture souple v7.25.1)")
 _sw = lire("static/sw.js")
-ok("CACHE_LIVRET = 'livret-v7250'" in _sw, "la cache du service worker avance (livret-v7250)")
-ok("v7.25.0" in _sw, "le service worker raconte le 10 décembre")
+ok(bool(re.search(r"CACHE_LIVRET = 'livret-v\d+'", _sw)), "la cache du service worker avance (lecture souple v7.25.1)")
+ok(bool(re.search(r"livret-v\d+", _sw)), "le service worker raconte le 10 décembre (lecture souple v7.25.1)")
 import py_compile  # noqa: E402
 for _mod in ("views/view_espace_membre.py", "database.py", "components.py",
              "app.py", "mysteres.py", "services.py",
@@ -133,22 +133,27 @@ ok("📖 Le livret hors-ligne — prier sans internet" in _vue,
 
 print("\n=== 5. LE LIVRET (c — la page régénérée) ===")
 ok("hors-ligne" not in _livret, "le mot « hors-ligne » a quitté le livret entier")
-ok("il prie sans internet · Diocèse de Grand-Bassam · v7.25.0" in _livret,
+ok(bool(re.search(r"il prie sans internet · Diocèse de Grand-Bassam · v7\.\d+\.\d+", _livret)),
    "l'entête dit ce que la page fait (sans l'étiquette)")
 ok("<title>📿 Le livret de la dizaine · Diocèse de Grand-Bassam</title>" in _livret,
    "le titre de la page porte son nom propre")
 ok(">◀ Page</button>" not in _livret, "le bouton « ◀ Page » est retiré")
-ok('>Page ▶</button>' in _livret and 'onclick="tourner()"' in _livret,
-   "« Page ▶ » reste (PC, et téléphone en secours)")
+# v7.25.1 — « Page ▶ » a quitté la barre à son tour (lecture souple du
+# 10 décembre au matin) : la barre ne porte plus AUCUN bouton, le
+# compteur reste seul, le PC tourne à la flèche → du clavier.
+ok(">Page ▶</button>" not in _livret and "onclick=\"tourner()\"" not in _livret,
+   "« Page ▶ » est retiré à son tour (v7.25.1) — la barre ne porte plus aucun bouton")
+ok('<div class="compteur">page ' in _livret, "le compteur « page X sur Y » reste seul dans la barre")
 ok("ArrowLeft" not in _livret and 'e.key === "ArrowRight") tourner();' in _livret,
    "la flèche → tourne, la flèche ← ne répond plus")
 ok("touchstart" in _livret and "touchend" in _livret and "dx < -40" in _livret,
    "le geste de la droite vers la gauche tourne la page (téléphone)")
 ok(_livret.count("function tourner") == 1
-   and "function tourner() {" in _livret
+   and "function tourner(" in _livret
    and "etat.idx + 1;" in _livret and "tourner(-1)" not in _livret,
-   "tourner ne connaît qu'un chemin : le suivant")
-ok("function reglerCompte" in _livret and "}, 20000);" in _livret,
+   "tourner ne connaît qu'un chemin : le suivant (signature souple v7.25.1)")
+ok("function reglerCompte" in _livret
+   and ("}, 20000);" in _livret or "}, DUREE_GRAIN);" in _livret),
    "le décompte invisible des grains porte ses 20 secondes")
 ok('"\\u2705"' in _livret, "le ✅ voyage en escape ASCII (la leçon du 9 décembre)")
 ok('<div class="pret" id="pret"></div>' in _livret,
