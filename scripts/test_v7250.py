@@ -111,9 +111,11 @@ ok('key="diz_retour_fil"' in _vue,
 print("\n=== 3. LA SUGGESTION 02 (la page du livret) ===")
 ok('key="diz_fermer_livret"' not in _vue,
    "« ✖ Fermer le livre » est retiré dès l'affichage du livret")
-ok('key="diz_retour_livre"' in _vue
-   and 'for _k in ("diz_ouvert", "diz_livret", "diz_page", "diz_focus"):' in _vue,
-   "le retour au fil referme le livre entier (le même geste que la suggestion 01)")
+# v7.25.2 — « ← Retour au fil » quitte la page du livret (lecture souple
+# du 11 décembre) : accentuer la concentration du priant, ne pas tenter
+# « le Diable » — le fil attend derrière le retour du navigateur.
+ok('key="diz_retour_livre"' not in _vue,
+   "v7.25.2 — la page du livret ne porte plus de bouton retour (lecture souple)")
 ok("Le livret prie ici sans la base lointaine" not in _vue,
    "la légende technique a quitté la page du livret")
 ok('st.caption("📴 La page du livret est introuvable' in _vue,
@@ -138,11 +140,11 @@ ok(bool(re.search(r"il prie sans internet · Diocèse de Grand-Bassam · v7\.\d+
 ok("<title>📿 Le livret de la dizaine · Diocèse de Grand-Bassam</title>" in _livret,
    "le titre de la page porte son nom propre")
 ok(">◀ Page</button>" not in _livret, "le bouton « ◀ Page » est retiré")
-# v7.25.1 — « Page ▶ » a quitté la barre à son tour (lecture souple du
-# 10 décembre au matin) : la barre ne porte plus AUCUN bouton, le
-# compteur reste seul, le PC tourne à la flèche → du clavier.
-ok(">Page ▶</button>" not in _livret and "onclick=\"tourner()\"" not in _livret,
-   "« Page ▶ » est retiré à son tour (v7.25.1) — la barre ne porte plus aucun bouton")
+# v7.25.2 — « Page ▶ » est revenu, SUR LE PC SEULEMENT (lecture souple du
+# 11 décembre) : v7.25.0 le gardait pour le PC, v7.25.1 l'a retiré
+# partout, v7.25.2 le remet sur le PC — le téléphone au seul geste.
+ok(">Page ▶</button>" in _livret and "@media (hover:hover) and (pointer:fine)" in _livret,
+   "« Page ▶ » est revenu sur le PC seulement (v7.25.2 — lecture souple)")
 ok('<div class="compteur">page ' in _livret, "le compteur « page X sur Y » reste seul dans la barre")
 ok("ArrowLeft" not in _livret and 'e.key === "ArrowRight") tourner();' in _livret,
    "la flèche → tourne, la flèche ← ne répond plus")

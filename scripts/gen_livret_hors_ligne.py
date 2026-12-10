@@ -35,6 +35,21 @@ remerciement, « ✅ Prié aujourd'hui — toucher pour retirer » est retiré :
 une journée priée est priée — il reste le pointage du jour, la mémoire
 du téléphone et le pont vers la chaîne.
 
+v7.25.2 — LES DERNIERS AJUSTEMENTS (les retours du même jour encore) :
+(e.1) « Page ▶ » revient dans la barre des pages, SUR LE PC SEULEMENT
+(« Rétablis-la sur PC "UNIQUEMENT" et que la flèche → du clavier soit
+son secours » — le téléphone ne le voit pas, son geste de la droite
+vers la gauche suffit) ; le bouton suit le verrou des 20 secondes : il
+dort pendant le décompte et s'allume quand le ✅ paraît — rien ne se
+tourne avant le ✅ ; sur la dernière page il se tait (rien derrière) ;
+(e.2) le bouton « ← Retour au fil de l'actualité » quitte la page du
+livret dans l'Espace (la vue) — « l'idée est d'accentuer la
+concentration du priant et de ne pas tenter le Diable » ; le fil attend
+ derrière le geste de retour du navigateur ; (e.3) le pont
+« 🔗 Remettre mes journées dans la chaîne » ouvre la page suivante DANS
+LE MÊME ONGLET — plus aucun nouvel onglet, ni dans l'Espace ni dans le
+pocket.
+
 v7.24.2 — L'INTOUCABLE DES ACCENTS DANS LE CODE (leçon du 9 décembre) : le
 versement d'une page à l'hébergeur peut traverser un outil qui lit les octets
 UTF-8 comme du CP1252 et les resauve en UTF-8 (« double-encodage »). Toute la
@@ -72,7 +87,7 @@ import re
 from pathlib import Path
 
 DOSSIER_APP = Path(__file__).resolve().parents[1]
-VERSION = "v7.25.1"
+VERSION = "v7.25.2"
 
 # ── 1) LES MYSTÈRES ET LES COULEURS (mysteres.py, sans import) ────────
 _arbre_m = ast.parse((DOSSIER_APP / "mysteres.py").read_text(encoding="utf-8"))
@@ -165,6 +180,17 @@ MODELE = r"""<!DOCTYPE html>
          border-top:2px solid var(--or); padding:10px 12px; display:flex;
          align-items:center; z-index:9; }
   .nav .compteur { color:#9fa6d8; font-size:0.8rem; text-align:center; flex:1; }
+  /* v7.25.2 — « Page ▶ » revient dans la barre, SUR LE PC SEULEMENT :
+     (hover:hover) et (pointer:fine) reconnaissent la souris — le
+     téléphone ne voit rien, son geste de la droite vers la gauche
+     suffit. Tant que le décompte des 20 secondes court, le bouton
+     dort (discret) ; il s'allume quand le ✅ paraît. */
+  .btn-page { display:none; background:linear-gradient(135deg,var(--indigo) 0%,var(--indigo2) 100%);
+              color:var(--or); font-weight:bold; font-size:0.82rem;
+              padding:8px 16px; border-radius:10px; border:2px solid var(--or);
+              font-family:inherit; cursor:pointer; white-space:nowrap; }
+  .btn-page[disabled] { opacity:.4; cursor:default; }
+  @media (hover:hover) and (pointer:fine) { .btn-page { display:inline-block; } }
   /* v7.25.1 — le défilement de la droite vers la gauche : la nouvelle
      page arrive de ce côté, comme le feuillet d'un livre. Le garde-fou
      des réglages « réduire les mouvements » est respecté. */
@@ -344,10 +370,10 @@ function ajusterCadre() {
   } catch (_) { }
 }
 
-/* ── LE PONT (v7.24.0) : l'adresse porte QUI prie (?matloc= le membre,
-   ?jrnais= le visiteur) pour que la chaîne reçoive les journées à la
-   bonne porte. Embarqué, le pont navigue le MÊME onglet (la demande du
-   fil) ; le livret de poche garde son nouvel onglet d'origine. ── */
+/* ── LE PONT (v7.24.0, v7.25.2) : l'adresse porte QUI prie (?matloc= le
+   membre, ?jrnais= le visiteur) pour que la chaîne reçoive les journées
+   à la bonne porte. Partout — embarqué comme de poche — le pont ouvre
+   la page suivante DANS LE MÊME ONGLET (la demande de la maison). ── */
 function pontHref() {
   let u = "/?espace=1";
   if (PARAM_MATLOC) u += "&matloc=" + encodeURIComponent(PARAM_MATLOC);
@@ -358,14 +384,20 @@ function pontEmbarque(e) {
   if (!EMBARQUE) return true;
   if (e && e.preventDefault) e.preventDefault();
   const u = pontHref();
+  /* v7.25.2 — le pont navigue le MÊME onglet, toujours : plus aucun
+     nouvel onglet, ni dans l'Espace ni dans le pocket. */
   try { window.top.location.href = u; }
-  catch (_) { window.open(u, "_blank"); }
+  catch (_) {
+    try { window.parent.location.href = u; }
+    catch (_) { window.location.href = u; }
+  }
   return false;
 }
-/* v7.25.1 — LE DÉCOMPTE INVISIBLE DES GRAINS ET SON VERROU : chaque page
-   « Je vous salue Marie » porte 20 secondes de silence ; tant que le ✅
-   n'est pas là, la page ne peut PAS être tournée — ni au geste, ni à la
-   flèche. Au bout des 20 secondes, le ✅ centré sous les grains s'affiche
+/* v7.25.1/v7.25.2 — LE DÉCOMPTE INVISIBLE DES GRAINS ET SON VERROU :
+   chaque page « Je vous salue Marie » porte 20 secondes de silence ;
+   tant que le ✅ n'est pas là, la page ne peut PAS être tournée — ni au
+   geste, ni à la flèche, ni au bouton « Page ▶ » du PC (il dort).
+   Au bout des 20 secondes, le ✅ centré sous les grains s'affiche
    (« tu peux tourner maintenant ») et, 5 secondes plus tard, si la page
    n'a pas déjà été tournée, elle se tourne toute seule : le défilement
    automatique de la droite vers la gauche. Les pages sans décompte
@@ -378,6 +410,13 @@ function pageEncoreCompte() {
   const pret = document.getElementById("pret");
   return !!(pret && pret.textContent === "");
 }
+/* v7.25.2 — le bouton du PC suit le verrou : il dort pendant les 20
+   secondes (la souris voit qu'il faut attendre le ✅) et s'allume quand
+   la porte s'ouvre. Les pages sans décompte l'allument tout de suite. */
+function reglerBouton() {
+  const b = document.getElementById("btn-page");
+  if (b) { b.disabled = pageEncoreCompte(); }
+}
 function reglerCompte() {
   if (compteTimer) { clearTimeout(compteTimer); compteTimer = null; }
   if (defileTimer) { clearTimeout(defileTimer); defileTimer = null; }
@@ -387,6 +426,8 @@ function reglerCompte() {
   compteTimer = setTimeout(function() {
     const p2 = document.getElementById("pret");
     if (p2) { p2.textContent = "\u2705"; }
+    const b = document.getElementById("btn-page");
+    if (b) { b.disabled = false; }
     lancerDefile();
   }, DUREE_GRAIN);
 }
@@ -510,7 +551,7 @@ function ecranAccueil() {
     h += '<details open><summary>🧵 Mes journées priées hors ligne (' + js.length + ')</summary>'
       + '<div class="liste-jours">' + esc(js.join(" · ")) + '</div>'
       + '<div style="text-align:center; margin-top:10px;">'
-      + '<a class="btn" target="_blank" rel="noopener" href="' + pontHref()
+      + '<a class="btn" href="' + pontHref()
       + '" onclick="return pontEmbarque(event)">🔗 Remettre mes journées dans la chaîne</a></div>'
       + '<div class="note-doux">Le lien ouvre l\'Espace de Prière (il faut le réseau) —'
       + ' la chaîne ne compte jamais deux fois la même journée. Hors ligne,'
@@ -614,7 +655,7 @@ function pageHtml(p) {
       h += '<div class="liste-jours">🧵 Dans la mémoire de ce téléphone : '
         + esc(pries.join(" · ")) + '</div>'
         + '<div style="text-align:center; margin-top:10px;">'
-        + '<a class="btn" target="_blank" rel="noopener" href="' + pontHref()
+        + '<a class="btn" href="' + pontHref()
         + '" onclick="return pontEmbarque(event)">🔗 Remettre mes journées dans la chaîne</a></div>'
         + '<div class="note-doux">Le lien ouvre l\'Espace de Prière (il faut le réseau).'
         + ' Hors ligne, tes journées attendent ici — la chaîne ne compte jamais deux'
@@ -701,12 +742,16 @@ function dessiner() {
     const p = etat.pages[etat.idx];
     h += '<div class="tourne">' + pageHtml(p) + '</div>';
     const total = etat.pages.length;
-    /* v7.25.1 — « on ne recule pas quand on médite le Rosaire » : la
-       barre des pages ne porte plus AUCUN bouton — « ◀ Page » est parti
-       depuis v7.25.0, « Page ▶ » part ce matin. Le PC tourne à la flèche
-       → du clavier, le téléphone au geste de la droite vers la gauche,
-       la page-grain tourne seule après son ✅. Reste le compteur — qui
-       ne compte la couverture que quand elle existe (le pocket). */
+    /* v7.25.2 — « Page ▶ » revient dans la barre, SUR LE PC SEULEMENT
+       (le téléphone ne le voit pas : son geste de la droite vers la
+       gauche suffit). La flèche → du clavier reste son secours. Il dort
+       pendant les 20 secondes du décompte (reglerBouton), s'allume quand
+       le ✅ paraît, et se tait sur la dernière page (rien derrière elle).
+       La page-grain tourne toujours seule 5 secondes après son ✅. Le
+       compteur ne compte la couverture que quand elle existe (le pocket). */
+    const suite = etat.idx < total - 1
+      ? '<button class="btn-page" id="btn-page" onclick="tourner()">Page ▶</button>'
+      : "";
     h += '<div class="nav">'
       + '<div class="compteur">page ' + (etat.idx + (AVEC_COUV ? 2 : 1)) + ' sur '
       + (total + (AVEC_COUV ? 1 : 0))
@@ -715,16 +760,18 @@ function dessiner() {
         : p.t === "merci" ? "remerciement"
         : p.t === "grain" ? p.m.titre.toLowerCase() + " · je vous salue " + p.g
         : p.m ? p.m.titre.toLowerCase() : "") + '</div>'
-      + '</div>';
+      + suite + '</div>';
   }
   app.innerHTML = h;
   ajusterCadre();
   reglerCompte();
+  reglerBouton();
 }
-/* v7.25.1 — tourner ne connaît qu'un chemin : le suivant. Et tant que
-   le décompte des 20 secondes court (le ✅ absent), le chemin est fermé
-   au geste comme à la flèche — seul le défilement automatique passe
-   (auto = vrai), et il n'entre qu'après le ✅. */
+/* v7.25.1/v7.25.2 — tourner ne connaît qu'un chemin : le suivant. Et
+   tant que le décompte des 20 secondes court (le ✅ absent), le chemin
+   est fermé au geste, au bouton « Page ▶ » du PC comme à la flèche —
+   seul le défilement automatique passe (auto = vrai), et il n'entre
+   qu'après le ✅. */
 function tourner(auto) {
   if (!auto && pageEncoreCompte()) return;
   const total = etat.pages ? etat.pages.length : 0;

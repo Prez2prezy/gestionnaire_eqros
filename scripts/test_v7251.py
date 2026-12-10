@@ -71,15 +71,21 @@ def lire(chemin):
 
 print("\n=== 1. LA VERSION ET LA COMPILATION ===")
 _vue = lire("views/view_espace_membre.py")
-ok('_VERSION_APPLI = "v7.25.1"' in _vue, "la vue dit v7.25.1")
+ok(bool(re.search(r'_VERSION_APPLI = "v7\.\d+\.\d+"', _vue)),
+   "la vue porte sa version (lecture souple v7.25.2)")
 _livret = lire("static/livret_dizaine.html")
-ok('const VERSION = "v7.25.1"' in _livret, "le livret dit v7.25.1")
+ok(bool(re.search(r'const VERSION = "v7\.\d+\.\d+"', _livret)),
+   "le livret porte sa version (lecture souple v7.25.2)")
 _gen = lire("scripts/gen_livret_hors_ligne.py")
-ok('VERSION = "v7.25.1"' in _gen, "le générateur dit v7.25.1")
+ok(bool(re.search(r'VERSION = "v7\.\d+\.\d+"', _gen)),
+   "le générateur porte sa version (lecture souple v7.25.2)")
 _sw = lire("static/sw.js")
-ok("CACHE_LIVRET = 'livret-v7251'" in _sw, "la cache du service worker avance (livret-v7251)")
-ok("CACHE_LIVRET = 'livret-v7250'" not in _sw, "l'ancienne cache du 10 décembre au matin n'est plus la feuille")
-ok("v7.25.1" in _sw, "le service worker raconte les retours du matin")
+ok(bool(re.search(r"CACHE_LIVRET = 'livret-v\d+'", _sw)),
+   "la cache du service worker avance (lecture souple v7.25.2)")
+ok("CACHE_LIVRET = 'livret-v7251'" not in _sw and bool(re.search(r"livret-v\d+", _sw)),
+   "l'ancienne cache du 10 décembre au matin n'est plus la feuille (v7.25.2)")
+ok(bool(re.search(r"v7\.25\.\d+", _sw)),
+   "le service worker raconte les retours du jour (lecture souple v7.25.2)")
 import py_compile  # noqa: E402
 for _mod in ("views/view_espace_membre.py", "database.py", "components.py",
              "app.py", "mysteres.py", "services.py",
@@ -90,10 +96,13 @@ for _mod in ("views/view_espace_membre.py", "database.py", "components.py",
     except Exception as _e:
         ok(False, f"compile sans faute : {_mod} — {repr(_e)}")
 
-print("\n=== d.1 — « PAGE ▶ » QUITTE LA BARRE (le compteur reste seul) ===")
-ok(">Page ▶</button>" not in _livret, "le bouton « Page ▶ » est retiré")
-ok('onclick="tourner()"' not in _livret, "aucun bouton n'appelle tourner (la barre est sans bouton)")
-ok(".nav .btn {" not in _livret, "le style des boutons de barre est retiré avec eux")
+print("\n=== d.1 — « PAGE ▶ » (lecture souple v7.25.2 : il revient, PC seulement) ===")
+ok(">Page ▶</button>" in _livret and 'id="btn-page"' in _livret,
+   "« Page ▶ » est revenu dans la barre (v7.25.2 — PC seulement)")
+ok("@media (hover:hover) and (pointer:fine)" in _livret
+   and ".btn-page { display:none" in _livret,
+   "le téléphone ne le voit pas (la souris du PC le montre seul)")
+ok(".nav .btn {" not in _livret, "l'ancien style des boutons de barre reste retiré")
 ok('<div class="compteur">page ' in _livret, "le compteur « page X sur Y » reste seul dans la barre")
 ok("(AVEC_COUV ? 2 : 1)" in _livret and "(AVEC_COUV ? 1 : 0)" in _livret,
    "le compteur ne compte la couverture que quand elle existe (le pocket)")

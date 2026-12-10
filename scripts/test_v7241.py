@@ -127,8 +127,11 @@ ok(_vue.index("LE LIVRET HORS-LIGNE EMBARQUÉ")
    "le livret embarqué campe AVANT l'ancien livre")
 ok("    pages = []" in _vue.split("LE LIVRE (l'ancien, gardé en secours")[-1],
    "l'ancien livre reste en secours (session ouverte avant la mise à jour)")
-ok('for _k in ("diz_ouvert", "diz_livret", "diz_page", "diz_focus"):' in _vue,
-   "v7.25.0 — « ← Retour au fil » referme le livre entier (le ✖ Fermer est parti)")
+# v7.25.2 — le bouton retour quitte la page du livret avec son ménage
+# (lecture souple du 11 décembre) : plus de for _k à vérifier, le priant
+# se concentre, le fil attend derrière le retour du navigateur.
+ok('key="diz_retour_livre"' not in _vue,
+   "v7.25.2 — la page du livret vit sans porte (le ménage du bouton est parti avec lui)")
 ok("Si la page tourne en " not in _vue,
    "v7.25.0 — le raccourci et son avertissement ont quitté la page ensemble")
 ok('st.session_state["diz_focus"] = True' in _vue,
@@ -355,8 +358,11 @@ ok('href="/app/static/livret_dizaine.html" target="_blank"' not in _vue,
    "v7.25.0 — le bouton or du livret de poche a quitté la page (le récit reste)")
 ok('key="diz_fermer_livret"' not in _vue,
    "v7.25.0 — « ✖ Fermer le livre » est retiré dès l'affichage du livret")
-ok("diz_retour_livre" in _vue,
-   "v7.25.0 — la page du livret garde son « ← Retour au fil de l'actualité »")
+# v7.25.2 — « ← Retour au fil » quitte la page du livret (lecture souple
+# du 11 décembre) : le priant se concentre, plus rien ne ramène au fil ;
+# le pack garde le sien (les deux boutons ne faisaient qu'un avant).
+ok("diz_retour_livre" not in _vue,
+   "v7.25.2 — la page du livret perd son « ← Retour au fil » (lecture souple)")
 _sw = lire("static/sw.js")
 ok(re.search(r"CACHE_LIVRET = 'livret-v\d+'", _sw) is not None,
    "le cache du service worker garde sa feuille (lecture souple — v7.24.2 la lave)")

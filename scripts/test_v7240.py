@@ -118,8 +118,11 @@ ok('"matloc"] = str(matloc)' in _vue,
    "v7.24.1 — le membre voyage avec son MatLoc (le pont verse SES journées)")
 ok('"jrnais"] = int(jrnais)' in _vue,
    "v7.24.1 — le visiteur voyage avec son jour de naissance")
-ok('for _k in ("diz_ouvert", "diz_livret", "diz_page", "diz_focus"):' in _vue,
-   "v7.25.0 — « ← Retour au fil » referme le livre entier (le ✖ Fermer est parti)")
+# v7.25.2 — le bouton retour quitte la page du livret avec son ménage
+# (lecture souple du 11 décembre) : plus de for _k à vérifier, le priant
+# se concentre, le fil attend derrière le retour du navigateur.
+ok('key="diz_retour_livre"' not in _vue,
+   "v7.25.2 — la page du livret vit sans porte (le ménage du bouton est parti avec lui)")
 ok(_vue.index("LE LIVRET HORS-LIGNE EMBARQUÉ")
    < _vue.index("LE LIVRE (l'ancien, gardé en secours"),
    "le livret embarqué campe AVANT l'ancien livre")
