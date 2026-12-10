@@ -2764,6 +2764,98 @@ l'abonnement déclarables. »
   base de production n'est jamais touchée.
 - `_VERSION_APPLI = "v7.16.6"`.
 
+### 85. v7.24.2 — Le couteau du double-encodage : le code sans accent, la vue qui répare, la cache lavée
+
+MOT DU USER : « Encore un tout petit peu d'effort, on y arrivera ! » puis « Tout le travail que tu
+as effectué a disparu comme par enchantement. » — captures du 9 décembre 2026 : le livret de poche
+affiché chez l'hébergeur parlait « DiocÃ¨se », « fidÃ¨le », « carrÃ©s » — et dans l'Espace, le
+livret incrusté sortait coquillage vide (entête + pied, aucun contenu). — LE DIAGNOSTIC : le
+fichier `livret_dizaine.html` versé chez l'hébergeur avait traversé un outil qui lit les octets
+UTF-8 comme du CP1252 puis les resauve en UTF-8 (le « double-encodage ») — et le JavaScript du
+livret portait un NOM DE VARIABLE ACCENTUÉ (`let carrés`) devenu « carrÃ©s », où © n'est pas une
+lettre JS → SyntaxError → le script entier mourait d'un coup. La page saine dormait dans le dépôt ;
+la copie blessée était récupérée (1 054 signes « Ã » comptés) pour servir de blessé d'épreuve.
+
+- **LE CODE NE PORTE PLUS AUCUN ACCENT (le livret v7.24.2)** — régénéré par
+  `gen_livret_hors_ligne.py` : les identifiants JavaScript et les classes CSS sont ASCII
+  (`carres`, `carre`), les accents restent dans les TEXTES affichés, jamais dans le CODE ; même
+  double-encodé lors d'un versement, le script SURVIT (tout son code est octet-pur ASCII) et la
+  page tourne. Une GARDE à la génération (`assert not _garde`) refuse tout nouvel identifiant
+  accentué et bannit « carré »/« carrés » du code.
+- **LA VUE RÉPARE À LA LECTURE** — `_reparer_double_encodage` : si la page lue au disque porte les
+  signes du mal (au moins 5 paires « Ã© », « Ã¨ », « Ã¢ » — l'échantillon type du texte français double-encodé), chaque caractère CP1252 est rebouché vers
+  son octet d'origine puis relu en UTF-8 — le texte redevient « Diocèse », même si le fichier
+  blessé dort toujours chez l'hébergeur. Une page saine n'est JAMAIS touchée (moins de 5 signes →
+  rendue à l'identique), et la réparation n'est retenue que si elle diminue les signes.
+- **LES ORGANES VITAUX CONTRÔLÉS** — `_page_livret_valide` : ses données (`const MYSTERES`), sa
+  fin (`</html>`) et son pré-réglage compris (`__PREGEL_LIVRET__`). Une page impropre (versement
+  tronqué, page d'avant v7.24.1) n'est PAS incrustée : `_livret_html_embarque` rend None et le
+  livre intérieur prend le relais — jamais de coquillage vide à l'écran, jamais de cadre qui
+  tourne dans le vide.
+- **LA CACHE DU SERVICE WORKER EST LAVÉE** — `livret-v7242` remplace `livret-v7240` : à
+  l'activation, les vieilles caches blessées sont jetées et le livret sain re-prend sa place,
+  même sur les téléphones qui n'ont plus le réseau au réveil. Le réseau passe toujours d'abord ;
+  `_ver_pwa` ne bouge pas (`sw.js?v=72400`) — le sw.js se retélécharge à l'octet près.
+- **LEÇON POUR LE VERSEMENT** — pour éviter le double-encodage à la source : ne jamais copier-
+  coller le TEXTE de la page HTML à travers un éditeur ou une application ; toujours transmettre
+  le ZIP en binaire et verser le FICHIER tel quel (l'outil qui a blessé la page du 9 décembre
+  lisait le contenu copié en CP1252).
+- **Banc d'épreuve** — `scripts/test_v7242.py` (46 vérifications : la garde des accents éprouvée
+  sur la page régénérée, le mal fabriqué fidèlement par le code puis rebouché mot pour mot —
+  Diocèse, grâce, âmes, emoji —, le nom blessé « carrÃ©s » redevenu JavaScript vivant, la prudence
+  envers les pages presque saines, les organes vitaux aux trois refus, la cache lavée, les
+  régressions v7.24.1). Régressions repassées et actualisées : v7.24.1 (57 ✅ — la tranche des
+  portes commence aux outils de réparation), v7.24.0 et v7.23.0 (lectures souples de la version
+  et du cache). Le banc lui-même a trébuché sur le mal qu'il éprouve (le guillemet du CP1252 dans
+  un littéral) : les signes du mal se fabriquent désormais PAR LE CODE. Base de production jamais
+  touchée.
+- `_VERSION_APPLI = "v7.24.2"` · `VERSION = "v7.24.2"` (livret) · `CACHE_LIVRET = 'livret-v7242'`
+  (sw.js) · `_ver_pwa = "72400"` (inchangé).
+
+### 84. v7.24.1 — L'incrustation : le livret ne demande plus son adresse, les boucles indéfinies s'arrêtent
+
+MOT DU USER : « Boucles indéfinies » — trois captures du 9 décembre 2026 : l'adresse directe
+`…streamlit.app/app/static/livret_dizaine.html`, l'Espace sur mobile, l'Espace sur l'ordinateur :
+partout la même roue qui tourne sans fin. — LA MAISON A CHERCHÉ DEHORS PUIS DEDANS. Dehors :
+chaque demande anonyme à l'application (y compris `/_stcore/health`) est renvoyée HTTP 303 vers
+la page de connexion du Cloud, et l'adresse du livret entre dans un cycle sans fin
+(`livret → connexion → retour → connexion → …`) ; le forum Streamlit rapporte le même comportement
+sur des applications PUBLIQUES (« Public Streamlit app redirects static service-worker requests to
+authentication HTTP 303 ») : le sas d'entrée du nuage retient les adresses `/app/static/…`
+indépendamment de la configuration du dépôt (`enableStaticServing = true` pourtant en place depuis
+le 2 novembre à la racine, livret et sw.js poussés à 07h59/08h01, redémarrage 08h11). Dedans : le
+livret v7.24.0 vivait dans une iframe dont l'adresse demandait `/app/static/…` — dès que cette
+adresse tourne, le cadre tourne avec elle. LA RÉPONSE NE DEMANDE PLUS RIEN À CETTE ADRESSE.
+
+- **L'INCRUSTATION (le remède)** — l'application lit SA page `static/livret_dizaine.html` sur son
+  PROPRE disque — trois portes, la première qui s'ouvre gagne : à côté du script principal
+  (`app.py` de l'hébergeur), depuis le dossier courant, à côté de la vue (le paquet) —, dépose le
+  pré-réglage dans `window.__PREGEL_LIVRET__` (`{"num": N, "embarque": 1, "matloc"|"jrnais"}`)
+  juste après `<body>`, et incruste la page entière dans celle du fil par `st.iframe`
+  (`height="content"` — le cadre se taille au contenu, JavaScript et même origine promis par
+  l'API). Repli vétuste `components.v1.html` (1200 px) si Streamlit dit non. Plus aucune adresse
+  `/app/static/…` à l'égrenage : aucune boucle POSSIBLE, chez cet hébergeur comme chez un autre.
+- **LE LIVRET LIT LA FENÊTRE D'ABORD (v7.24.1 du livret)** — après `URLSearchParams(location.search)`,
+  le livret recouvre les paramètres par `window.__PREGEL_LIVRET__` si la fenêtre en porte un : le
+  livret DE POCHE garde sa voix (?num=… dans l'adresse), le livret INCRUSTÉ parle par la fenêtre,
+  aux deux la fenêtre l'emporte. Règle du jour, pages, Salve Regina, pont : rien d'autre n'a bougé.
+- **PAGE MANQUANTE = LIVRE INTÉRIEUR** — si la page du livret manque au disque (versement incomplet
+  chez l'hébergeur), l'incrustation rend None, la carte referme le livret et le livre intérieur
+  (v7.13.16, gardé en secours) prend le relais avec une note douce : jamais de cadre qui tourne
+  dans le vide, jamais de page vide.
+- **LE LIVRET DE POCHE DIT LA VÉRITÉ** — le bouton or reste (c'est la porte hors-ligne), sa
+  légende prévient : si la page tourne en boucle chez l'hébergeur (le sas du nuage), le livret
+  prie déjà dans l'Espace par « 📿 Égrener la dizaine ». Le service worker ne change pas
+  (`livret-v7240`, `sw.js?v=72400`) : il repartira dès que le sas lâchera les `/app/static/…`.
+- **Banc d'épreuve** — `scripts/test_v7241.py` (60+ vérifications : l'ancienne iframe d'adresse
+  RETIRÉE, les trois portes du disque éprouvées sur de vrais dossiers — dépôt racine, paquet,
+  dossier vide —, le pré-réglage JSON sûr (MatLoc unicode), l'épreuve node de la fenêtre d'abord
+  (incrusté / de poche / aux deux), les deux moteurs d'accord (36 540 cas, 0 écart), le pont du
+  visiteur sur base neuve, le livret de poche et le service worker en régression). Le banc v7.24.0
+  est actualisé à l'incrustation (v7.24.0 la documente au présent, v7.24.1 la fait vivre). Base de
+  production jamais touchée.
+- `_VERSION_APPLI = "v7.24.1"` · `VERSION = "v7.24.1"` (livret) · `_ver_pwa = "72400"` (inchangé).
+
 ### 83. v7.24.0 — Le livret vit dans l'Espace : la page resserrée, l'égrenage embarqué, le pont du visiteur
 
 MOT DU USER : « À quel moment, le livret hors-ligne est-il actionné ? Si c'est lorsque l'on
