@@ -249,7 +249,7 @@ from mysteres import get_mysteres_du_jour, COULEURS_TYPES, MYSTERES, get_mystere
 # v7.9.8 — UNE SEULE version pour TOUTE la vue : la carte d'accueil affichait
 # encore « v7.6 » (jamais suivie à chaque livraison) — désormais la carte et
 # le pied de page lisent la MÊME constante, mise à jour à chaque version.
-_VERSION_APPLI = "v7.25.1"
+_VERSION_APPLI = "v7.25.2"
 
 # v7.9.9 — la page Facebook du Mouvement / du diocèse : renseignée, l'icône
 # apparaît dans la barre de copyright du pied de page (même disposition que
@@ -4160,14 +4160,15 @@ def _render_dizaine_du_jour(numero_meditation=None, est_membre=False, matloc=Non
             # l'entête du site, le livret, le pied de page — ni badge,
             # ni « 📿 Égrener la dizaine » (le livret ouvre directement ses
             # pages, sa couverture se tait en embarqué), ni « ✖ Fermer le
-            # livre » (retiré dès l'affichage, demandé par la maison). Le
-            # retour au fil reprend la voix de la suggestion 01 — un seul
-            # geste pour sortir, jamais la page piégée.
-            if st.button("← Retour au fil de l'actualité",
-                         key="diz_retour_livre", width="stretch"):
-                for _k in ("diz_ouvert", "diz_livret", "diz_page", "diz_focus"):
-                    st.session_state.pop(_k, None)
-                st.rerun()
+            # livre » (retiré dès l'affichage, demandé par la maison).
+            # v7.25.2 — LA PAGE SANS AUCUNE PORTE (la demande de la maison) :
+            # « ← Retour au fil de l'actualité » quitte la page du livret —
+            # « l'idée est d'accentuer la concentration du priant et de ne
+            # pas tenter le Diable ». L'entête, le livret, le pied de page,
+            # rien d'autre : pendant la méditation, plus rien ne ramène au
+            # fil. Le fil de l'actualité attend derrière le geste de retour
+            # du navigateur — ou derrière un rafraîchissement de la page,
+            # qui repart alors propre, le livre refermé.
             return
         # v7.24.1 — la page du livret manque au disque (versement incomplet
         # chez l'hébergeur) : le livre intérieur prend le relais, la page
