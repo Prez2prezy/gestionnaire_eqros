@@ -2764,6 +2764,62 @@ l'abonnement déclarables. »
   base de production n'est jamais touchée.
 - `_VERSION_APPLI = "v7.16.6"`.
 
+### 91. v7.26.0 — Le grand chantier du Tutoriel : la fusion — une seule porte
+
+MOT DU USER (la bénédiction, puis le chantier) : « Super! Tout baigne! Il nous faut
+maintenant attaquer le grand chantier du Tutoriel mais faire la fusion. Merci pour
+toute l'aide apportée! » — puis les réponses de la maison : **une rubrique** dans le
+menu de l'Espace de Prière, **le contenu découverte absorbé** (le dépliant + les
+gestes d'installation), **une seule porte**, pour le fidèle qui arrive pour la
+première fois, en étapes dorées avec les captures de la maison.
+
+- **La rubrique** — « 🎓 Tutoriel » entre **DERNIÈRE** dans les deux menus
+  (`RUBRIQUES_MEMBRE[6]`, `RUBRIQUES_PUBLIC[5]`) : tous les indices existants
+  (?r=0…4 public, ?r=0…5 membre, liens codés en dur ?r=1 et ?r=2) ne bougent pas
+  d'un cran. Sans sous-rubriques : la page est une seule suite d'étapes, lue du
+  haut vers le bas. Éprouvé au banc : `?r=5` public et `?r=6` membre ouvrent la
+  rubrique ; toutes les anciennes portes restent à leur place.
+- **La fusion — Partie 1 « 📿 Découvre les Équipes du Rosaire »** — le dépliant
+  « 📿 Découvrez les Équipes du Rosaire ! » quitte le fil de l'actualité et vit
+  DANS la rubrique, **mot pour mot** (bandeau depuis 1955, chapelet doré, 📜 Qui
+  sommes-nous ?, ⛪ Comment ça marche ?, 🙏 Deux temps de prière, ❤️ Notre mission,
+  📖 Ressources, la carte « Voulez-vous rejoindre une équipe ? » avec le contact
+  WhatsApp du contexte — photos `i.ibb.co/Ekip*.jpg` comprises). Les briques
+  (`_decouverte_briques`) rendent leur corps entier : plus de `<details>`, plus
+  de consigne de pliage — la rubrique EST la porte.
+- **La fusion — Partie 2 « 📲 Pose le raccourci Rosaire sur ton écran d'accueil »**
+  — les gestes des pages d'installation (`install_rosaire*.html`, qui restent au
+  service des QR et des flyers), rendus en **étapes dorées 1→6** (bleu nuit
+  #1A237E/#283593, liseré or #FFD700, écriture Georgia, pastilles numérotées
+  #FFD700→#C9A227) : ① le navigateur d'abord (l'avertissement des veilles
+  navigateurs — WhatsApp, Instagram, Facebook), ② Android ⋮, ③ iPhone Partager ↑,
+  ④ « Ajouter à l'écran d'accueil », ⑤ le vrai visage (Rosaire et son chapelet
+  doré), ⑥ c'est tout — suivi de **la capture du diocèse**
+  (`images/tutoriel/dizaine_du_jour.png`, lue en base64 à côté du module —
+  `_capture_tutoriel_b64`, chaîne vide si absente : la page ne casse jamais pour
+  une image) et de la note du bouton « 📲 Installer l'application » qui s'offre
+  tout seul. Clôture : le bouton doré « 📿 Entrer dans l'Espace de Prière »
+  (?r=0, emporte le matloc du membre).
+- **La carte-porte** — le fil de l'actualité garde une carte dorée compacte
+  « 🎓 Le Tutoriel t'attend » qui ouvre la rubrique (`_carte_porte_tutoriel`,
+  index lu dans le vrai menu — jamais codé en dur) : le contenu ne vit qu'une
+  fois, la porte est posée à sa place.
+- **Le pied de page** — la sixième porte : « 🎓 Tutoriel » rejoint les cinq
+  rubriques (public ?r=5, membre ?r=6).
+- **Banc d'épreuve** — `scripts/test_v7260.py` (82 vérifications : les deux menus
+  et leurs indices éprouvés dans le vrai dictionnaire, la fusion mot pour mot
+  (contenu du dépliant + photos), le routage des deux espaces, les gestes des
+  six étapes, la capture décodée au magic bytes PNG, la carte-porte, les pages
+  d'installation intactes, le pont de la vraie porte intact, compile ×8) — et
+  l'aperçu privé rendu au vrai Chromium (téléphone 390 px + PC 1200 px : bannière,
+  étapes, capture, clôture, carte-porte au pixel). Régressions repassées et
+  actualisées : v7.25.4 (83 ✅ — la version de la vue actualisée à v7.26.0),
+  v7.25.3 (84 ✅), v7.25.2 (76 ✅). La base de production n'est jamais touchée.
+- **Intouchés cette fois** — le livret (`VERSION = "v7.25.4"`), sa cache
+  (`CACHE_LIVRET = 'livret-v7254'`), le pont de la vraie porte : rien à
+  re-télécharger pour les téléphones — la fusion vit dans la vue seule.
+- `_VERSION_APPLI = "v7.26.0"`.
+
 ### 90. v7.25.4 — Le pont trouve la vraie porte : plus jamais la page blanche
 
 MOT DU USER (le détail qui restait) : « Ouvrez le livret dans l'Espace, priez jusqu'à la page
