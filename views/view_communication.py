@@ -18,6 +18,7 @@ from services import (sauvegarder_illustration, sauvegarder_audio, sauvegarder_v
                       envoyer_notification_telegram, get_periode_pastorale,
                       afficher_messages_flash)
 from components import gerer_feuillet_mensuel, gerer_questionnaire_feuillet
+import aelf  # v7.18.4 — l'Évangile du jour (source AELF, aelf.org)
 
 
 def _liste_paroisses():
@@ -109,10 +110,36 @@ def _bandeau():
 
 # ---------------- 🙏 PRIÈRE / MÉDITATION ----------------
 def _onglet_priere_meditation():
+    # v7.18.4 — ✨ ÉVANGILE DU JOUR (AELF) : un clic pré-remplit Type, Titre
+    # et Contenu avec la messe du jour (aelf.org — sous-titre, référence
+    # convertie « Lc 21, 20-28 » → « Luc 21, 20-28 », texte, © AELF).
+    # La saisie manuelle reste la porte de secours ; le SAS diocèse est
+    # inchangé : rien n'est publié automatiquement.
+    _col_aelf, _col_astuce = st.columns([1, 2])
+    with _col_aelf:
+        _clic_aelf = st.button("✨ Évangile du jour (AELF)", key="btn_aelf_pm",
+                               use_container_width=True)
+    with _col_astuce:
+        st.caption("Un clic : le texte de la messe du jour (sous-titre, référence "
+                   "convertie « Lc 21, 20-28 » → « Luc 21, 20-28 », © AELF) remplit "
+                   "le formulaire ci-dessous — relisez, ajustez image/PDF/cible, "
+                   "puis soumettez comme d'habitude.")
+    if _clic_aelf:
+        with st.spinner("Consultation d'AELF (aelf.org)…"):
+            try:
+                _ev = aelf.evangile_du_jour()
+                st.session_state["type_pm_sel"] = "Méditation"
+                st.session_state["titre_pm"] = _ev["titre"]
+                st.session_state["contenu_pm"] = _ev["contenu"]
+                st.success("✨ Évangile du " + _ev["date_longue"] + " récupéré "
+                           "— vérifiez puis soumettez.")
+            except aelf.AelfError as _err:
+                st.warning(str(_err))
     with st.form("form_pm", clear_on_submit=False):
-        type_pm = st.selectbox("Type de contenu", ["Prière", "Méditation"])
-        titre = st.text_input("Titre")
-        contenu = st.text_area("Contenu du texte")
+        type_pm = st.selectbox("Type de contenu", ["Prière", "Méditation"],
+                               key="type_pm_sel")
+        titre = st.text_input("Titre", key="titre_pm")
+        contenu = st.text_area("Contenu du texte", key="contenu_pm")
         img = st.file_uploader("Illustration (photo — facultatif, hébergement diocèse)",
                                type=["jpg", "jpeg", "png", "webp"])
         img_lien = st.text_input("…ou lien d'image (https://... — ex. imgbb : i.ibb.co/…)")

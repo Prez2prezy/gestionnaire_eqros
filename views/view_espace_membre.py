@@ -249,7 +249,7 @@ from mysteres import get_mysteres_du_jour, COULEURS_TYPES, MYSTERES, get_mystere
 # v7.9.8 — UNE SEULE version pour TOUTE la vue : la carte d'accueil affichait
 # encore « v7.6 » (jamais suivie à chaque livraison) — désormais la carte et
 # le pied de page lisent la MÊME constante, mise à jour à chaque version.
-_VERSION_APPLI = "v7.25.2"
+_VERSION_APPLI = "v7.25.3"
 
 # v7.9.9 — la page Facebook du Mouvement / du diocèse : renseignée, l'icône
 # apparaît dans la barre de copyright du pied de page (même disposition que
@@ -3841,7 +3841,7 @@ def _chemin_livret_hors_ligne():
     return None
 
 
-def _livret_html_embarque(num, matloc=None, jrnais=None):
+def _livret_html_embarque(num, matloc=None, jrnais=None, chaine=None):
     """La page du livret, lue sur le disque, réparée et pré-réglée (v7.24.2).
 
     Le pré-réglage (numéro de méditation, mode embarqué, matloc du membre
@@ -3850,7 +3850,15 @@ def _livret_html_embarque(num, matloc=None, jrnais=None):
     l'adresse n'a plus rien à porter. Rend None si la page manque au
     disque OU si elle reste blessée après réparation (versement amputé,
     page trop vieille) : le livre intérieur prend alors le relais —
-    jamais de coquillage vide à l'écran."""
+    jamais de coquillage vide à l'écran.
+    v7.25.3 — `chaine` porte les lignes vivantes de la chaîne de prière
+    (_ligne_chaine, principale + surplus) : déposées elles aussi dans le
+    pré-réglage (JSON ASCII pur), elles remplacent dans le livret la
+    dernière intention statique de chaque mystère — la ligne « Intention
+    du prochain dans la chaine de prière » devient liée à la ⛓️ Chaîne de
+    la dernière séance / 🙏 Vos intentions à une équipe / 📌 Suivi et
+    Agenda, comme le demande la maison. None (pocket hors ligne) laisse
+    la ligne statique : personne n'invente une intention sans la base."""
     _chemin = _chemin_livret_hors_ligne()
     if not _chemin:
         return None
@@ -3889,6 +3897,19 @@ def _livret_html_embarque(num, matloc=None, jrnais=None):
         try:
             _pregel["jrnais"] = int(jrnais)
         except (TypeError, ValueError):
+            pass
+    if chaine:
+        # v7.25.3 — LES LIGNES VIVANTES DE LA CHAÎNE (l'observation 02) :
+        # la dernière intention de chaque mystère reçoit la ligne tirée
+        # dans la réserve — la même que la page du Rosaire affiche. JSON
+        # ASCII pur (\u00e9…) : aucun accent dans le code injecté — la
+        # leçon du 9 décembre tient toujours.
+        try:
+            _pregel["chaine"] = json.dumps(
+                [str(_l).strip() for _l in str(chaine).split("\n")
+                 if str(_l).strip()],
+                ensure_ascii=True)
+        except Exception:
             pass
     _injection = ('<script>window.__PREGEL_LIVRET__ = '
                   + json.dumps(_pregel, ensure_ascii=True) + ';</script>')
@@ -4152,7 +4173,8 @@ def _render_dizaine_du_jour(numero_meditation=None, est_membre=False, matloc=Non
         _html = _livret_html_embarque(
             num,
             matloc=(matloc if est_membre else None),
-            jrnais=(st.session_state.get("diz_jrnais") if not est_membre else None))
+            jrnais=(st.session_state.get("diz_jrnais") if not est_membre else None),
+            chaine=_chaine)
         if _html:
             if not _livret_iframe(_html):
                 _comp_html(_html, height=1200)
