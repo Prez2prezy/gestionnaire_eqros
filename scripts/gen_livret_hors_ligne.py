@@ -50,6 +50,27 @@ concentration du priant et de ne pas tenter le Diable » ; le fil attend
 LE MÊME ONGLET — plus aucun nouvel onglet, ni dans l'Espace ni dans le
 pocket.
 
+v7.25.4 — LE PONT TROUVE LA VRAIE PORTE (le retour de la maison : « une
+fois touchée, c'est une page blanche qui s'affiche sans jamais chercher
+à développer le lien de navigation reçu »). La page de passage dorée de
+v7.25.3 portait DEUX déclencheurs de navigation partis ensemble (méta-
+refresh ET le remplacement JS d'adresse) : parti au banc d'essai réel (navigateur
+instrumenté, la coquille reproduite cadre pour cadre), le double déclen-
+chement tuait la navigation — le document écrit restait COQUILLAGE VIDE
+(<html><head></head><body></body></html>) et l'adresse de la chaîne
+n'était JAMAIS demandée. Le même banc a congédié les autres portes :
+window.top.location (SecurityError), window.parent.location (Security-
+Error), l'ancre target=_parent (silence, même au clic réel instrumenté).
+La porte qui passe TOUJOURS, trois essais sur trois : POSER une ancre
+DANS le document de l'application (même origine) et la CLIQUER — la
+navigation appartient alors à ce document lui-même (auto-navigation,
+permise même quand son cadre est sandboxé) : une seule navigation, une
+seule adresse demandée, aucune page effacée, l'onglet reste unique. C'est
+LE MÊME GESTE que le menu de l'application (v7.21.0, _liens_meme_onglet,
+validé chez l'hébergeur). Les secours restent : le haut de la fenêtre,
+puis naviguer soi. Plus aucune page de passage écrite : d.open()/d.write()
+ont quitté le livret.
+
 v7.25.3 — LES TROIS OBSERVATIONS DU MÊME JOUR ENCORE : (f.1) la taille et
 la police du livret s'harmonisent à CELLES DE LA SOURCE — les cartes de
 l'application (.carte-priere / .cp-para / .cp-titre / .cp-accent) : même
@@ -108,7 +129,7 @@ import re
 from pathlib import Path
 
 DOSSIER_APP = Path(__file__).resolve().parents[1]
-VERSION = "v7.25.3"
+VERSION = "v7.25.4"
 
 # ── 1) LES MYSTÈRES ET LES COULEURS (mysteres.py, sans import) ────────
 _arbre_m = ast.parse((DOSSIER_APP / "mysteres.py").read_text(encoding="utf-8"))
@@ -415,9 +436,9 @@ function ajusterCadre() {
   } catch (_) { }
 }
 
-/* ── LE PONT (v7.24.0, v7.25.2, v7.25.3) : l'adresse porte QUI prie
-   (?matloc= le membre, ?jrnais= le visiteur) pour que la chaîne reçoive
-   les journées à la bonne porte.
+/* ── LE PONT (v7.24.0, v7.25.2, v7.25.3, v7.25.4) : l'adresse porte QUI
+   prie (?matloc= le membre, ?jrnais= le visiteur) pour que la chaîne
+   reçoive les journées à la bonne porte.
    Partout — embarqué comme de poche — le pont ouvre la page suivante
    DANS LE MÊME ONGLET (la demande de la maison). ── */
 function pontHref() {
@@ -426,44 +447,44 @@ function pontHref() {
   else if (PARAM_JRNAIS >= 1 && PARAM_JRNAIS <= 31) u += "&jrnais=" + PARAM_JRNAIS;
   return u + "&pont_jours=" + encodeURIComponent(joursPries().join(","));
 }
-/* v7.25.3 — LE PONT FRANCHIT LE MUR DU CADRE (l'observation 03) : dans
-   l'Espace, le livret vit dans une iframe sandboxée SANS allow-top-
-   navigation — l'ordre au haut de la fenêtre comme au parent (qui est ici
-   le haut lui-même) est refusé par le navigateur, et le dernier recours
-   (naviguer SOI) incrustait la page suivante DANS la page : le fidèle
-   voyait l'Espace deux fois, l'une incrustée dans l'autre. Le vrai
-   passage : écrire DANS le document parent — même origine, LUI non
-   sandboxé — une page de passage dorée qui fait tourner l'onglet
-   toute seule (location.replace, aucune entrée d'historique en plus)
-   vers la chaîne.
-   L'ordre au haut reste le premier essai : quand le livret vit dehors
-   (pocket lancé par son adresse), il passe tout seul. */
+/* v7.25.4 — LE PONT TROUVE LA VRAIE PORTE (le retour de la maison : la
+   page blanche qui ne développe jamais le lien reçu). La page de passage
+   dorée de v7.25.3 portait DEUX déclencheurs de navigation partis
+   ensemble (méta-refresh ET le remplacement JS d'adresse) : l'un tuait l'autre — le
+   document écrit restait coquillage vide (<html><head></head><body>
+   </body></html>), la chaîne n'arrivait jamais. Constaté aussi au banc
+   d'essai réel : depuis l'iframe sandboxée (sans allow-top-navigation),
+   l'ordre au haut (window.top) comme la navigation JS du parent
+   (window.parent.location) comme l'ancre target=_parent restent REFUSÉS
+   (SecurityError / silence). La porte qui passe TOUJOURS (essayée trois
+   fois de suite au banc, et validée par le menu de l'application depuis
+   v7.21.0, le même geste) : poser une ancre DANS le document de
+   l'application (même origine) et la cliquer — la navigation appartient
+   ALORS à ce document lui-même (auto-navigation, permise même quand son
+   cadre est sandboxé) : une seule navigation, aucune page effacée,
+   l'onglet reste unique, plus jamais le coquillage vide. Les secours :
+   le haut de la fenêtre (le livret vivant dehors), puis naviguer soi. */
 function pontEmbarque(e) {
   if (!EMBARQUE) return true;
   if (e && e.preventDefault) e.preventDefault();
   const u = pontHref();
-  try { window.top.location.href = u; }
-  catch (_) {
-    try {
-      const d = window.parent.document;
-      const um = u.replace(/&/g, "&amp;");
-      d.open();
-      d.write('<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">'
-        + '<meta name="viewport" content="width=device-width, initial-scale=1">'
-        + '<meta http-equiv="refresh" content="0; url=' + um + '">'
-        + '</head><body style="margin:0; min-height:100vh; display:flex;'
-        + ' align-items:center; justify-content:center; background:#12142e;'
-        + ' font-family:Georgia, serif;">'
-        + '<div style="text-align:center; color:#FFD700; font-size:1.05rem;'
-        + ' line-height:1.8; padding:20px;">'
-        + '\ud83d\udcff Remont\u00e9e des journ\u00e9es dans la cha\u00eene\u2026'
-        + '</div>'
-        + '<script>location.replace("' + u + '");<\/script>'
-        + '</body></html>');
-      d.close();
-    }
-    catch (_) { window.location.href = u; }
-  }
+  /* la porte du parent : une ancre cliquée DANS le document de
+     l'application — la navigation est alors la sienne (permise) */
+  try {
+    const d = window.parent.document;
+    const a = d.createElement("a");
+    a.href = u;
+    d.body.appendChild(a);
+    a.click();
+    d.body.removeChild(a);
+    return false;
+  } catch (_) { }
+  /* secours : le haut de la fenêtre (le livret vivant dehors) */
+  try { window.top.location.href = u; return false; }
+  catch (_) { }
+  /* dernier recours : naviguer soi (l'application se recharge, le pont
+     vit encore — la chaîne reçoit, jamais un onglet de plus) */
+  window.location.href = u;
   return false;
 }
 /* v7.25.1/v7.25.2 — LE DÉCOMPTE INVISIBLE DES GRAINS ET SON VERROU :

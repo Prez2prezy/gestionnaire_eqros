@@ -176,15 +176,14 @@ ok('rel="noopener"' not in _livret,
    "l'attribut du nouvel onglet est parti avec lui")
 ok("window.open" not in _livret,
    "aucun window.open nulle part (le repli du pont ne fabrique plus d'onglet)")
-# v7.25.3 — le pont franchit le mur du cadre (lecture souple) : le haut
-# d'abord, puis la page de passage écrite DANS le document parent, puis
-# soi — jamais la page incrustée dans la page.
-ok("try { window.top.location.href = u; }" in _livret
-   and "const d = window.parent.document;" in _livret
-   and "d.open();" in _livret and "d.close();" in _livret
-   and "location.replace(" in _livret
+# v7.25.4 — lecture souple : la page de passage a quitté le livret (la
+# page blanche de la maison) ; le pont pose désormais son ancre DANS le
+# document de l'application et la clique, avec le haut de la fenêtre puis
+# soi en secours — jamais la page incrustée dans la page.
+ok("window.parent.document" in _livret
+   and "window.top.location.href" in _livret
    and "window.location.href = u;" in _livret,
-   "le pont franchit le mur (le haut, la page de passage dans le parent, puis soi)")
+   "le pont franchit le mur (l'ancre du document de l'application, le haut, puis soi)")
 ok(_livret.count('onclick="return pontEmbarque(event)"') == 2
    and _livret.count("🔗 Remettre mes journées dans la chaîne") == 2,
    "le pont garde ses deux portes (couverture du pocket + remerciement)")

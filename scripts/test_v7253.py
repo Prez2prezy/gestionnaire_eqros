@@ -77,16 +77,23 @@ def lire(chemin):
 
 print("\n=== 1. LA VERSION ET LA COMPILATION ===")
 _vue = lire("views/view_espace_membre.py")
-ok('_VERSION_APPLI = "v7.25.3"' in _vue, "la vue dit v7.25.3")
+# v7.25.4 — lecture souple : la version avance à chaque livraison.
+ok(bool(re.search(r'_VERSION_APPLI = "v7\.\d+\.\d+"', _vue)),
+   "la vue porte sa version (lecture souple v7.25.4)")
 _livret = lire("static/livret_dizaine.html")
-ok('const VERSION = "v7.25.3"' in _livret, "le livret dit v7.25.3")
+ok(bool(re.search(r'const VERSION = "v7\.\d+\.\d+"', _livret)),
+   "le livret porte sa version (lecture souple v7.25.4)")
 ok('v7.25.2">' not in _livret, "aucune vieille version n'affiche à l'écran")
 _gen = lire("scripts/gen_livret_hors_ligne.py")
-ok('VERSION = "v7.25.3"' in _gen, "le générateur dit v7.25.3")
+ok(bool(re.search(r'VERSION = "v7\.\d+\.\d+"', _gen)),
+   "le générateur porte sa version (lecture souple v7.25.4)")
 _sw = lire("static/sw.js")
-ok("CACHE_LIVRET = 'livret-v7253'" in _sw, "la cache du service worker avance (livret-v7253)")
-ok("CACHE_LIVRET = 'livret-v7252'" not in _sw, "l'ancienne cache du matin n'est plus la feuille")
-ok("v7.25.3" in _sw, "le service worker raconte les observations du jour")
+ok(bool(re.search(r"CACHE_LIVRET = 'livret-v\d+'", _sw)),
+   "la cache du service worker avance (lecture souple v7.25.4)")
+ok("CACHE_LIVRET = 'livret-v7252'" not in _sw,
+   "l'ancienne cache du matin n'est plus la feuille")
+ok(bool(re.search(r"v7\.\d+\.\d+", _sw)),
+   "le service worker raconte les observations du jour (lecture souple)")
 import py_compile  # noqa: E402
 for _mod in ("views/view_espace_membre.py", "database.py", "components.py",
              "app.py", "mysteres.py", "services.py",
@@ -195,28 +202,28 @@ ok("def _ligne_chaine(jour_visiteur=None, matloc=None):" in _vue,
    "la source des lignes vivantes reste _ligne_chaine (la même que le Rosaire)")
 
 print("\n=== f.3 — LE PONT FRANCHIT LE MUR DU CADRE (l'observation 03) ===")
+# v7.25.4 — lecture souple : la page de passage a quitté le livret (la
+# page blanche de la maison) ; le pont pose désormais son ancre DANS le
+# document de l'application et la clique — la navigation appartient alors
+# à ce document lui-même (auto-navigation, permise même sandboxée).
 ok('target="_blank"' not in _livret,
    "plus aucun target=\"_blank\" dans le livret entier")
 ok("window.open" not in _livret,
    "aucun window.open nulle part (jamais de nouvel onglet)")
-ok("try { window.top.location.href = u; }" in _livret,
-   "le pont essaie d'abord le haut de la fenêtre (livret vivant dehors)")
-ok("const d = window.parent.document;" in _livret
-   and "d.open();" in _livret and "d.close();" in _livret,
-   "le passage : la page de passage écrite DANS le document parent (même origine)")
-ok("""'<meta http-equiv="refresh" content="0; url=' + um + '">'""" in _livret,
-   "la page de passage porte l'adresse (méta-refresh en secours)")
-ok("<script>location.replace(" in _livret,
-   "la page de passage tourne l'onglet elle-même (location.replace — aucune entrée d'historique)")
-ok("catch (_) { window.location.href = u; }" in _livret,
-   "le dernier recours reste soi (jamais la page incrustée dans la page)")
-ok("Remont" in _livret and "cha" in _livret,
-   "la page de passage parle au fidèle pendant le tour")
+ok("window.parent.document" in _livret
+   and 'd.createElement("a")' in _livret
+   and "a.click();" in _livret,
+   "le pont passe par le document de l'application (ancre posée et cliquée)")
+ok("d.open();" not in _livret and "d.write(" not in _livret,
+   "plus aucune page écrite dans le parent (la page blanche n'existe plus)")
+ok("try { window.top.location.href = u; return false; }" in _livret
+   and "window.location.href = u;" in _livret,
+   "les secours du pont restent (le haut de la fenêtre, puis soi)")
 ok(_livret.count('onclick="return pontEmbarque(event)"') == 2
    and _livret.count("🔗 Remettre mes journées dans la chaîne") == 2,
    "le pont garde ses deux portes (couverture du pocket + remerciement)")
-ok("FRANCHIT LE MUR DU CADRE" in _livret,
-   "le récit du pont dit le mur du cadre (la même chose que le code)")
+ok("VRAIE PORTE" in _livret,
+   "le récit du pont dit la vraie porte (la même chose que le code)")
 
 print("\n=== e.1 — « PAGE ▶ » SUR LE PC SEULEMENT (v7.25.2, intact) ===")
 ok(">Page ▶</button>" in _livret and 'class="btn-page"' in _livret
@@ -324,6 +331,6 @@ if _ERR:
     sys.exit(1)
 print(f"BILAN FINAL : {_OK} test(s) réussi(s), 0 échec(s)")
 print("Le livret lit comme la source, la dernière intention porte les")
-print("lignes vivantes de la chaîne, et le pont passe le mur du cadre :")
-print("un seul onglet, une seule page — plus jamais le double. 🕊️")
+print("lignes vivantes de la chaîne, et le pont trouve la vraie porte :")
+print("l'ancre du document de l'application — plus jamais la page blanche. 🕊️")
 print("=" * 60)
