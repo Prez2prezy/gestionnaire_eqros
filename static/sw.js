@@ -43,10 +43,17 @@
    suivante s'ouvre DANS LE MÊME ONGLET, une seule fois, plus jamais le
    double incrusté. Même mécanique : au premier passage en ligne, la
    copie neuve remplace l'ancienne.
+   v7.25.4 — LA CACHE AVANCE ENCORE (livret-v7254) : le pont trouve la
+   vraie porte — plus de page blanche après « 🔗 Remettre mes journées
+   dans la chaîne » : le pont pose son ancre DANS le document de
+   l'application et la clique, la navigation appartient alors à ce
+   document lui-même — une seule navigation, l'adresse de la chaîne est
+   toujours développée, plus jamais le coquillage vide. Même mécanique :
+   au premier passage en ligne, la copie neuve remplace l'ancienne.
    ================================================================== */
 const ICONES = '/app/static/icon_espace_192.png';
 const LIVRET = '/app/static/livret_dizaine.html';
-const CACHE_LIVRET = 'livret-v7253';
+const CACHE_LIVRET = 'livret-v7254';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
