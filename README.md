@@ -2764,6 +2764,44 @@ l'abonnement déclarables. »
   base de production n'est jamais touchée.
 - `_VERSION_APPLI = "v7.16.6"`.
 
+### 90. v7.25.4 — Le pont trouve la vraie porte : plus jamais la page blanche
+
+MOT DU USER (le détail qui restait) : « Ouvrez le livret dans l'Espace, priez jusqu'à la page
+du remerciement, touchez 🔗 — l'écran dorée traverse un instant, puis la chaîne reçoit les
+journées dans le même onglet, une seule fois. 🕊️ » ---> « Seulement qu'une fois touchée, c'est
+une page blanche qui s'affiche sans jamais chercher à développer le lien de navigation reçu. »
+
+- **LE DIAGNOSTIC (banc d'essai réel, navigateur instrumenté, l'architecture du Cloud reproduite
+  cadre pour cadre : coquille → application → livret srcdoc, les mêmes `sandbox` que Streamlit)** —
+  la page de passage dorée de v7.25.3 portait DEUX déclencheurs de navigation partis ensemble
+  (méta-refresh ET `location.replace`) : le double déclenchement tuait la navigation — le
+  document écrit restait COQUILLAGE VIDE (`<html><head></head><body></body></html>`) et
+  l'adresse de la chaîne n'était JAMAIS demandée (le journal du serveur d'essai ne montre aucune
+  requête `/?espace=1…`). Le même banc a congédié les autres portes depuis l'iframe sandboxée
+  (sans `allow-top-navigation`) : `window.top.location` → SecurityError ;
+  `window.parent.location` → SecurityError ; l'ancre `target="_parent"` → silence, même au clic
+  réel instrumenté.
+- **LA VRAIE PORTE (essayée trois fois sur trois au banc, et LE MÊME GESTE que le menu de
+  l'application depuis v7.21.0 — `_liens_meme_onglet`, validé chez l'hébergeur)** — poser une
+  ancre DANS le document de l'application (même origine) et la CLIQUER : la navigation appartient
+  ALORS à ce document lui-même (auto-navigation, permise même quand son cadre est sandboxé) —
+  une seule navigation, une seule adresse demandée, aucune page effacée, l'onglet reste unique.
+  `pontEmbarque` pose l'ancre, la clique, la retire ; secours inchangés : le haut de la fenêtre
+  (le livret vivant dehors), puis naviguer soi. LA PAGE DE PASSAGE DORÉE A QUITTÉ LE LIVRET :
+  plus aucun `d.open()` / `d.write()` — la cause de la page blanche n'existe plus.
+- **LE SERVICE WORKER AVANCE** — `livret-v7254` remplace `livret-v7253` : même mécanique, les
+  téléphones re-téléchargent la page neuve au premier passage en ligne ; `_ver_pwa` ne bouge pas
+  (`sw.js?v=72400` — le sw.js se retélécharge à l'octet près).
+- **Banc d'épreuve** — `scripts/test_v7254.py` : les versions, la porte du parent dans le code
+  (ancre posée dans le document parent, cliquée, retirée), l'absence de toute page de passage
+  (`d.open()` / `d.write()` / méta-refresh / `location.replace` bannis du pont), plus aucun
+  `target="_blank"`, les deux portes du pont intactes (couverture du pocket + remerciement), et
+  toutes les régressions (f.1 taille de la source, f.2 lignes vivantes, e.1 « Page ▶ » PC seul +
+  verrou, e.2 page sans porte, d.3/d.4 mémoire, intouchables du 9 décembre, régressions de la
+  vue, sw.js réseau d'abord).
+- `_VERSION_APPLI = "v7.25.4"` · `VERSION = "v7.25.4"` (livret + générateur) ·
+  `CACHE_LIVRET = 'livret-v7254'` (sw.js) · `_ver_pwa = "72400"` (inchangé).
+
 ### 89. v7.25.3 — Le livret à la taille de la source, la dernière intention liée à la chaîne, et le pont qui passe le mur du cadre
 
 MOT DU USER (les confirmations du jour, puis trois observations) : « "Page ▶" rétabli sur PC
