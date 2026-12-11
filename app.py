@@ -19,7 +19,18 @@ _paquet_complet = all(hasattr(_coeur_paquet, _nom) for _nom in (
     "mission_creer",                          # v7.10.0 — l'envoi en mission
     "importer_dizaines_hors_ligne",           # v7.10.0 — les dizaines hors ligne
     "cotis_enregistrer_paiement",             # v7.14.0 — la caisse de la cotisation
+    "maintenance_site_lire",                  # v7.18.2 — l'annonce du chantier
+    "maintenance_site_definir",               # v7.18.2 — la pose de l'annonce
 ))
+# v7.18.4 — LA SENTINELLE RETROUVE SA JEUNESSE : elle connaît désormais le
+# compagnon aelf.py (l'Évangile du jour de l'onglet 🙏 Prière / Méditation).
+# Si un versement porte les vues neuves mais oublie ce fichier (le mixte
+# observé le 26 octobre 2026), la note douce s'affiche — jamais de traceback.
+try:
+    import aelf as _compagnon_aelf
+    _aelf_present = hasattr(_compagnon_aelf, "evangile_du_jour")
+except Exception:
+    _aelf_present = False
 # ---------------------------------------------------------------------------
 
 # v7.8.16 — fin des avertissements « Please replace st.components.v1.html
@@ -63,34 +74,10 @@ def _icone_page_doree():
 st.set_page_config(page_title="Gestionnaire des Équipes du Rosaire - Diocèse de Grand-Bassam",
                    page_icon=_icone_page_doree(), layout="wide")
 
-# --- REPÈRE VISUEL DE L'ATELIER (activation propre à chaque application) ---
-def _mode_atelier_actif():
-    """Inactif par défaut ; aucun secret ni contenu fourni n'est affiché."""
-    try:
-        return st.secrets.get("ATELIER_MODE", False) is True
-    except Exception:
-        return False
-
-
-def _afficher_bandeau_atelier():
-    if not _mode_atelier_actif():
-        return
-    st.warning(
-        "🧪 ATELIER — Données d’essai\n\n"
-        "Vous êtes dans l’espace de test, pas dans l’application des utilisateurs. "
-        "Utilisez des données fictives ; ne diffusez pas les liens ou QR de cet atelier.")
-    st.sidebar.warning("🧪 ATELIER\n\nEspace réservé aux essais.")
-
-
-_afficher_bandeau_atelier()
-# Ce bandeau est un repère : il ne change ni la connexion à la base,
-# ni les droits, ni les liens. Les secrets Turso doivent rester séparés.
-# ---------------------------------------------------------------------------
-
 # --- v7.9.12 — LA NOTE DOUCE DU VERSEMENT INCOMPLET ------------------------
 # (le drapeau _paquet_complet a été levé tout en haut, avant les imports ;
 #  la note s'affiche APRÈS set_page_config — première commande Streamlit)
-if not _paquet_complet:
+if not _paquet_complet or not _aelf_present:
     st.markdown("""
     <div style="min-height:58vh; display:flex; align-items:center; justify-content:center;">
       <div style="background:linear-gradient(135deg,#241042 0%,#4A148C 100%);

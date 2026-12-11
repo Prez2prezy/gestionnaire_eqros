@@ -35,9 +35,9 @@ TYPES_EVENEMENTS = ["Prière mensuelle", "Prière commune", "Prière spéciale",
 try:
     URL_ESPACE_SPIRITUEL = str(st.secrets.get(
         "URL_PUBLIQUE",
-        "https://gestionnaireeqros-4s9fbumnsa6wmyy6dw4rft.streamlit.app")).rstrip("/")
+        "https://gestionnaireeqros-fwapsfvphtmqjgumienb6a.streamlit.app/")).rstrip("/")
 except Exception:
-    URL_ESPACE_SPIRITUEL = "https://gestionnaireeqros-4s9fbumnsa6wmyy6dw4rft.streamlit.app"  # SANS "/" final
+    URL_ESPACE_SPIRITUEL = "https://gestionnaireeqros-fwapsfvphtmqjgumienb6a.streamlit.app/"  # SANS "/" final
 
 USE_CLOUDINARY = False
 try:

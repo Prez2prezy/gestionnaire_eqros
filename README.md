@@ -2764,6 +2764,65 @@ l'abonnement déclarables. »
   base de production n'est jamais touchée.
 - `_VERSION_APPLI = "v7.16.6"`.
 
+### 89. v7.25.3 — Le livret à la taille de la source, la dernière intention liée à la chaîne, et le pont qui passe le mur du cadre
+
+MOT DU USER (les confirmations du jour, puis trois observations) : « "Page ▶" rétabli sur PC
+"UNIQUEMENT" … Et pour ne plus jamais rester bloqué : pendant les 20 secondes le bouton dort
+(discret) ---> très ingénieux, il s'allume au moment où le ✅ paraît — c'est lui qui indique quoi
+faire — puis 5 secondes plus tard la page se tourne toute seule. Sur la dernière page, il se
+tait ✅ » ; « "← Retour au fil de l'actualité" retiré du livret — rien ne tente le Diable ☺ » ;
+« le pont essaie le haut de la fenêtre, puis le parent, puis soi. ---> Point 03. Observations et
+Suggestions. » puis : « 01. Harmoniser la taille et la police du livret à celui de la source » ;
+« 02. Page 2 du livret ---> INTENTIONS. La dernière intention, celle avant "FRUITS DU MYSTÈRE",
+est désormais liée à la "⛓️ Chaîne de la dernière séance / 🙏 Vos intentions à une équipe / 📌
+Suivi et Agenda — ÉQUIPE x" » ; « 03. Après le clic sur "🔗 Remettre mes journées dans la
+chaîne", la page suivante s'ouvre dans le même onglet mais en double, l'une étant incrustée dans
+l'autre. »
+
+- **f.1 — LA TAILLE DE LA SOURCE (l'observation 01)** — les cartes du livret portent les mêmes
+  chiffres que leurs sœurs de l'application : corps `.p-para` à 0.95rem, respiration 1.7,
+  marges 6px (`.cp-para`) ; titres de blocs à 0.98rem (`.cp-accent`) ; titres de carte à
+  1.02rem, liseré 1.5px, marges 12/8 (`.cp-titre`) ; carte à 14px 16px (`.carte-priere`) ;
+  bande du mystère à 1rem ; clausule du grain à la taille du corps (comme
+  `.cp-accent-inline`). La police était déjà celle de la source — Georgia, serif — le livret et
+  l'application se lisent désormais d'un même œil.
+- **f.2 — LA DERNIÈRE INTENTION LIÉE À LA CHAÎNE (l'observation 02)** — quand le livret vit
+  dans l'Espace, la vue dépose désormais dans le pré-réglage (`window.__PREGEL_LIVRET__`) les
+  lignes vivantes de la chaîne de prière (`_ligne_chaine`, principale + surplus, JSON ASCII pur
+  — `\u00e9…` : aucun accent dans le code injecté). La dernière intention de chaque mystère —
+  la ligne statique « Intention du prochain dans la chaine de prière » de `mysteres.py`, celle
+  avant « FRUITS DU MYSTÈRE » — quitte son texte d'attente et porte CES lignes, au même modèle
+  que la page du Rosaire : « 🕯️ Vierge Marie, mère de Dieu, intercède pour {qui} :
+  {intention} ». Le pocket, hors ligne, garde sa ligne statique — personne n'invente une
+  intention sans la base.
+- **f.3 — LE PONT FRANCHIT LE MUR DU CADRE (l'observation 03, le double)** — LE DIAGNOSTIC :
+  l'iframe de `st.iframe` (Streamlit 1.68) est sandboxée `allow-forms allow-modals
+  allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-scripts allow-downloads`
+  — SANS `allow-top-navigation` : l'ordre au haut de la fenêtre comme au parent (qui est ici le
+  haut lui-même) est REFUSÉ par le navigateur, et le dernier recours de v7.25.2 (naviguer SOI)
+  incrustait l'Espace DANS l'Espace — le « double » observé. LE PASSAGE : `pontEmbarque` essaie
+  toujours le haut (livret vivant dehors), puis — dans le mur — écrit DANS le document parent
+  (même origine, LUI non sandboxé) une page de passage dorée (« 📿 Remontée des journées dans
+  la chaîne… ») qui tourne l'onglet ELLE-MÊME (`location.replace` — aucune entrée d'historique
+  en plus ; méta-refresh en secours), puis soi en dernier recours. Un seul onglet, une seule
+  page — plus jamais l'application incrustée dans l'application.
+- **LE SERVICE WORKER AVANCE** — `livret-v7253` remplace `livret-v7252` : même mécanique, les
+  téléphones re-téléchargent la page neuve au premier passage en ligne ; `_ver_pwa` ne bouge
+  pas (`sw.js?v=72400` — le sw.js se retélécharge à l'octet près).
+- **Banc d'épreuve** — `scripts/test_v7253.py` (87 vérifications, DONT UN BANC VIVANT : la vue
+  est importée avec le faux streamlit et le pré-réglage sortant de `_livret_html_embarque` est
+  examiné — membre, visiteur, pocket — la base de production n'est jamais ouverte) : les
+  versions, la taille de la source, les lignes vivantes et leur JSON ASCII, le pont et son mur,
+  « Page ▶ » PC seul, le verrou et le défilement automatique, la page sans porte, les retraits
+  d.3/d.4, les intouchables du 9 décembre, les régressions de la vue. Régressions repassées et
+  actualisées : v7.25.2 assoupli (76 ✅ — versions en lecture souple, le pont lu sur son nouveau
+  passage), v7.25.1 (63 ✅), v7.25.0 (56 ✅), v7.24.2 (46 ✅), v7.24.1 (59 ✅), v7.24.0 (64 ✅),
+  v7.23.0 (42 ✅). La syntaxe JavaScript de la page générée est vérifiée (`node --check`) et le
+  versement ne porte qu'UNE balise `</script>` vraie (le `<\/script>` de la page de passage est
+  échappé). Base de production jamais touchée.
+- `_VERSION_APPLI = "v7.25.3"` · `VERSION = "v7.25.3"` (livret + générateur) ·
+  `CACHE_LIVRET = 'livret-v7253'` (sw.js) · `_ver_pwa = "72400"` (inchangé).
+
 ### 88. v7.25.2 — Les derniers ajustements : « Page ▶ » sur le PC seulement, la page du livret sans porte, le pont dans le même onglet
 
 MOT DU USER (les retours du 11 décembre) : « "Page ▶" reste visible aussi sur téléphone, en secours
