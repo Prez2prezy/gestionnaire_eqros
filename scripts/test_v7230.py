@@ -148,8 +148,8 @@ ok(re.search(r"sw\.js\?v=\d+", _composants) is not None,
 
 ok("livret_dizaine.html" in _vue,
    "l'accueil du membre ouvre le livret (bouton or)")
-ok("Le livret hors-ligne — prier sans internet" in _vue,
-   "le bouton du livret dit son nom")
+ok('href="/app/static/livret_dizaine.html" target="_blank"' not in _vue,
+   "v7.25.0 — le raccourci du livret de poche a quitté la page (le récit reste)")
 
 print("\n=== 6. LES DEUX MOTEURS DE LA RÈGLE DISENT LA MÊME CHOSE ===")
 try:

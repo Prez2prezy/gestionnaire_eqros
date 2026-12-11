@@ -50,6 +50,27 @@ concentration du priant et de ne pas tenter le Diable » ; le fil attend
 LE MÊME ONGLET — plus aucun nouvel onglet, ni dans l'Espace ni dans le
 pocket.
 
+v7.25.3 — LES TROIS OBSERVATIONS DU MÊME JOUR ENCORE : (f.1) la taille et
+la police du livret s'harmonisent à CELLES DE LA SOURCE — les cartes de
+l'application (.carte-priere / .cp-para / .cp-titre / .cp-accent) : même
+Georgia, corps à 0.95rem, respiration 1.7, titres de blocs à 0.98rem et
+de carte à 1.02rem, carte à 14px 16px — le livret et la source se lisent
+d'un même œil ; (f.2) LA DERNIÈRE INTENTION DE CHAQUE MYSTÈRE (celle avant
+« FRUITS DU MYSTÈRE », la ligne « Intention du prochain dans la chaine de
+prière » de mysteres.py) devient LIÉE À LA CHAÎNE quand le livret vit dans
+l'Espace : l'application dépose dans le pré-réglage les lignes vivantes de
+la réserve (⛓️ Chaîne de la dernière séance → 📚 réserve → « intercède
+pour {qui} : {intention} », principale + surplus) et le livret les porte,
+les mêmes que la page du Rosaire — le pocket (hors ligne) garde sa ligne
+statique, personne n'invente une intention sans la base ; (f.3) LE PONT
+FRANCHIT LE MUR DU CADRE : l'iframe de l'Espace est sandboxée SANS
+allow-top-navigation — window.top comme window.parent (qui est ici le
+haut lui-même) restent muets, et naviguer soi-même incrustait la page
+suivante DANS la page (le « double » observé). Désormais le pont écrit,
+DANS le document parent (même origine, lui non sandboxé), une page-billet
+dorée qui tourne l'onglet elle-même (location.replace) vers la chaîne —
+un seul onglet, une seule page, jamais de double.
+
 v7.24.2 — L'INTOUCABLE DES ACCENTS DANS LE CODE (leçon du 9 décembre) : le
 versement d'une page à l'hébergeur peut traverser un outil qui lit les octets
 UTF-8 comme du CP1252 et les resauve en UTF-8 (« double-encodage »). Toute la
@@ -87,7 +108,7 @@ import re
 from pathlib import Path
 
 DOSSIER_APP = Path(__file__).resolve().parents[1]
-VERSION = "v7.25.2"
+VERSION = "v7.25.3"
 
 # ── 1) LES MYSTÈRES ET LES COULEURS (mysteres.py, sans import) ────────
 _arbre_m = ast.parse((DOSSIER_APP / "mysteres.py").read_text(encoding="utf-8"))
@@ -134,15 +155,20 @@ MODELE = r"""<!DOCTYPE html>
             padding:18px 14px; text-align:center; border-bottom:3px solid var(--or); }
   .entete .t1 { color:var(--or); font-weight:bold; font-size:1.25rem; }
   .entete .t2 { color:#9fa6d8; font-size:0.8rem; margin-top:4px; }
-  .carte { background:#FFF9C4; border-radius:12px; padding:18px; margin:10px 8px; }
-  .carte-hd { color:var(--indigo); font-weight:bold; font-size:1.05rem;
-              border-bottom:2px solid var(--indigo); padding-bottom:6px; margin-bottom:10px; }
+  /* v7.25.3 — LA TAILLE DE LA SOURCE (l'observation 01) : les cartes du
+     livret portent les mêmes chiffres que leurs sœurs de l'application
+     (.carte-priere / .cp-para / .cp-titre / .cp-accent) — même Georgia,
+     corps 0.95rem, respiration 1.7 : le livret et la source se lisent
+     d'un même œil. */
+  .carte { background:#FFF9C4; border-radius:12px; padding:14px 16px; margin:10px 8px; }
+  .carte-hd { color:var(--indigo); font-weight:bold; font-size:1.02rem;
+              border-bottom:1.5px solid var(--indigo); padding-bottom:3px; margin:12px 0 8px 0; }
   .tete-mys { border-radius:12px 12px 0 0; padding:12px 16px; margin:10px 8px 0 8px; color:#fff; }
-  .tete-mys .m1 { font-weight:bold; font-size:1.05rem; }
+  .tete-mys .m1 { font-weight:bold; font-size:1rem; }
   .tete-mys .m2 { font-size:0.85rem; opacity:.92; }
-  .p-para { line-height:1.75; margin:7px 0; font-size:1rem; }
-  .p-titre { font-weight:bold; font-size:1rem; margin:14px 0 6px 0; }
-  .p-centre { text-align:center; color:var(--indigo); font-weight:bold; line-height:1.8; }
+  .p-para { line-height:1.7; margin:6px 0; font-size:0.95rem; }
+  .p-titre { font-weight:bold; font-size:0.98rem; margin:10px 0 2px 0; }
+  .p-centre { text-align:center; color:var(--indigo); font-weight:bold; line-height:1.7; }
   .p-italique { font-style:italic; color:#455a64; }
   /* v7.24.2 — noms ASCII : les accents vivent dans les textes, jamais dans
      le code (un versement à double-encodage tuerait le sélecteur sinon). */
@@ -260,6 +286,25 @@ const EMBARQUE = _Q.get("embarque") === "1";
 const PARAM_NUM = parseInt(_Q.get("num") || "", 10);
 const PARAM_MATLOC = (_Q.get("matloc") || "").trim();
 const PARAM_JRNAIS = parseInt(_Q.get("jrnais") || "", 10);
+/* v7.25.3 — LES LIGNES VIVANTES DE LA CHAÎNE (l'observation 02) : quand
+   le livret vit dans l'Espace, l'application dépose dans le pré-réglage
+   les lignes de la réserve (⛓️ Chaîne de la dernière séance → 📚 réserve
+   → « 🕯️ Vierge Marie, mère de Dieu, intercède pour {qui} : {intention} »,
+   principale + surplus) en JSON ASCII pur (la leçon du 9 décembre : les
+   accents vivent dans les textes, jamais dans le code). La dernière
+   intention de chaque mystère quitte son texte statique et porte CES
+   lignes. Le pocket, hors ligne, ne reçoit rien : il garde sa ligne
+   statique — personne n'invente une intention sans la base. */
+const LIGNES_CHAINE = (function() {
+  try {
+    const r = _Q.get("chaine");
+    if (!r) { return []; }
+    const v = JSON.parse(r);
+    if (!Array.isArray(v)) { return []; }
+    return v.map(function(x) { return String(x == null ? "" : x).trim(); })
+            .filter(function(x) { return x; });
+  } catch (_) { return []; }
+})();
 if (EMBARQUE) { document.body.classList.add("embarque"); }
 /* v7.25.0 — en embarqué, la couverture se tait : le livret ouvre SES pages
    directement — le badge et « 📿 Égrener la dizaine » vivent dans l'Espace,
@@ -370,25 +415,53 @@ function ajusterCadre() {
   } catch (_) { }
 }
 
-/* ── LE PONT (v7.24.0, v7.25.2) : l'adresse porte QUI prie (?matloc= le
-   membre, ?jrnais= le visiteur) pour que la chaîne reçoive les journées
-   à la bonne porte. Partout — embarqué comme de poche — le pont ouvre
-   la page suivante DANS LE MÊME ONGLET (la demande de la maison). ── */
+/* ── LE PONT (v7.24.0, v7.25.2, v7.25.3) : l'adresse porte QUI prie
+   (?matloc= le membre, ?jrnais= le visiteur) pour que la chaîne reçoive
+   les journées à la bonne porte.
+   Partout — embarqué comme de poche — le pont ouvre la page suivante
+   DANS LE MÊME ONGLET (la demande de la maison). ── */
 function pontHref() {
   let u = "/?espace=1";
   if (PARAM_MATLOC) u += "&matloc=" + encodeURIComponent(PARAM_MATLOC);
   else if (PARAM_JRNAIS >= 1 && PARAM_JRNAIS <= 31) u += "&jrnais=" + PARAM_JRNAIS;
   return u + "&pont_jours=" + encodeURIComponent(joursPries().join(","));
 }
+/* v7.25.3 — LE PONT FRANCHIT LE MUR DU CADRE (l'observation 03) : dans
+   l'Espace, le livret vit dans une iframe sandboxée SANS allow-top-
+   navigation — l'ordre au haut de la fenêtre comme au parent (qui est ici
+   le haut lui-même) est refusé par le navigateur, et le dernier recours
+   (naviguer SOI) incrustait la page suivante DANS la page : le fidèle
+   voyait l'Espace deux fois, l'une incrustée dans l'autre. Le vrai
+   passage : écrire DANS le document parent — même origine, LUI non
+   sandboxé — une page de passage dorée qui fait tourner l'onglet
+   toute seule (location.replace, aucune entrée d'historique en plus)
+   vers la chaîne.
+   L'ordre au haut reste le premier essai : quand le livret vit dehors
+   (pocket lancé par son adresse), il passe tout seul. */
 function pontEmbarque(e) {
   if (!EMBARQUE) return true;
   if (e && e.preventDefault) e.preventDefault();
   const u = pontHref();
-  /* v7.25.2 — le pont navigue le MÊME onglet, toujours : plus aucun
-     nouvel onglet, ni dans l'Espace ni dans le pocket. */
   try { window.top.location.href = u; }
   catch (_) {
-    try { window.parent.location.href = u; }
+    try {
+      const d = window.parent.document;
+      const um = u.replace(/&/g, "&amp;");
+      d.open();
+      d.write('<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">'
+        + '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        + '<meta http-equiv="refresh" content="0; url=' + um + '">'
+        + '</head><body style="margin:0; min-height:100vh; display:flex;'
+        + ' align-items:center; justify-content:center; background:#12142e;'
+        + ' font-family:Georgia, serif;">'
+        + '<div style="text-align:center; color:#FFD700; font-size:1.05rem;'
+        + ' line-height:1.8; padding:20px;">'
+        + '\ud83d\udcff Remont\u00e9e des journ\u00e9es dans la cha\u00eene\u2026'
+        + '</div>'
+        + '<script>location.replace("' + u + '");<\/script>'
+        + '</body></html>');
+      d.close();
+    }
     catch (_) { window.location.href = u; }
   }
   return false;
@@ -680,7 +753,16 @@ function pageHtml(p) {
       ligne = ligne.trim().replace(/^\*+/, "").trim();
       if (!ligne) continue;
       if (ligne.toLowerCase().indexOf("intention du prochain") >= 0) {
-        ih += para("🕯️ Vierge Marie, mère de Dieu, intercède : " + ligne, "#1a1a1a", true);
+        /* v7.25.3 — la dernière intention est LIÉE À LA CHAÎNE : quand
+           l'Espace a déposé les lignes vivantes de la réserve, chacune
+           prend la place du texte statique (principale + surplus, au
+           même modèle que la page du Rosaire de l'application). Sans
+           elles (pocket hors ligne), la ligne statique reste. */
+        if (LIGNES_CHAINE.length) {
+          for (let cl of LIGNES_CHAINE) { ih += para(cl, "#1a1a1a", true); }
+        } else {
+          ih += para("🕯️ Vierge Marie, mère de Dieu, intercède : " + ligne, "#1a1a1a", true);
+        }
       } else {
         ih += para("🕯️ Vierge Marie, mère de Dieu, intercède : " + ligne);
       }
@@ -708,7 +790,7 @@ function pageHtml(p) {
     return cartePage('<div class="carres">' + carres + '</div>'
       + '<div class="pret" id="pret"></div>'
       + para("Je vous salue Marie, pleine de grâce,\nle Seigneur est avec vous.\nVous êtes bénie entre toutes les femmes,")
-      + para("et Jésus, " + claus, coul, true, "1.1rem")
+      + para("et Jésus, " + claus, coul, true)
       + para("le fruit de vos entrailles, est béni.")
       + para("Sainte Marie, Mère de Dieu,\npriez pour nous pauvres pécheurs,\nmaintenant et à l’heure de notre mort.\nAmen!"),
       coul, esc(m.id + " — " + m.titre), "📖 Grain " + p.g + " sur 10");
