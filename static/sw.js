@@ -35,10 +35,18 @@
    mes journées dans la chaîne » navigue le MÊME onglet, plus aucun
    nouvel onglet. Même mécanique : au premier passage en ligne, la copie
    neuve remplace l'ancienne.
+   v7.25.3 — LA CACHE AVANCE ENCORE (livret-v7253) : la taille et la
+   police du livret s'harmonisent à celles de la source (l'application) ;
+   la dernière intention de chaque mystère porte les lignes vivantes de
+   la chaîne (⛓️ Chaîne de la dernière séance → réserve) quand le livret
+   vit dans l'Espace ; et le pont franchit le mur du cadre — la page
+   suivante s'ouvre DANS LE MÊME ONGLET, une seule fois, plus jamais le
+   double incrusté. Même mécanique : au premier passage en ligne, la
+   copie neuve remplace l'ancienne.
    ================================================================== */
 const ICONES = '/app/static/icon_espace_192.png';
 const LIVRET = '/app/static/livret_dizaine.html';
-const CACHE_LIVRET = 'livret-v7252';
+const CACHE_LIVRET = 'livret-v7253';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
