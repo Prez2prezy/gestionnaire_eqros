@@ -2764,6 +2764,64 @@ l'abonnement déclarables. »
   base de production n'est jamais touchée.
 - `_VERSION_APPLI = "v7.16.6"`.
 
+### 92. v7.26.1 — Le « 💰 Tout régler » dit tout, et le tutoriel textuel prend sa retraite
+
+MOT DU USER (les captures à l'appui, puis la retraite) : « J'avais 2 lignes à régler,
+j'ai choisi "💰 Tout régler" ; c'est une seule ligne qui est affichée au règlement.
+Il se comporte comme si je réglais les dus ligne par ligne. » puis : « Retirer le
+tutoriel anciennement mis sur l'espace » — le tutoriel de la maison est devenu VIDÉO
+(6 min 53, les sept rubriques filmées), le texte d'antan s'efface.
+
+- **LE DIAGNOSTIC (le panneau de déclaration relu ligne à ligne)** — le « 💰 Tout
+  régler » ne rassemblait que les lignes d'EXPÉDITIONS (`cotis_div_lignes`) : la
+  mensuelle et l'abonnement — qui vivent hors du registre des lignes, dans
+  `cotis_div_total_du` — restaient DEHORS. Un membre avec une ligne Épiphanie + un
+  réabonnement voyait donc UNE seule ligne dans le panneau, comme un règlement ligne
+  par ligne. Pire : un membre qui ne devait QUE son abonnement touchait le bouton et
+  lisait « Rien à régler ».
+- **LE GESTE DIT TOUT (le panneau, branche « Tout régler »)** — le geste rassemble
+  TOUTES les dettes du registre : les lignes d'expéditions dues (leur restant), ET la
+  mensuelle pas encore déclarée (les mois écoulés que rien ne couvre, MOINS ceux
+  qu'une déclaration en place porte déjà — l'UNION se re-pose, un mois déclaré ne se
+  perd jamais, montant = tarif × mois couverts), ET le restant de l'abonnement. Le
+  bouton « 📮 Déclarer mon versement » pose TOUT en un seul geste — les lignes par
+  `cotis_div_declare`, la mensuelle et l'abonnement par `cotis_declaration_poser` —
+  le même mode et le même « Reçu par » pour l'ensemble. Le garde « rien à régler » ne
+  se déclenche que si les TROIS natures sont à zéro. Le bouton « 💰 Tout régler »
+  campe dès qu'UNE dette existe (lignes, mensuelle OU abonnement). Le panneau dit ce
+  qu'il va porter : « N dettes · total FCFA », chaque ligne à son chip, la mensuelle à
+  la sienne (🧮 ses mois), l'abonnement au sien (📅 nature, restant, déjà versé,
+  échéance) — et le mot du reçu suit (« N dettes », plus seulement « lignes »). Le
+  « Régler » d'une SEULE ligne garde son mode d'antan (versement partiel chez
+  l'équipe compris).
+- **LE TUTORIEL TEXTUEL PREND SA RETRAITE (la demande : « retirer le tutoriel
+  anciennement mis sur l'espace »)** — la rubrique « 🎓 Tutoriel » (v7.26.0) quitte
+  les deux menus (`RUBRIQUES_MEMBRE`, `RUBRIQUES_PUBLIC` — de retour à 6 et 5
+  rubriques), le routage des deux espaces, la sixième porte du pied de page et la
+  carte-porte du fil ; les outils (`_render_page_tutoriel`, `_carte_porte_tutoriel`,
+  `_capture_tutoriel_b64`) s'effacent avec elle. L'enseignement vit désormais dans les
+  VIDÉOS du tutoriel de la maison. ET LE DÉPLIANT REPREND SA PLACE : « 📿 Découvrez
+  les Équipes du Rosaire ! » redevient le dépliant pliable d'antan dans le fil de
+  l'actualité (`_depliant_mouvement`, l'interrupteur `DEPLIANT_OUVERT` rendu, la
+  consigne vivante et son toggle) — mot pour mot, photos comprises. Un vieux lien
+  ?r=5 / ?r=6 retombe paisiblement sur l'accueil (`_lire_nav` borne ses indices —
+  aucune faute) ; tous les indices ?r=0…4 public et ?r=0…5 membre ne bougent pas.
+- **Banc d'épreuve** — `scripts/test_v7261.py` (27 vérifications FONCTIONNELLES sur
+  base neuve : le scénario exact des captures — Épiphanie 3 000 + réabonnement 5 000
+  dont 3 000 versés → le geste voit 3 dettes, pose 3 déclarations, le restant 2 000
+  attend en caisse ; l'union des mois de la mensuelle jamais perdue ; le membre qui
+  ne doit que son abonnement trouve le geste ouvert ; le tout vers la paroisse se
+  déclare TOTAL ; la confirmation solde et efface) et `scripts/test_v7260.py`
+  réécrit en banc du RETRAIT (75 ✅ : les menus sans la rubrique, les outils effacés,
+  le dépliant rendu au fil mot pour mot, le panneau du Tout régler au peigne fin, la
+  compile ×8, le pont intact). Régressions repassées et actualisées : v7.25.0 (56 ✅),
+  v7.25.1 (63 ✅), v7.25.2 (76 ✅), v7.25.3 (84 ✅), v7.25.4 (83 ✅ — la version de la
+  vue actualisée à v7.26.1). La base de production n'est jamais touchée.
+- **Intouchés cette fois** — le livret (`VERSION = "v7.25.4"`), sa cache
+  (`CACHE_LIVRET = 'livret-v7254'`), le pont de la vraie porte : rien à
+  re-télécharger pour les téléphones.
+- `_VERSION_APPLI = "v7.26.1"`.
+
 ### 91. v7.26.0 — Le grand chantier du Tutoriel : la fusion — une seule porte
 
 MOT DU USER (la bénédiction, puis le chantier) : « Super! Tout baigne! Il nous faut
