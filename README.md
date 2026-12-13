@@ -2764,6 +2764,105 @@ l'abonnement déclarables. »
   base de production n'est jamais touchée.
 - `_VERSION_APPLI = "v7.16.6"`.
 
+### 95. v7.26.4 — La carte « 🔔 Me rappeler ma dizaine » vit au grand jour
+
+MOT DU USER (avant le tournage des sous-tutoriels) : « De plus, il faut revoir le
+fonctionnement de "🔔 Me rappeler ma dizaine sur mon téléphone". Il m'est avis qu'il
+n'est pas opérationnel. Il vaut mieux traiter avant de filmer! » — et la question du
+patch : « Est-il nécessaire de poser le patch_v7.26.3 puisque la disparition de la
+rubrique était due à l'absence de "& p=" dans le lien? », et la proposition :
+« Ne serait-il pas opportun de demander un compte Telegram aux utilisateurs afin de
+pouvoir automatiser leur rappel, le WhatsApp exigeant une intervention humaine? ».
+
+- **LE DIAGNOSTIC (la chaîne vivait dans le noir, à trois étages)** — ① LE OUI SANS
+  PREUVE : le téléphone qui disait « oui » aux rappels n'était PAS remboursé d'un
+  signe — la première notification ne venait qu'à la prochaine ronde (06h00 · 12h00 ·
+  18h00 · 21h00), SI la ronde frappait ; ② LES RONDES EN VRAC : la ronde est un « lazy
+  cron » — elle ne part qu'au chargement d'une page ; une journée sans visite = des
+  rondes en retard (et seul le dernier créneau atteint est servi) ; ③ LE MOT QUI
+  MENTAIT : tant que le token Telegram n'est pas branché sur la maison, la carte
+  disait « Le rappel Telegram arrive dans un instant » — faux : il ne pouvait pas
+  partir. (Le rappel WhatsApp, lui, exige un tap humain — WhatsApp n'offre pas
+  d'automatisation gratuite et stable sans passer par l'API officielle payante de
+  Meta ; c'est exactement pourquoi Telegram est le canal automatique de la maison.)
+- **LE GESTE (trois grains + un grelon)** — ① LA PREUVE IMMÉDIATE : au moment du oui,
+  `app.py` intercepte `?push_abo=…`, note l'abonnement puis appelle
+  `services.push_bienvenue()` (nouvelle lecture `database.push_abonnement_row_de_cle`)
+  — le téléphone reçoit TOUT DE SUIT « 🔔 C'est noté — la chaîne te réveillera! » ;
+  un canal blessé rend False sans casser la page ; ② LA CHAÎNE EN DIRECT : la carte
+  affiche `services.rondes_etat_texte()` — « La chaîne vit — ronde de 12h00 servie
+  (N rappels partis) · prochaine ronde à 18h00 », ou « Dernière ronde servie :
+  21h00 le 12/12 », ou « la chaîne attend son premier passage » — le fidèle voit la
+  chaîne respirer, il ne devine plus ; ③ LA VÉRITÉ SUR TELEGRAM : « ✈️ Le rappel
+  Telegram n'est pas encore branché sur cette maison » tant que le secret
+  TELEGRAM_BOT_TOKEN n'est pas posé ; ④ LE GRELON `scripts/rondes_cron.py` : une
+  passe visite les trois maisons (publications programmées, rondes des dizaines,
+  oreille Telegram), à poser en crontab (`*/10 * * * *`) — les rondes frappent à
+  l'heure MÊME quand personne ne visite l'application (la réclamation en base
+  interdit tout double envoi). NOTE TELEGRAM : le compte Telegram des membres n'est
+  PAS à recueillir à la main — le membre touche « ✈️ Recevoir le rappel par
+  Telegram », presse « Démarrer », et le bot appaire son chat_id à son MatLoc tout
+  seul (`telegram_liaisons`); il ne recevra que son rappel de dizaine, jamais les
+  publications.
+- **Banc d'épreuve** — `scripts/test_v7264.py` (47 ✅ : la ligne complète de
+  l'abonnement, la preuve immédiate — titre « C'est noté », les 4 rondes, le MatLoc
+  dans le lien, sans abonnement ni canal blessé sans exception, la chaîne en direct
+  — vide, du jour avec comptages, la dernière servie hors jour, la réclamation sans
+  double réservation, Telegram sans token au silence vrai, le grelon qui visite les
+  trois maisons et tient quand une maison dort, les régressions v7.26.3/v7.26.1/
+  v7.26.2, compile ×6). Bancs anciens repassés et actualisés (version) : v7.26.3
+  (37 ✅), v7.26.2 (27 ✅), v7.26.1 (✅), v7.26.0 (✅), v7.25.4 (83 ✅). La base de
+  production n'est jamais touchée.
+- **La mesure à l'œil vrai** — `scripts/verif_v7264_navigateur.py` : streamlit lancé
+  sur une COPIE de base, l'Accueil visiteur montre la carte avec son état de chaîne,
+  la carte des intentions reste à l'œil.
+- `_VERSION_APPLI = "v7.26.4"`.
+
+### 94. v7.26.3 — La rubrique « 🙏 Vos intentions à une équipe » ne s'efface plus
+
+MOT DU USER (la capture à l'appui, l'Accueil public au niveau diocèse) : « Voir capture,
+"Vos intentions à une équipe" n'est toujours pas disponible » — le dépliant était bien
+plié (le geste v7.26.2), mais la carte dorée ne venait toujours pas entre lui et
+« 🕯️ Un jour, une dizaine ».
+
+- **LE DIAGNOSTIC (le silence qui se cachait sous le silence)** — la cause vraie n'était
+  pas l'aplatissement (réglé en v7.26.2) mais un EFFACEMENT SILENCIEUX plus ancien :
+  `_render_intentions_equipes` ouvrait par `if not pid: return` et par `if not equipes:
+  return`. Or un visiteur arrivé au niveau DIOCÈSE (sans QR de paroisse — ni `?p=`,
+  ni `paroisse_origine`) a `pid=None`, et une paroisse sans équipe a une liste vide —
+  dans les deux cas la carte se taisait : la rubrique « semblait disparue » bien
+  qu'elle fût dans le code. Elle ne s'affichait qu'aux seuls visiteurs arrivés par le
+  QR d'une paroisse qui compte au moins une équipe.
+- **LE GESTE (la carte à l'œil de TOUT visiteur)** — ① paroisse du contexte d'abord
+  (entrée par QR paroissial : ses équipes à elle, le nom seul, sans étiquette) ;
+  ② sinon — ou si cette paroisse n'a encore aucune équipe — TOUTES les équipes du
+  diocèse sont proposées, CHACUNE ÉTIQUETÉE DE SA PAROISSE (« Équipe Jean-Paul II —
+  Saint-Joseph »), au sélecteur comme dans le titre du choix et dans le message de
+  succès ; l'intention part toujours chez l'équipe choisie — son responsable la reçoit
+  dans « 📌 Suivi et Agenda → 🙏 », et la Zone du jour de SA paroisse la recueille
+  (le sas paroissial lit l'équipe, jamais le lieu du visiteur) ; ③ si la base ne
+  compte AUCUNE équipe du tout, la carte reste à l'œil avec sa bannière d'or et un mot
+  d'attente (« 🕊️ Aucune équipe n'est encore ouverte aux intentions — revenez bientôt,
+  la chaîne de prière vous attend ») — elle ne s'efface plus jamais en silence.
+  Aucun autre pixel ne bouge : la règle v7.8.15 (intentions réservées à l'Espace
+  communautaire) et la règle du livre ouvert sont intactes.
+- **Banc d'épreuve** — `scripts/test_v7263.py` (37 ✅ : la garde retirée, la liste
+  diocésaine jointe aux paroisses, l'étiquette, le mot d'attente, la version — ET LA
+  VRAIE FONCTION appelée quatre fois sur une base sqlite de laboratoire avec le faux
+  streamlit enregistreur : pid=None → 4 équipes étiquetées ; ?p=1 → ses équipes sans
+  étiquette ; ?p=3 → le repli diocésain étiqueté ; base vide → la bannière + le mot
+  d'attente, aucun sélecteur vide ; régressions v7.26.2/v7.26.1 ; compile ×6). Les
+  bancs anciens actualisés et repassés : v7.26.2 (27 ✅), v7.26.1 (27 ✅), v7.26.0
+  (75 ✅), v7.25.4 (✅). La base de production n'est jamais touchée.
+- **La mesure à l'œil vrai** — `scripts/verif_v7263_navigateur.py` : streamlit lancé
+  sur une COPIE de la base (aucune base de la maison touchée), dix rendez-vous tenus
+  sur trois entrées — diocèse (la carte rendue, 4 équipes étiquetées), ?p=1 (les 3
+  équipes de la paroisse, nom seul), ?p=3 (le repli diocésain) — ET UN ENVOI RÉEL :
+  le message de succès porte l'étiquette (« confiée à Équipe Saint Michel — Notre-Dame
+  de la Paix ») et la ligne dort dans la base de laboratoire (auteur, contact, jour 17,
+  statut « recue »).
+- `_VERSION_APPLI = "v7.26.3"`.
+
 ### 93. v7.26.2 — La rubrique « 🙏 Vos intentions à une équipe » reprend sa place à l'œil
 
 MOT DU USER (le retour de la maison, après la retraite du tutoriel textuel) : « La

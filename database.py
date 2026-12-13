@@ -4333,6 +4333,23 @@ def push_abonnement_de_cle(cle_lecteur):
         return 0
 
 
+def push_abonnement_row_de_cle(cle_lecteur):
+    """v7.26.4 — la LIGNE COMPLÈTE de l'abonnement d'UN lecteur
+    (id, cle_lecteur, matloc, jrnais, endpoint, p256dh, auth), ou None.
+    C'est elle qui porte la preuve immédiate : le téléphone qui vient de
+    dire « oui » reçoit tout de suite sa notification de bienvenue, sans
+    attendre la prochaine ronde."""
+    _assurer_push_abonnements()
+    try:
+        return c.execute("""SELECT id, cle_lecteur, matloc, jrnais, endpoint,
+                                   p256dh, auth FROM push_abonnements
+                            WHERE cle_lecteur=? LIMIT 1""",
+                         (str(cle_lecteur or ""),)).fetchone()
+    except Exception as e:
+        logger.warning(f"push_abonnement_row_de_cle : {e!r}")
+        return None
+
+
 # ── LES LIAISONS TELEGRAM (le compte qui a dit oui au rappel) ────────────
 def _assurer_telegram_liaisons():
     """Création douce de telegram_liaisons (bases distantes anciennes)."""
