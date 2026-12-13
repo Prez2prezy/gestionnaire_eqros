@@ -1,5 +1,33 @@
 # ====================================================================
 # view_espace_membre.py — VERSION 7.8.11 (mise en page du feuillet)
+# v7.26.4 : LA CARTE « 🔔 ME RAPPELER MA DIZAINE » VIT AU GRAND JOUR
+#   (le mot de la maison : « il faut revoir son fonctionnement — il m'est
+#   avis qu'il n'est pas opérationnel. Il vaut mieux traiter avant de
+#   filmer! »). Trois grains : ① LA PREUVE IMMÉDIATE — le téléphone qui
+#   dit oui reçoit TOUT DE SUITE sa notification de bienvenue (« C'est
+#   noté », posée dans app.py via services.push_bienvenue), plus jamais
+#   un oui lancé dans le noir qui ne prouve rien avant la prochaine ronde ;
+#   ② LA CHAÎNE EN DIRECT — la carte affiche l'état vivant des rondes
+#   (services.rondes_etat_texte : ronde servie, rappels partis, prochaine
+#   à venir) au lieu de laisser le fidèle deviner ; ③ LA VÉRITÉ SUR
+#   TELEGRAM — tant que le token n'est pas branché sur la maison, la carte
+#   le dit honnêtement (« pas encore branché sur cette maison ») au lieu
+#   d'envoyer attendre un rappel qui ne peut pas partir. Et le grelon
+#   scripts/rondes_cron.py (crontab) fait frapper les 4 rondes à l'heure
+#   même quand personne ne visite l'application.
+# v7.26.3 : LA RUBRIQUE « 🙏 VOS INTENTIONS À UNE ÉQUIPE » NE S'EFFACE PLUS
+#   (le mot de la maison, capture à l'appui : « n'est toujours pas
+#   disponible »). La cause vraie était SILENCIEUSE : un visiteur arrivé au
+#   niveau DIOCÈSE (sans QR de paroisse — ni ?p=, ni paroisse_origine)
+#   laissait pid=None et la carte se taisait (`if not pid: return`) — de
+#   même pour une paroisse sans équipe. Désormais : paroisse du contexte
+#   d'abord ; sinon TOUTES les équipes du diocèse, CHACUNE ÉTIQUETÉE DE SA
+#   PAROISSE (« Équipe Jean-Paul II — Saint-Joseph ») au sélecteur, dans le
+#   titre du choix et dans le message de succès ; et si la base ne compte
+#   aucune équipe du tout, la carte reste à l'œil avec sa bannière et un mot
+#   d'attente. L'intention part toujours chez l'équipe choisie : son
+#   responsable la reçoit dans « 📌 Suivi et Agenda → 🙏 », la Zone du jour
+#   de SA paroisse la recueille. Aucun autre pixel ne bouge.
 # v7.26.2 : LA RUBRIQUE « 🙏 VOS INTENTIONS À UNE ÉQUIPE » REPREND SA PLACE
 #   À L'ŒIL (le retour de la maison : « elle a disparu sinon a été aplatie »)
 #   : le dépliant « 📿 Découvrez les Équipes du Rosaire ! » — revenu dans le
@@ -284,7 +312,9 @@ from mysteres import get_mysteres_du_jour, COULEURS_TYPES, MYSTERES, get_mystere
 # v7.9.8 — UNE SEULE version pour TOUTE la vue : la carte d'accueil affichait
 # encore « v7.6 » (jamais suivie à chaque livraison) — désormais la carte et
 # le pied de page lisent la MÊME constante, mise à jour à chaque version.
-_VERSION_APPLI = "v7.26.2"
+# v7.26.4 — la carte « 🔔 Me rappeler ma dizaine » vit au grand jour :
+# preuve immédiate au oui, état vivant des rondes, vérité sur Telegram.
+_VERSION_APPLI = "v7.26.4"
 
 # v7.9.9 — la page Facebook du Mouvement / du diocèse : renseignée, l'icône
 # apparaît dans la barre de copyright du pied de page (même disposition que
@@ -4901,6 +4931,17 @@ def _carte_rappels_dizaine(est_membre=False, matloc=None, ouvert=False):
         st.caption("La chaîne fait sa ronde 4 fois par jour : **06h00 · "
                    "12h00 · 18h00 · 21h00**. Choisis comment ton téléphone "
                    "te réveille — les deux canaux peuvent vivre ensemble.")
+        # v7.26.4 — LA CHAÎNE EN DIRECT : l'état vivant des rondes, lu en
+        # base (la dernière servie aujourd'hui, les rappels partis, la
+        # prochaine à venir) — le fidèle voit que la chaîne respire, il ne
+        # devine plus dans le noir. Jamais d'exception vers la carte.
+        try:
+            from services import rondes_etat_texte as _etat_chaine
+            _etat_ch = (_etat_chaine() or "").strip()
+        except Exception:
+            _etat_ch = ""
+        if _etat_ch:
+            st.caption(_etat_ch)
         _c1, _c2 = st.columns(2)
         with _c1:
             st.markdown("**📅 Le rendez-vous du calendrier**")
@@ -5025,9 +5066,13 @@ async function activer_push_ro(){
                            "c\u2019est tout. Le rappel partira tout seul aux "
                            "4 rondes tant que ta dizaine attend.")
             else:
-                st.caption("✈️ Le rappel Telegram arrive dans un instant — "
-                           "reviens un peu plus tard, ou garde le "
-                           "rendez-vous du calendrier : il fait déjà le "
+                # v7.26.4 — LA VÉRITÉ SUR TELEGRAM : tant que le token du
+                # bot n'est pas branché sur la maison (st.secrets), la carte
+                # le dit honnêtement au lieu d'envoyer attendre un rappel
+                # qui ne peut pas partir.
+                st.caption("✈️ Le rappel Telegram n'est pas encore branché "
+                           "sur cette maison — le rendez-vous du calendrier "
+                           "et la notification de l'appli font déjà le "
                            "travail.")
         else:
             st.caption("✈️ Le rappel Telegram est offert aux membres de la "
@@ -5232,18 +5277,78 @@ def _render_intentions_equipes(pid=None, equipe_membre_id=None, auteur_nom=None)
     d'actualité et se place JUSTE AVANT « 🕯️ Un jour, une dizaine » ; sa
     bannière reprend EXACTEMENT le langage visuel de cette dernière
     (dégradé #1A237E→#283593, liseré or 2 px, mêmes marges) pour un Accueil
-    homogène."""
-    if not pid:
-        return
+    homogène.
+    v7.26.3 — LA RUBRIQUE NE S'EFFACE PLUS (le mot de la maison : « Vos
+    intentions à une équipe n'est toujours pas disponible », capture à
+    l'appui) : jusqu'ici, un visiteur arrivé au niveau DIOCÈSE (sans QR de
+    paroisse — ni ?p=, ni paroisse_origine) voyait la carte se taire en
+    silence (`if not pid: return`) — la rubrique semblait « disparue » bien
+    qu'elle fût dans le code. Désormais :
+    ① paroisse du contexte d'abord (entrée par QR paroissial : ses équipes
+       à elle, sans étiquette) ;
+    ② sinon — ou si cette paroisse n'a encore aucune équipe — TOUTES les
+       équipes du diocèse sont proposées, CHACUNE ÉTIQUETÉE DE SA PAROISSE
+       (« Équipe Jean-Paul II — Saint-Joseph ») : l'intention part toujours
+       chez l'équipe choisie, son responsable la reçoit dans « 📌 Suivi et
+       Agenda → 🙏 », et la Zone du jour de SA paroisse la recueille (le
+       sas paroissial lit l'équipe, jamais le lieu du visiteur) ;
+    ③ si la base ne compte AUCUNE équipe du tout, la carte reste à l'œil
+       avec sa bannière et un mot d'attente — elle ne s'efface plus jamais
+       en silence."""
     _assurer_table_intentions()
-    try:
-        equipes = c.execute("""SELECT id, nom_equipe, paroisse_id FROM equipes
-                               WHERE paroisse_id=? ORDER BY nom_equipe""",
-                            (pid,)).fetchall()
-    except Exception:
-        equipes = []
+    _eq_paroisse = []
+    if pid:
+        try:
+            _eq_paroisse = c.execute("""SELECT e.id, e.nom_equipe, e.paroisse_id, p.nom
+                                        FROM equipes e LEFT JOIN paroisses p
+                                          ON e.paroisse_id = p.id
+                                        WHERE e.paroisse_id=? ORDER BY e.nom_equipe""",
+                                     (pid,)).fetchall()
+        except Exception:
+            _eq_paroisse = []
+    equipes = _eq_paroisse
+    _liste_diocese = False  # True = la liste porte sur TOUT le diocèse
     if not equipes:
+        try:
+            equipes = c.execute("""SELECT e.id, e.nom_equipe, e.paroisse_id, p.nom
+                                   FROM equipes e LEFT JOIN paroisses p
+                                     ON e.paroisse_id = p.id
+                                   ORDER BY p.nom, e.nom_equipe""").fetchall()
+            _liste_diocese = bool(equipes)
+        except Exception:
+            equipes = []
+    if not equipes:
+        # v7.26.3 — AUCUNE équipe dans toute la base : la carte reste
+        # visible (la bannière d'or + le mot d'attente), fidèle à sa place
+        # entre le dépliant et « 🕯️ Un jour, une dizaine ».
+        st.markdown(
+            '<div id="int-bann-carte" style="background:linear-gradient(135deg,#1A237E 0%,#283593 100%);'
+            ' border:2px solid #FFD700; border-radius:15px; padding:16px;'
+            ' text-align:center; margin:12px 10px;">'
+            '<div class="dpl-titre-g" style="color:#FFD000 !important;'
+            ' font-family:Georgia,serif !important; font-weight:bold !important;'
+            ' font-size:clamp(1.05rem, 4.5vw, 1.25rem);">'
+            '🙏 Vos intentions à une équipe</div>'
+            '<div style="color:#ffffff; font-size:clamp(0.85rem, 3.6vw, 1rem);'
+            ' margin-top:6px; line-height:1.6;">'
+            'Confie à Notre Dame du Rosaire ton intention de prière<br>'
+            'par le canal d’une équipe</div>'
+            '<div style="display:inline-block; margin-top:9px; background:rgba(255,215,0,0.14);'
+            ' border:1px dashed #FFD700; border-radius:20px; padding:6px 16px; max-width:94%;'
+            ' color:#FFD000; font-size:0.78rem; line-height:1.65;">🕊️ Aucune équipe n’est '
+            'encore ouverte aux intentions — revenez bientôt, la chaîne de prière vous attend.</div></div>',
+            unsafe_allow_html=True)
         return
+    # v7.26.3 — l'ÉTIQUETTE PAROISSIALE : hors contexte paroissial, chaque
+    # équipe porte le nom de sa paroisse (le visiteur du diocèse choisit
+    # en connaissance de cause) ; dans le contexte d'une paroisse, le nom
+    # seul suffit — toutes viennent de la même maison.
+    def _etiquette_equipe(_i):
+        _e = equipes[_i]
+        _pnom = str(_e[3]).strip() if len(_e) > 3 and _e[3] else ""
+        if _liste_diocese and _pnom:
+            return f"{_e[1]} — {_pnom}"
+        return str(_e[1])
     # ── CSS du CADRE DORÉ (v7.8.15) : le container bordé (st.container
     # border=True) reçoit la classe .int-cadre-or par un mini-script (même
     # mécanisme que injecter_icone_pwa) — le CSS ne touche donc QUE ce cadre :
@@ -5344,12 +5449,14 @@ def _render_intentions_equipes(pid=None, equipe_membre_id=None, auteur_nom=None)
                 st.session_state.pop("int_eq_choix", None)  # index obsolète
                 _idx_choisi = _idx_def
             _titre_ex = "👥 Choix de l’équipe"
+            # v7.26.3 — le titre porte l'étiquette complète (nom + paroisse
+            # hors contexte paroissial) : le fidèle relit son choix d'un œil.
             if "int_eq_choix" in st.session_state:
-                _titre_ex += " — " + str(equipes[_idx_choisi][1])
+                _titre_ex += " — " + _etiquette_equipe(_idx_choisi)
             with st.expander(_titre_ex):
                 st.radio("À quelle équipe confier votre intention ?",
                          list(range(len(equipes))), index=_idx_choisi,
-                         format_func=lambda i: equipes[i][1],
+                         format_func=_etiquette_equipe,
                          key="int_eq_choix", label_visibility="collapsed")
             # ── v7.9.0 — CTA « à vous de prier » : après un envoi réussi, le
             # fidèle est invité à égrener SA dizaine immédiatement (la chaîne de
@@ -5553,7 +5660,9 @@ def _render_intentions_equipes(pid=None, equipe_membre_id=None, auteur_nom=None)
                                 st.session_state["vis_cle_nouvelle"] = _cle_vis
                             st.session_state["int_derniere"] = int(_jour)
                             st.session_state["flash_success"] = (
-                                "🙏 Votre intention a été confiée à " + str(_eq[1])
+                                # v7.26.3 — l'étiquette complète (nom + paroisse
+                                # hors contexte paroissial) dans le message.
+                                "🙏 Votre intention a été confiée à " + _etiquette_equipe(_i)
                                 + ". Elle arrive directement au responsable — elle sera portée "
                                 "en prière, en toute confidentialité. 📿 À vous maintenant : "
                                 "égrenez une dizaine et porter en prière votre prochain — c’est LA "
