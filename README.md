@@ -2764,6 +2764,41 @@ l'abonnement déclarables. »
   base de production n'est jamais touchée.
 - `_VERSION_APPLI = "v7.16.6"`.
 
+### 93. v7.26.2 — La rubrique « 🙏 Vos intentions à une équipe » reprend sa place à l'œil
+
+MOT DU USER (le retour de la maison, après la retraite du tutoriel textuel) : « La
+rubrique "🙏 Vos intentions à une équipe" a disparu sinon a été aplatie. » — et la
+bénédiction pour la voix : « Super! la voix en français! ».
+
+- **LE DIAGNOSTIC (la mesure à la règle)** — en v7.26.1 le dépliant « 📿 Découvrez
+  les Équipes du Rosaire ! » est revenu dans le fil de l'actualité DÉPLIÉ
+  (`DEPLIANT_OUVERT = True`, la rentrée pastorale) : ses ~3 500 px de bandeau, de
+  sections et de photos noyaient la rubrique des intentions — mesure réelle sur
+  l'Accueil rendu : sur ordinateur, la carte dorée des intentions dormait à
+  **~3 645 px** du haut — encore plus bas sur téléphone. Plus rien à l'écran
+  (« disparu »),
+  et la carte trouvée était écrasée entre le grand dépliant et « 🕯️ Un jour, une
+  dizaine » (« aplatie »). La rubrique elle-même n'avait pas bougé d'un octet :
+  c'est le dépliant qui prenait tout l'écran.
+- **LE GESTE (celui que le code annonçait déjà)** — le commentaire du dépliant
+  disait « Repassez à False quand la période de présentation sera finie » : la
+  période est finie, `DEPLIANT_OUVERT` repasse à **False** — le dépliant se
+  présente PLIÉ À L'ARRIVÉE (une carte, qui s'ouvre d'un clic, comme en v7.25.3,
+  consigne vivante « cliquez pour déplier ▾ » conservée) et l'Accueil redevient
+  court : bienvenue → dépliant plié → 🙏 intentions → 🕯️ dizaine → fil. Vérifié
+  au navigateur : la carte des intentions remonte à **~552 px** (ordinateur) et
+  **~635 px** (téléphone) — premier écran. Aucun autre pixel ne bouge ; pour une
+  future campagne de présentation, repassez `DEPLIANT_OUVERT` à True (et
+  redémarrez), puis à False une fois la campagne passée.
+- **Banc d'épreuve** — `scripts/test_v7262.py` (26 ✅ : l'interrupteur à False,
+  la version, l'ordre exact des appels du fil public dépliant → intentions →
+  dizaine, la règle du livre ouvert, les régressions v7.26.1 — menus sans la
+  rubrique 🎓, panneau du Tout régler, règle v7.8.15 — et la compile ×4).
+  Régressions repassées et actualisées : v7.26.0 réécrit (75 ✅ — l'interrupteur
+  attendu à False, la version), v7.26.1 (27 ✅). La base de production n'est
+  jamais touchée.
+- `_VERSION_APPLI = "v7.26.2"`.
+
 ### 92. v7.26.1 — Le « 💰 Tout régler » dit tout, et le tutoriel textuel prend sa retraite
 
 MOT DU USER (les captures à l'appui, puis la retraite) : « J'avais 2 lignes à régler,
