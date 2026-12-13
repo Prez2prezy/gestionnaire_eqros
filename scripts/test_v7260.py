@@ -1,6 +1,9 @@
 # ====================================================================
-# scripts/test_v7260.py — LE BANC D'ÉPREUVE v7.26.0, ACTUALISÉ v7.26.1
-# LE TUTORIEL TEXTUEL PREND SA RETRAITE + LE « 💰 TOUT RÉGLER » DIT TOUT.
+# scripts/test_v7260.py — LE BANC D'ÉPREUVE v7.26.0, ACTUALISÉ v7.26.2
+# LE TUTORIEL TEXTUEL PREND SA RETRAITE + LE « 💰 TOUT RÉGLER » DIT TOUT
+# + LE DÉPLIANT REDEVIENT PLIÉ À L'ARRIVÉE (la rubrique « 🙏 Vos intentions
+#  à une équipe » reprend sa place à l'œil — le retour de la maison :
+#  « elle a disparu sinon a été aplatie »).
 #  La demande de la maison : « retirer le tutoriel anciennement mis sur
 #  l'espace » — la rubrique 🎓 (v7.26.0) quitte les menus, le routage, le
 #  pied de page et le fil ; le dépliant « 📿 Découvrez les Équipes du
@@ -64,7 +67,7 @@ def lire(chemin):
 
 print("\n=== 1. LA VERSION ET LA COMPILATION ===")
 _vue = lire("views/view_espace_membre.py")
-ok('_VERSION_APPLI = "v7.26.1"' in _vue, "la vue dit v7.26.1")
+ok('_VERSION_APPLI = "v7.26.2"' in _vue, "la vue dit v7.26.2")
 ok('v7.26.0">' not in _vue, "aucune vieille version n'affiche à l'écran")
 # Le livret et sa cache ne bougent PAS cette fois : rien à re-télécharger.
 _livret = lire("static/livret_dizaine.html")
@@ -151,14 +154,14 @@ if _banc_vivant:
     _vue_vivante.st.query_params = {}
     ok(callable(getattr(_vue_vivante, "_depliant_mouvement", None)),
        "le dépliant du Mouvement vit à nouveau : _depliant_mouvement")
-    ok(_vue_vivante.DEPLIANT_OUVERT is True,
-       "l'interrupteur DEPLIANT_OUVERT est rendu (déplié à la rentrée)")
+    ok(_vue_vivante.DEPLIANT_OUVERT is False,
+       "l'interrupteur DEPLIANT_OUVERT est rendu (plié à l'arrivée — v7.26.2)")
 
 print("\n=== 4. LE DÉPLIANT REPREND SA PLACE DANS LE FIL ===")
 ok("def _depliant_mouvement(paroisse_id=None):" in _vue,
    "la fonction du dépliant est posée")
-ok("DEPLIANT_OUVERT = True" in _vue,
-   "l'interrupteur de la rentrée pastorale est rendu")
+ok("DEPLIANT_OUVERT = False" in _vue,
+   "l'interrupteur est passé à False (la rentrée pastorale est finie)")
 ok('<details class="depliant-eq76"' in _vue and 'id="dpl-dec-consigne"' in _vue,
    "le dépliant se rend plié/déplié comme à l'ancienne (details + consigne)")
 ok("var dt=d.querySelector('details.depliant-eq76')" in _vue
