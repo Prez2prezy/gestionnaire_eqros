@@ -1,5 +1,17 @@
 # ====================================================================
 # view_espace_membre.py — VERSION 7.8.11 (mise en page du feuillet)
+# v7.26.2 : LA RUBRIQUE « 🙏 VOS INTENTIONS À UNE ÉQUIPE » REPREND SA PLACE
+#   À L'ŒIL (le retour de la maison : « elle a disparu sinon a été aplatie »)
+#   : le dépliant « 📿 Découvrez les Équipes du Rosaire ! » — revenu dans le
+#   fil en v7.26.1 DÉPLIÉ (rentrée pastorale) — noyait sous ses ~3 500 px
+#   la rubrique des intentions (à ~3 600 px du haut de l'Accueil : plus
+#   rien à l'écran, la carte dorée écrasée entre le dépliant et « 🕯️ Un
+#   jour, une dizaine »). Le code du dépliant annonçait déjà le geste :
+#   « Repassez à False quand la période de présentation sera finie » — la
+#   période est finie : DEPLIANT_OUVERT repasse à False, le dépliant se
+#   présente PLIÉ À L'ARRIVÉE (une carte, qui s'ouvre d'un clic, comme en
+#   v7.25.3), et l'Accueil redevient court : bienvenue → dépliant plié →
+#   🙏 intentions → 🕯️ dizaine → fil. Aucun autre pixel ne bouge.
 # v7.26.1 : LE TUTORIEL TEXTUEL PREND SA RETRAITE (la demande : « retirer
 #   le tutoriel anciennement mis sur l'espace ») : la rubrique « 🎓
 #   Tutoriel » (v7.26.0) quitte les deux menus, le routage des deux espaces,
@@ -272,7 +284,7 @@ from mysteres import get_mysteres_du_jour, COULEURS_TYPES, MYSTERES, get_mystere
 # v7.9.8 — UNE SEULE version pour TOUTE la vue : la carte d'accueil affichait
 # encore « v7.6 » (jamais suivie à chaque livraison) — désormais la carte et
 # le pied de page lisent la MÊME constante, mise à jour à chaque version.
-_VERSION_APPLI = "v7.26.1"
+_VERSION_APPLI = "v7.26.2"
 
 # v7.9.9 — la page Facebook du Mouvement / du diocèse : renseignée, l'icône
 # apparaît dans la barre de copyright du pied de page (même disposition que
@@ -4531,9 +4543,12 @@ def _render_coin_affiche(pid=None):
 # carte « rejoindre une équipe ») redevient le dépliant pliable d'antan,
 # affiché dans le fil de l'actualité du public.
 # ====================================================================
-# 📿 Rentrée pastorale : le dépliant s'affiche DÉPLIÉ. Repassez à False
-# (et redémarrez l'application) quand la période de présentation sera finie.
-DEPLIANT_OUVERT = True
+# 📿 v7.26.2 — la période de présentation (la rentrée pastorale) est finie :
+# le dépliant se présente PLIÉ À L'ARRIVÉE — l'Accueil redevient court et la
+# rubrique « 🙏 Vos intentions à une équipe » reprend sa place à l'œil.
+# Repassez à True pour une nouvelle campagne de présentation (dépliant
+# déplié à l'arrivée), puis à False une fois la campagne passée.
+DEPLIANT_OUVERT = False
 def _depliant_mouvement(paroisse_id=None):
     """📿 Dépliant « vivant » du Mouvement — Espace COMMUNAUTAIRE uniquement.
     Toutes les images se configurent dans le bloc PHOTOS ci-dessous."""
