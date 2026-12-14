@@ -8,7 +8,7 @@ import html
 from datetime import date, datetime, time
 from database import c, commit_and_sync, safe_migrate
 from services import (envoyer_notification_telegram, publier_soumission,
-                       executer_publications_programmees)
+                       executer_publications_programmees, urls_galerie)
 
 
 LIBELLES = {"priere": "🙏 Prière", "meditation": "📖 Méditation",
@@ -17,7 +17,11 @@ LIBELLES = {"priere": "🙏 Prière", "meditation": "📖 Méditation",
             "theme_pastoral": "🕯️ Thème pastoral",
             "evenement": "📅 Évènement (historique)",
             "feuillet": "📖 Feuillet mensuel de prière",
-            "questionnaire": "📋 Questionnaire du feuillet"}
+            "questionnaire": "📋 Questionnaire du feuillet",
+            # v7.27.0 — la Galerie + passe par le SAS (types = rubriques
+            # EXACTES de galerie_plus)
+            "souvenirs": "🖼️ Souvenir (Galerie +)",
+            "temoignages": "💬 Témoignage (Galerie +)"}
 
 
 def _assurer_colonnes_cible():
@@ -92,6 +96,16 @@ def _deja_publie(s):
                                LIMIT 1""",
                             (_titre, (s[5] or "").strip())).fetchone()
             return (bool(_ex), "Espace de Prière")
+        if _t in ("souvenirs", "temoignages"):
+            # v7.27.0 — la Galerie + au SAS : titre ET photos font foi
+            # (une nouvelle série de photos du même moment = une NOUVELLE
+            # carte, pas un doublon).
+            _ex = c.execute("""SELECT 1 FROM galerie_plus
+                               WHERE rubrique=? AND TRIM(COALESCE(titre,''))=?
+                                 AND TRIM(COALESCE(image_url,''))=?
+                               LIMIT 1""",
+                            (_t, _titre, (s[4] or "").strip())).fetchone()
+            return (bool(_ex), "Galerie +")
         if _t == "evenement":
             _ex = c.execute("""SELECT 1 FROM evenements
                                WHERE TRIM(COALESCE(type_evenement,''))=?
@@ -258,6 +272,19 @@ def _inserer_publie(s):
             if _n_qs == 0:
                 st.error("Aucune question active pour ce mois : publication impossible.")
                 _ok = False
+    elif s[1] in ("souvenirs", "temoignages"):
+        # v7.27.0 — publication dans la Galerie + : la carte rejoint la
+        # rubrique « 🖼️ Galerie + » de l'Espace de Prière (Souvenirs 🏞️ /
+        # Témoignages 💬). Conventions de soumission : image_url porte les
+        # photos jointes par « | » ; fichier_url porte la signature
+        # (« Signé par ») — devient auteur_nom sur la carte.
+        c.execute("""INSERT INTO galerie_plus
+                     (rubrique, titre, texte, image_url, date_event, lieu,
+                      auteur_nom, date_publication)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                  (s[1], s[2], s[3], s[4], s[7], s[8],
+                   (s[5] or "").strip() or "Service Communication",
+                   date.today().isoformat()))
     elif s[1] == "evenement":  # ancien type (onglet supprimé), gardé pour l'historique
         c.execute("""INSERT INTO evenements
                      (type_evenement, date_evenement, lieu, affiche_url, video_url, auteur_nom, paroisse_cible)
@@ -305,9 +332,20 @@ def show_validation_communication():
             if s[3]:
                 st.markdown("**Texte :**")
                 st.markdown(s[3])
-            if s[4]:
+            if s[4] and s[1] not in ("souvenirs", "temoignages"):
+                # v7.27.0 — hors Galerie + (les photos y sont relues plus
+                # bas, toutes et une à une) : image unique.
                 try: st.image(s[4], width=300)
                 except Exception: pass
+            if s[1] in ("souvenirs", "temoignages"):
+                # v7.27.0 — la carte Galerie + se relit au SAS comme elle
+                # paraîtra : date, lieu, signature, puis TOUTES les photos.
+                st.write(f"📅 **Date de l'évènement :** {s[7] or '—'} — 📍 **Lieu :** {s[8] or '—'}")
+                if (s[5] or "").strip() and not str(s[5]).startswith("http"):
+                    st.write("✍️ **Signé par :** " + str(s[5]).strip())
+                for _u_gal in urls_galerie(s[4] or ""):
+                    try: st.image(_u_gal, width=300)
+                    except Exception: pass
             if s[5] and str(s[5]).startswith("http"):
                 st.markdown(f"📄 [Document joint]({s[5]})")
             if s[6] and str(s[6]).startswith("http"):
@@ -411,7 +449,26 @@ def show_validation_communication():
                            "est enregistrée et le résumé exact s'affiche. « ✅ Publier » ci-dessous "
                            "RESTE une publication immédiate.")
                 with st.form(f"form_prog_{s[0]}", clear_on_submit=False):
-                    _d_prog = st.date_input("Date de publication", value=date.today(), key=f"dp_{s[0]}")
+                    # v7.27.0 — pour une prière/méditation portant la date de
+                    # son Évangile (préparée en avance par la cellule), la date
+                    # de publication proposée est celle du texte : l'Évangile
+                    # paraît LE jour même, à 00h00, comme chaque matin.
+                    _d_prog_defaut = date.today()
+                    _ev_note = ""
+                    if s[1] in ("priere", "meditation") and s[7]:
+                        try:
+                            _d_ev = date.fromisoformat(str(s[7]).strip()[:10])
+                            if _d_ev >= date.today():
+                                _d_prog_defaut = _d_ev
+                                _ev_note = ("💡 Méditation Évangile du "
+                                            + _d_ev.strftime("%d/%m/%Y")
+                                            + " — la date proposée reprend celle du texte.")
+                        except ValueError:
+                            pass
+                    _d_prog = st.date_input("Date de publication", value=_d_prog_defaut,
+                                            key=f"dp_{s[0]}")
+                    if _ev_note:
+                        st.caption(_ev_note)
                     _h_prog = st.time_input("Heure de publication", value=time(0, 0), key=f"hp_{s[0]}")
                     _prog_ok = st.form_submit_button("🗓️ Programmer la publication", type="primary",
                                                      use_container_width=True)

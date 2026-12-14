@@ -1,5 +1,11 @@
 # ====================================================================
 # view_espace_membre.py — VERSION 7.8.11 (mise en page du feuillet)
+# v7.27.0 : LA GALERIE + DIT LA CHAÎNE VRAIE — les Souvenirs 🏞️ et
+#   Témoignages 💬 sont posés par le Service Communication (onglet
+#   « 🖼️ Galerie + » du canal 📡, avant « 🎵 Musique »), validés au
+#   SAS par le diocèse, puis montrés ici à toute la communauté.
+#   Et l'✨ Évangile (AELF) se prépare en avance : curseur de date
+#   « ⬅️ Hier / Demain ➡️ » + auto-avance après chaque soumission.
 # v7.26.4 : LA CARTE « 🔔 ME RAPPELER MA DIZAINE » VIT AU GRAND JOUR
 #   (le mot de la maison : « il faut revoir son fonctionnement — il m'est
 #   avis qu'il n'est pas opérationnel. Il vaut mieux traiter avant de
@@ -314,7 +320,7 @@ from mysteres import get_mysteres_du_jour, COULEURS_TYPES, MYSTERES, get_mystere
 # le pied de page lisent la MÊME constante, mise à jour à chaque version.
 # v7.26.4 — la carte « 🔔 Me rappeler ma dizaine » vit au grand jour :
 # preuve immédiate au oui, état vivant des rondes, vérité sur Telegram.
-_VERSION_APPLI = "v7.26.4"
+_VERSION_APPLI = "v7.27.0"
 
 # v7.9.9 — la page Facebook du Mouvement / du diocèse : renseignée, l'icône
 # apparaît dans la barre de copyright du pied de page (même disposition que
@@ -5173,7 +5179,9 @@ def _render_page_galerie(sub):
       • « Souvenirs » — les photos de notre marche ensemble (pèlerinages,
         prières mensuelles, moments d'équipe) ;
       • « Témoignages » — les grâces reçues, racontées par ceux qui les vivent.
-    Le diocèse publie et retire (menu « 🖼️ Galerie + » du portail gestionnaire) ;
+    v7.27.0 — LA CHAÎNE VRAIE : le Service Communication pose (onglet
+    « 🖼️ Galerie + » de son canal, avant « 🎵 Musique »), le diocèse valide
+    au SAS et retire (« 📋 Contenu existant » du portail gestionnaire) ;
     ici la communauté lit. 🤫 Le principe « être une tombe » des intentions
     n'est pas touché : un témoignage n'entre ici qu'avec l'accord de celui
     qui le vit."""
