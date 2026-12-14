@@ -205,13 +205,13 @@ ok("_liste_diocese" in _vue,
    "le drapeau de liste diocésaine existe (étiquettes seulement hors contexte)")
 ok("Aucune équipe n’est" in _vue and "la chaîne de prière vous attend" in _vue,
    "la base sans aucune équipe affiche la bannière + le mot d'attente")
-ok('_VERSION_APPLI = "v7.26.4"' in _vue, "la constante de version est v7.26.4")
+ok('_VERSION_APPLI = "v7.27.0"' in _vue, "la constante de version est v7.27.0")
 ok("v7.26.3 : LA RUBRIQUE « 🙏 VOS INTENTIONS À UNE ÉQUIPE » NE S'EFFACE PLUS" in _vue,
    "l'entête du fichier porte le journal de la version")
 
 print("\n=== 2. LA VUE VIVANTE S'IMPORTE ===")
 VUE = importer_vue()
-ok(VUE._VERSION_APPLI == "v7.26.4", "la vue vivante lit v7.26.4")
+ok(VUE._VERSION_APPLI == "v7.27.0", "la vue vivante lit v7.27.0")
 ok(callable(VUE._render_intentions_equipes), "_render_intentions_equipes vit")
 
 print("\n=== 3. ÉPREUVE A — VISITEUR AU NIVEAU DIOCÈSE (pid=None) : LA CARTE EST LÀ ===")

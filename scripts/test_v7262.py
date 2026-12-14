@@ -75,8 +75,8 @@ ok("la période de présentation (la rentrée pastorale) est finie" in _vue,
 ok("Repassez à True pour une nouvelle campagne" in _vue,
    "le mode d'emploi de la campagne suivante est écrit dans le code")
 
-print("\n=== 2. LA VERSION DIT v7.26.4 ET SE RACONTE ===")
-ok('_VERSION_APPLI = "v7.26.4"' in _vue, "la constante de version est v7.26.4")
+print("\n=== 2. LA VERSION DIT v7.27.0 ET SE RACONTE ===")
+ok('_VERSION_APPLI = "v7.27.0"' in _vue, "la constante de version est v7.27.0")
 ok("v7.26.2 : LA RUBRIQUE « 🙏 VOS INTENTIONS À UNE ÉQUIPE » REPREND SA PLACE" in _vue,
    "l'entête du fichier porte encore le journal de la v7.26.2")
 ok("v7.26.3 : LA RUBRIQUE « 🙏 VOS INTENTIONS À UNE ÉQUIPE » NE S'EFFACE PLUS" in _vue,
@@ -106,8 +106,8 @@ try:
     _spec.loader.exec_module(_vue_vivante)
     ok(_vue_vivante.DEPLIANT_OUVERT is False,
        "la vue vivante lit DEPLIANT_OUVERT = False")
-    ok(_vue_vivante._VERSION_APPLI == "v7.26.4",
-       "la vue vivante lit v7.26.4")
+    ok(_vue_vivante._VERSION_APPLI == "v7.27.0",
+       "la vue vivante lit v7.27.0")
     ok(callable(_vue_vivante._render_intentions_equipes),
        "_render_intentions_equipes vit toujours")
     ok(callable(_vue_vivante._depliant_mouvement),
