@@ -21,7 +21,23 @@ from database import c, commit_and_sync
 # CONSTANTES GLOBALES (source unique)
 # ============================================================
 TYPES_EVENEMENTS = ["Prière mensuelle", "Prière commune", "Prière spéciale", "Pèlerinage", "Réunion", "Autre"]
-URL_ESPACE_SPIRITUEL = "https://gestionnaireeqros-4s9fbumnsa6wmyy6dw4rft.streamlit.app"  # SANS "/" final
+# v7.21.4 — L'ADRESSE N'EST PLUS UNE GRAVURE : la leçon des QR mal adressés
+# (« 4s9f… » imprimé sur les QR d'accueil ET personnels alors que la maison
+# vit sur une autre adresse — un déploiement neuf tamponnait l'adresse
+# historique, copiée à l'identique avec le code). Chaque déploiement peut
+# désormais poser SA vérité dans SES secrets — une clé « URL_PUBLIQUE »
+# (le « / » final éventuel est retiré) — et les 22 références réparties
+# dans les cinq fichiers (liens WhatsApp, QR personnels et communautaires,
+# liens signés ?p=, reçus ?recu=, liens magiques ?e=) tamponnent TOUS la
+# même adresse : celle du déploiement qui parle.
+# Sans cette clé, la valeur historique sert de repli : comportement
+# inchangé pour qui ne touche à rien.
+try:
+    URL_ESPACE_SPIRITUEL = str(st.secrets.get(
+        "URL_PUBLIQUE",
+        "https://gestionnaireeqros-fwapsfvphtmqjgumienb6a.streamlit.app/")).rstrip("/")
+except Exception:
+    URL_ESPACE_SPIRITUEL = "https://gestionnaireeqros-fwapsfvphtmqjgumienb6a.streamlit.app/"  # SANS "/" final
 
 USE_CLOUDINARY = False
 try:
@@ -106,8 +122,6 @@ def get_max_membres(equipe_id):
         nom_paroisse = str(res[0] or '').lower()
         commune = str(res[1] or '').lower()
         if "notre dame" in nom_paroisse and "assomption" in nom_paroisse and "koumassi" in commune:
-            return 20
-        else "Ste" in nom_paroisse and "Thérèse d’Avila" in nom_paroisse and "Port Bouët" in commune:
             return 20
     return 12
 
@@ -837,6 +851,18 @@ def publier_soumission(s):
                               premiere_diffusion)
                              VALUES (?, ?, ?, ?, ?)""",
                           (_an_fp, _mois_fp, _mois_fp, _auj, _auj))
+        elif s[1] in ("souvenirs", "temoignages"):
+            # v7.27.0 — la Galerie + passe par le SAS : la carte rejoint
+            # galerie_plus (rubrique = souvenirs/temoignages, la valeur
+            # EXACTE lue par l'Espace de Prière). Conventions de soumission :
+            # image_url porte les photos jointes par « | » ; fichier_url
+            # porte la signature (« Signé par ») → auteur_nom sur la carte.
+            c.execute("""INSERT INTO galerie_plus
+                         (rubrique, titre, texte, image_url, date_event, lieu,
+                          auteur_nom, date_publication)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                      (s[1], s[2], s[3], s[4], s[7], s[8],
+                       (s[5] or "").strip() or "Service Communication", _auj))
         elif s[1] == "evenement":  # ancien type, gardé pour l'historique
             c.execute("""INSERT INTO evenements
                          (type_evenement, date_evenement, lieu, affiche_url,
@@ -1038,6 +1064,68 @@ def push_envoyer_un(abonnement, titre, corps, lien="/?espace=1"):
     except Exception as e:
         logger.warning(f"push : envoi impossible ({e!r})")
         return False
+
+
+def push_bienvenue(cle_lecteur, matloc=None):
+    """v7.26.4 — LA PREUVE IMMÉDIATE : le téléphone qui vient de dire « oui »
+    reçoit TOUT DE SUITE sa notification de bienvenue — plus jamais un oui
+    lancé dans le noir qui ne prouve rien avant la prochaine ronde. Si le
+    canal est blessé (paquet absent, service muet), le silence est gardé :
+    la preuve ne casse jamais la page qui l'appelle. True si le rappel est
+    parti."""
+    try:
+        _ab = database.push_abonnement_row_de_cle(cle_lecteur)
+        if not _ab:
+            return False
+        _lien = URL_ESPACE_SPIRITUEL + "/?espace=1"
+        _mat = str(matloc or _ab[2] or "").strip()
+        if _mat:
+            _lien += "&matloc=" + urllib.parse.quote(_mat.upper())
+        return push_envoyer_un(
+            _ab, "🔔 C'est noté — la chaîne te réveillera!",
+            "Ton téléphone a dit oui : à chaque ronde (06h00 · 12h00 · "
+            "18h00 · 21h00), tant que ta dizaine attend, ce rappel "
+            "frappera ici. 📿 Que la Vierge Marie veille sur toi!",
+            _lien)
+    except Exception as e:
+        logger.warning(f"push_bienvenue : {e!r}")
+        return False
+
+
+def rondes_etat_texte():
+    """v7.26.4 — LA CHAÎNE EN DIRECT, en une phrase lisible : la carte
+    « 🔔 Me rappeler ma dizaine » n'est plus un envoi dans le noir, le
+    fidèle voit si la ronde vit (la dernière servie aujourd'hui, ou la
+    dernière tout court, ou le premier passage qui attend). Chaîne vide si
+    le moindre grain s'énarre — jamais d'exception vers la carte."""
+    try:
+        _dernieres = database.dizaines_ronde_derniere()
+        _jour = datetime.utcnow().strftime("%Y-%m-%d")
+        _heure = datetime.utcnow().strftime("%H:%M")
+        _du_jour = [_r for _r in _dernieres if _r[0] == _jour]
+        _suivante = next((_h for _h in database.HEURES_RONDES
+                          if _h > _heure), None)
+        if _du_jour:
+            _r = _du_jour[0]        # (jour, heure, servie_le, nb_m, nb_v,
+            _partis = int(_r[5] or 0) + int(_r[6] or 0)   #  push_ok, push_ko)
+            _txt = (f"📡 La chaîne vit — ronde de {_r[1]} servie "
+                    f"({_partis} rappel{'s' if _partis > 1 else ''} parti"
+                    f"{'s' if _partis > 1 else ''})")
+            if _suivante:
+                _txt += f" · prochaine ronde à {_suivante}"
+            return _txt
+        if _dernieres:
+            _r = _dernieres[0]
+            _txt = (f"📡 Dernière ronde servie : {_r[1]} le "
+                    f"{_r[0][8:10]}/{_r[0][5:7]}")
+            if _suivante:
+                _txt += f" · la prochaine ({_suivante}) frappera à son heure"
+            return _txt
+        return ("📡 La chaîne attend son premier passage — les rappels "
+                "partent aux 4 rondes (06h00 · 12h00 · 18h00 · 21h00)")
+    except Exception as e:
+        logger.warning(f"rondes_etat_texte : {e!r}")
+        return ""
 
 
 def executer_rondes_dizaines(force=False):
