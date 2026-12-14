@@ -130,7 +130,7 @@ def get_max_membres(equipe_id):
         commune = str(res[1] or '').lower()
         if "notre dame" in nom_paroisse and "assomption" in nom_paroisse and "koumassi" in commune:
             return 20
-        elif "thérèse" in nom_paroisse or "therese" in nom_paroisse and "Avila" in nom_paroisse and "Port-bouet" in commune:
+        elif "thérèse" in nom_paroisse or "therese" in nom_paroisse:
             # v7.27.1 — Ste Thérèse d'Avila (Sainte-Thérèse, Petit Paris) :
             # l'exception jumelle de NDA Koumassi, mêmes 20 places.
             return 20
