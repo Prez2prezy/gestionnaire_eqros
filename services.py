@@ -851,6 +851,18 @@ def publier_soumission(s):
                               premiere_diffusion)
                              VALUES (?, ?, ?, ?, ?)""",
                           (_an_fp, _mois_fp, _mois_fp, _auj, _auj))
+        elif s[1] in ("souvenirs", "temoignages"):
+            # v7.27.0 — la Galerie + passe par le SAS : la carte rejoint
+            # galerie_plus (rubrique = souvenirs/temoignages, la valeur
+            # EXACTE lue par l'Espace de Prière). Conventions de soumission :
+            # image_url porte les photos jointes par « | » ; fichier_url
+            # porte la signature (« Signé par ») → auteur_nom sur la carte.
+            c.execute("""INSERT INTO galerie_plus
+                         (rubrique, titre, texte, image_url, date_event, lieu,
+                          auteur_nom, date_publication)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                      (s[1], s[2], s[3], s[4], s[7], s[8],
+                       (s[5] or "").strip() or "Service Communication", _auj))
         elif s[1] == "evenement":  # ancien type, gardé pour l'historique
             c.execute("""INSERT INTO evenements
                          (type_evenement, date_evenement, lieu, affiche_url,

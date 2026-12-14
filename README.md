@@ -2764,6 +2764,75 @@ l'abonnement déclarables. »
   base de production n'est jamais touchée.
 - `_VERSION_APPLI = "v7.16.6"`.
 
+### 96. v7.27.0 — La Galerie + rejoint le Service Communication, et l'Évangile se prépare en avance
+
+MOT DU USER : « Dans la Scène 3. de "Capsule M3 — Mes évènements, la Galerie + et les
+Archives", j'ai lu ceci : "La Galerie + ensuite, deux compartiments : les Souvenirs — les
+photos des moments vécus, posées par le Service Communication..." À la vérification, la
+rubrique ne se trouve pas là où tu l'as décrit mais plutôt à l'"🕊️ Espace spirituel" du
+diocèse. La faire migrer dans un onglet du "Service Communication" avant l'onglet "Musique"
+et sera soumise au sas pour validation. Ce retour a permis que je découvre dans "📡 Service
+Communication — Diocèse de Grand-Bassam / 🙏 Prière / Méditation", j'ai testé le bouton
+"✨ Évangile du jour (AELF)", le résultat m'a bluffé 👍🏽. Seulement voilà, je veux pouvoir
+continuer à programmer les textes sur de longues périodes. Je souhaite que le bouton puisse
+m'afficher les textes du lendemain et programmer, du surlendemain et programmer, ... des
+jours suivants et programmer sans que la date ne reviennent en arrière ou même à la date du
+jour. Je signale que sur aelf.org, les boutons "Hier" et "Demain" le font déjà. »
+
+- **LA GALERIE + AU SERVICE COMMUNICATION (le script devient vrai)** — l'onglet
+  « 🖼️ Galerie + » s'insère dans le canal 📡 ENTRE « 🕯️ Thème pastoral » et
+  « 🎵 Musique » (7 onglets désormais) : la cellule y pose les Souvenirs 🏞️ (photos
+  des évènements) et les Témoignages 💬 (grâces reçues, avec l'accord de ceux qui les
+  vivent), le diocèse valide au SAS, puis la rubrique « 🖼️ Galerie + » de l'Espace de
+  Prière les montre à toute la communauté. Conventions de soumission : les types
+  portent les valeurs EXACTES de galerie_plus.rubrique (« souvenirs » /
+  « temoignages ») ; image_url porte les photos jointes par « | » (téléversées
+  d'abord — Cloudinary muet : rangement local static/galerie/…, régression v7.9.19
+  intacte — puis le lien imgbb et les champs « + ») ; fichier_url porte la signature
+  (« Signé par » → auteur_nom sur la carte). Côté diocèse, « 🕊️ Espace spirituel →
+  📡 Communication » devient le SAS en ENTRÉE DIRECTE (le sous-onglet de saisie
+  s'efface, `_galerie_plus_saisie` quitte la maison ; l'archive après publication
+  reste dans « 📋 Contenu existant »). Le SAS sait tout : relire la carte comme elle
+  paraîtra (date, lieu, signature, TOUTES les photos une à une), reconnaître le
+  doublon (titre + photos font foi — des photos nouvelles du même moment restent une
+  NOUVELLE carte, règle v7.9.18), publier dans galerie_plus (« ✅ Publier », « 📤
+  Republier », « ▶️ Publier maintenant »), et le programmer comme le reste.
+- **L'ÉVANGILE EN AVANCE (le curseur qui n'a pas de mémoire courte)** — l'onglet
+  « 🙏 Prière / Méditation » gagne un curseur de date à la manière d'aelf.org :
+  « ⬅️ Hier · Demain ➡️ · 🏠 Revenir à aujourd'hui » et le sélecteur de date ; le
+  bouton ✨ dit ce qu'il va chercher (« ✨ Évangile du jour (AELF) », ou « ✨ Évangile
+  du mardi 15 décembre 2026 (AELF) » dès que le curseur a avancé). L'API AELF répond
+  pour les dates futures (éprouvé : demain, surlendemain, +7 jours). ET LA CHAÎNE :
+  chaque méditation Évangile soumise pose la demande d'avance — au run suivant la
+  date passe au lendemain d'elle-même (« 🗓️ La date avance au mercredi 16 décembre
+  2026… ») : le lendemain, le surlendemain, les jours suivants se programment sans
+  que la date ne revienne JAMAIS en arrière ni à aujourd'hui sans le demander (une
+  prière saisie à la main ne bouge pas le curseur). LA RÈGLE STREAMLIT APPRISE :
+  session_state d'un widget s'écrit AVANT sa naissance — le curseur avance par
+  RAPPELS (on_click) et la soumission pose une demande différée ; sinon
+  `StreamlitWidgetAlreadyInstantiatedError` frappe. La date de l'Évangile voyage
+  avec la soumission (date_evenement) : au SAS, « 🗓️ Programmer la publication »
+  propose d'elle-même le jour du texte (« 💡 Méditation Évangile du 15/12/2026 — la
+  date proposée reprend celle du texte », jamais une date passée) — publication à
+  00h00 par le réveil, comme chaque matin.
+- **Banc d'épreuve** — `scripts/test_v7270.py` (66 ✅ : les 7 onglets et l'ordre
+  Galerie + avant Musique, le curseur et ses rappels, la chaîne d'avance différée,
+  les conventions de soumission, le SAS vivant — publier_soumission sur base
+  sqlite de laboratoire : carte souvenir photos jointes + signature, carte
+  témoignage sans signature signée « Service Communication », doublon reconnu et
+  photos nouvelles acceptées, Évangile du lendemain sur aelf.org, régressions
+  v7.26.3/26.1/26.2/26.4, compile ×7). Bancs anciens repassés et actualisés
+  (version) : v7.26.4, v7.26.3, v7.26.2, v7.26.0, v7.25.4. La base de production
+  n'est jamais touchée.
+- **La mesure à l'œil vrai** — `scripts/verif_v7270_navigateur.py` : streamlit
+  lancé sur une COPIE de la base, 11 rendez-vous tenus — les 7 onglets dans l'ordre,
+  « Demain ➡️ » relabel le bouton au lendemain et le clic va VRAIMENT chercher
+  l'Évangile du mardi 15 décembre 2026 sur aelf.org, l'onglet Galerie + avec ses deux
+  sous-rubriques et sa soumission SAS, le SAS du diocèse en entrée directe avec le mot
+  de la nouvelle chaîne, l'archive « 🖼️ Galerie + » intacte dans « 📋 Contenu
+  existant ».
+- `_VERSION_APPLI = "v7.27.0"`.
+
 ### 95. v7.26.4 — La carte « 🔔 Me rappeler ma dizaine » vit au grand jour
 
 MOT DU USER (avant le tournage des sous-tutoriels) : « De plus, il faut revoir le
