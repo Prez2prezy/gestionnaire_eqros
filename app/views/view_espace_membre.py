@@ -1,5 +1,139 @@
 # ====================================================================
 # view_espace_membre.py — VERSION 7.8.11 (mise en page du feuillet)
+# v7.27.0 : LA GALERIE + DIT LA CHAÎNE VRAIE — les Souvenirs 🏞️ et
+#   Témoignages 💬 sont posés par le Service Communication (onglet
+#   « 🖼️ Galerie + » du canal 📡, avant « 🎵 Musique »), validés au
+#   SAS par le diocèse, puis montrés ici à toute la communauté.
+#   Et l'✨ Évangile (AELF) se prépare en avance : curseur de date
+#   « ⬅️ Hier / Demain ➡️ » + auto-avance après chaque soumission.
+# v7.26.4 : LA CARTE « 🔔 ME RAPPELER MA DIZAINE » VIT AU GRAND JOUR
+#   (le mot de la maison : « il faut revoir son fonctionnement — il m'est
+#   avis qu'il n'est pas opérationnel. Il vaut mieux traiter avant de
+#   filmer! »). Trois grains : ① LA PREUVE IMMÉDIATE — le téléphone qui
+#   dit oui reçoit TOUT DE SUITE sa notification de bienvenue (« C'est
+#   noté », posée dans app.py via services.push_bienvenue), plus jamais
+#   un oui lancé dans le noir qui ne prouve rien avant la prochaine ronde ;
+#   ② LA CHAÎNE EN DIRECT — la carte affiche l'état vivant des rondes
+#   (services.rondes_etat_texte : ronde servie, rappels partis, prochaine
+#   à venir) au lieu de laisser le fidèle deviner ; ③ LA VÉRITÉ SUR
+#   TELEGRAM — tant que le token n'est pas branché sur la maison, la carte
+#   le dit honnêtement (« pas encore branché sur cette maison ») au lieu
+#   d'envoyer attendre un rappel qui ne peut pas partir. Et le grelon
+#   scripts/rondes_cron.py (crontab) fait frapper les 4 rondes à l'heure
+#   même quand personne ne visite l'application.
+# v7.26.3 : LA RUBRIQUE « 🙏 VOS INTENTIONS À UNE ÉQUIPE » NE S'EFFACE PLUS
+#   (le mot de la maison, capture à l'appui : « n'est toujours pas
+#   disponible »). La cause vraie était SILENCIEUSE : un visiteur arrivé au
+#   niveau DIOCÈSE (sans QR de paroisse — ni ?p=, ni paroisse_origine)
+#   laissait pid=None et la carte se taisait (`if not pid: return`) — de
+#   même pour une paroisse sans équipe. Désormais : paroisse du contexte
+#   d'abord ; sinon TOUTES les équipes du diocèse, CHACUNE ÉTIQUETÉE DE SA
+#   PAROISSE (« Équipe Jean-Paul II — Saint-Joseph ») au sélecteur, dans le
+#   titre du choix et dans le message de succès ; et si la base ne compte
+#   aucune équipe du tout, la carte reste à l'œil avec sa bannière et un mot
+#   d'attente. L'intention part toujours chez l'équipe choisie : son
+#   responsable la reçoit dans « 📌 Suivi et Agenda → 🙏 », la Zone du jour
+#   de SA paroisse la recueille. Aucun autre pixel ne bouge.
+# v7.26.2 : LA RUBRIQUE « 🙏 VOS INTENTIONS À UNE ÉQUIPE » REPREND SA PLACE
+#   À L'ŒIL (le retour de la maison : « elle a disparu sinon a été aplatie »)
+#   : le dépliant « 📿 Découvrez les Équipes du Rosaire ! » — revenu dans le
+#   fil en v7.26.1 DÉPLIÉ (rentrée pastorale) — noyait sous ses ~3 500 px
+#   la rubrique des intentions (à ~3 600 px du haut de l'Accueil : plus
+#   rien à l'écran, la carte dorée écrasée entre le dépliant et « 🕯️ Un
+#   jour, une dizaine »). Le code du dépliant annonçait déjà le geste :
+#   « Repassez à False quand la période de présentation sera finie » — la
+#   période est finie : DEPLIANT_OUVERT repasse à False, le dépliant se
+#   présente PLIÉ À L'ARRIVÉE (une carte, qui s'ouvre d'un clic, comme en
+#   v7.25.3), et l'Accueil redevient court : bienvenue → dépliant plié →
+#   🙏 intentions → 🕯️ dizaine → fil. Aucun autre pixel ne bouge.
+# v7.26.1 : LE TUTORIEL TEXTUEL PREND SA RETRAITE (la demande : « retirer
+#   le tutoriel anciennement mis sur l'espace ») : la rubrique « 🎓
+#   Tutoriel » (v7.26.0) quitte les deux menus, le routage des deux espaces,
+#   le pied de page et le fil — l'enseignement vit désormais dans les VIDÉOS
+#   du tutoriel de la maison. Le dépliant « 📿 Découvrez les Équipes du
+#   Rosaire ! » reprend sa place d'antan dans le fil de l'actualité (plié à
+#   volonté, comme avant la fusion). ET LE « 💰 TOUT RÉGLER » DIT TOUT : le
+#   panneau de déclaration rassemble TOUTES les dettes du registre — les
+#   lignes d'expéditions dues, la mensuelle pas encore déclarée et le
+#   restant de l'abonnement — un seul geste, jamais une ligne oubliée
+#   derrière le total (avant : une seule ligne s'affichait).
+# v7.26.0 : LE GRAND CHANTIER DU TUTORIEL — LA FUSION (les réponses du 11
+#   décembre : « une rubrique, le contenu découverte absorbé, une seule
+#   porte ») : la rubrique « 🎓 Tutoriel » entre DERNIÈRE dans les menus
+#   de l'Espace (les indices ?r= existants ne bougent pas d'un cran) et
+#   dit tout en deux parties : Partie 1 « 📿 Découvre les Équipes du
+#   Rosaire » (le dépliant du fil de l'actualité est ABSORBÉ — contenu
+#   identique, mot pour mot, photos comprises), Partie 2 « 📲 Pose le
+#   raccourci Rosaire » (les gestes des pages d'installation
+#   install_rosaire*.html — qui restent au service des QR et des flyers —
+#   rendus en étapes dorées 1→6, Android ⋮ et iPhone Partager, avec la
+#   capture du diocèse). Le fil de l'actualité garde la carte-porte dorée
+#   qui ouvre la rubrique : une seule porte, posée à sa place.
+# v7.25.1 : LES RETOURS DU MÊME MATIN (le livret de l'Espace les vit de
+#   l'intérieur, la page du membre ne change pas) : le livret embarqué
+#   perd le bouton « Page ▶ » (le compteur « page X sur Y » reste seul —
+#   le PC tourne à la flèche → du clavier, la page-grain tourne seule
+#   après son ✅) ; dans le livret, tant que le ✅ des 20 secondes n'est
+#   pas affiché, la page ne peut PAS être tournée ; « 🧹 Effacer ma
+#   mémoire » et « ✅ Prié aujourd'hui — toucher pour retirer » sont
+#   retirés du livret de poche : une journée priée est priée, elle attend
+#   sagement la chaîne.
+# v7.25.0 : LA PAGE QUI SE RESERRRE ENCORE (les observations et suggestions
+#   du 10 décembre) : (01) après la validation du jour de naissance, la page
+#   ne porte plus le badge « 🕯️ Un jour, une dizaine » ni sa saisie —
+#   l'entête, le pack « 📿 Ta dizaine du jour », le bouton « ← Retour au
+#   fil de l'actualité », le pied de page ; (02) le clic « Égrener » ouvre
+#   le livret SANS sa couverture (le badge et « 📿 Égrener la dizaine » ne
+#   vivent plus sur la page du livret) et sans le bouton « ✖ Fermer le
+#   livre » — le retour au fil reprend la voix de la suggestion 01 ;
+#   (b) le raccourci « 📖 Le livret hors-ligne — prier sans internet » et
+#   son explication quittent la page (le livret de poche reste dans les
+#   téléphones qui l'ont sauvé) ; (c) le livret perd le mot « hors-ligne »,
+#   le bouton « ◀ Page » (« on ne recule pas quand on médite le Rosaire »)
+#   et le geste inverse — les pages se tournent d'un clic, de la flèche →
+#   ou du geste de la droite vers la gauche — et chaque grain des 10
+#   « Je vous salue Marie » porte son décompte invisible de 20 secondes au
+#   bout duquel un ✅ centré sous les grains dit : tu peux tourner.
+# v7.24.2 : L'AUTO-RÉPARATION DU LIVRET — le 9 décembre, le livret incrusté
+#   s'affichait en « DiocÃ¨se », « fidÃ¨le »… coquillage vide (entête + pied,
+#   aucun contenu) : le fichier static/livret_dizaine.html versé chez
+#   l'hébergeur avait traversé un outil qui lit les octets UTF-8 comme du
+#   CP1252 puis les resauve en UTF-8 (« double-encodage »). Le couteau : le
+#   JS du livret portait un nom de variable accentué (let carrés) devenu
+#   « carrÃ©s » — © n'est pas une lettre en JavaScript → SyntaxError → le
+#   script entier meurt. Trois gestes : (a) le code du livret ne porte plus
+#   AUCUN accent (noms ASCII, génération regénérée v7.24.2) ; (b) la vue
+#   DÉTECTE et RÉPARE le double-encodage à la lecture (_reparer_…)
+#   — même si le fichier versé reste blessé, le livre s'affiche propre ;
+#   (c) si la page reste structurellement blessée (fin manquante, données
+#   amputées), la vue renvoie None : le livre intérieur prend le relais —
+#   jamais de coquillage vide à l'écran.
+# v7.24.1 : LE LIVRET INCRUSTÉ — chez l'hébergeur, les adresses
+#   /app/static/… sont retenues par le sas d'entrée du nuage : le Cloud
+#   renvoie chaque demande vers sa page de connexion (HTTP 303 observé le
+#   9 décembre 2026) — l'iframe du livret, l'adresse directe du livret de
+#   poche, tout tourne sans fin (« boucles indéfinies » de la maison).
+#   Désormais le livret ne demande PLUS son adresse : l'application lit
+#   SA page static/livret_dizaine.html sur son propre disque, dépose le
+#   pré-réglage (num, embarque, matloc/jrnais) dans
+#   window.__PREGEL_LIVRET__ et l'incruste dans la page même du fil
+#   (st.iframe, même origine, cadre taillé au contenu). La mémoire du
+#   téléphone (localStorage) et le pont (?pont_jours=…) restent au même
+#   endroit ; le livre intérieur prend le relais si la page manque.
+# v7.21.5 : LA VITRINE NE RESTE JAMAIS VIDE (dossier « Feuillet N°3 invisible »)
+#   Le feuillet validé en FIN de mois (ex. N°3 de novembre, validé par le
+#   diocèse le 5 décembre) était relégué aux seules archives dès que le
+#   calendrier passait au mois suivant : la vitrine de Vue d'ensemble visait
+#   le mois COURANT (décembre = N°4, pas encore paru) → info « pas encore
+#   été publié », questionnaire muet, N°3 introuvable côté communauté comme
+#   côté membres (l'alerte 🔔 du fil, elle, se démissione d'un clic).
+#   Désormais : si le feuillet du mois courant n'a encore aucune section,
+#   c'est le DERNIER feuillet PUBLIÉ qui prend la vitrine, avec une mention
+#   discrète (« en attendant la parution du feuillet de … ») ; le
+#   questionnaire suit le feuillet AFFICHÉ ; les archives excluent le
+#   feuillet AFFICHÉ (zéro doublon). Quand le feuillet du mois paraît, il
+#   reprend sa place tout seul. Même principe que l'alerte du fil (v7.8.11 :
+#   elle annonce le dernier mois pastoral paru).
 # v7.16.3 : ON TOURNE LES PAGES D'UN GLISSEMENT (dossier b) — _feuillette_geste
 #   pose le geste du téléphone sur le livret du feuillet ET sur le livre de
 #   la dizaine : le doigt glisse de la DROITE vers la GAUCHE, la page tourne
@@ -89,6 +223,7 @@ import re
 import html
 import unicodedata
 import base64
+import sys
 import urllib.parse
 import json
 import streamlit as st
@@ -183,7 +318,9 @@ from mysteres import get_mysteres_du_jour, COULEURS_TYPES, MYSTERES, get_mystere
 # v7.9.8 — UNE SEULE version pour TOUTE la vue : la carte d'accueil affichait
 # encore « v7.6 » (jamais suivie à chaque livraison) — désormais la carte et
 # le pied de page lisent la MÊME constante, mise à jour à chaque version.
-_VERSION_APPLI = "v7.18.2"
+# v7.26.4 — la carte « 🔔 Me rappeler ma dizaine » vit au grand jour :
+# preuve immédiate au oui, état vivant des rondes, vérité sur Telegram.
+_VERSION_APPLI = "v7.27.3"
 
 # v7.9.9 — la page Facebook du Mouvement / du diocèse : renseignée, l'icône
 # apparaît dans la barre de copyright du pied de page (même disposition que
@@ -210,6 +347,11 @@ LIEN_YOUTUBE_CHAINE = "https://www.youtube.com/channel/UCK3pN76H1lTlIyjsIrYMTXw"
 # ====================================================================
 # NAVIGATION
 # ====================================================================
+# v7.26.1 — LE TUTORIEL TEXTUEL PREND SA RETRAITE : « 🎓 Tutoriel » quitte
+# les deux menus (la demande : « retirer le tutoriel anciennement mis sur
+# l'espace ») — les indices ?r=0…4 public et ?r=0…5 membre, les liens codés
+# en dur ?r=1 et ?r=2 restent exactement à leur place ; un vieux lien
+# ?r=5 / ?r=6 (l'ancienne rubrique) retombe paisiblement sur l'accueil.
 RUBRIQUES_MEMBRE = ["🏠 Actualités", "🕯️ Thème", "📿 Rosaire", "📅 Mes évènements", "🖼️ Galerie +", "📖 Archives"]
 RUBRIQUES_PUBLIC = ["🏠 Actualités", "📿 Rosaire", "🕯️ Thème", "🖼️ Galerie +", "📖 Archives"]
 SOUS_RUBRIQUES = {
@@ -588,41 +730,65 @@ def _scroll_top_si_nouvelle_page(cle, rub, sub):
 
 
 def _liens_meme_onglet(cle):
-    """v7.6 — LES LIENS DU MENU NAVIGUENT DANS L'ONGLET COURANT.
-    Constat terrain : Streamlit force certains liens vers un nouvel onglet
-    (10 clics = 10 onglets). Parade : target="_self" écrit dans le HTML
-    des ancres + intercepteur qui reprend le clic et navigue le document
-    parent. Ré-attaché à chaque run (le DOM est recréé).
-    v7.8.1 — CORRECTIF MAJEUR : Streamlit 1.66 sandboxe ses iframes SANS
-    « allow-top-navigation » → `window.top.location.href=…` lève
-    SecurityError. L'ancien code appelait d'abord e.preventDefault() PUIS
-    tentait la nav JS : celle-ci échouait en silence et le clic ne faisait
-    PLUS RIEN (tous les liens du menu et des sous-rubriques morts).
-    Stratégie « essai sans risque » :
-      ① tenter la nav JS (top) ;
-      ② si elle RÉUSSIT → preventDefault() (évite le double chargement) ;
-      ③ si elle ÉCHOUE → ne RIEN annuler : le navigateur suit l'ancre
-        nativement (target="_self" garantit l'onglet courant)."""
+    """v7.21.0 — LES LIENS DU MENU ET DU PIED DE PAGE NAVIGUENT EN PLACE,
+    SUR TOUTES LES PLATEFORMES (le correctif qui tient enfin). Le dossier
+    complet, établi par tests réels sur le déploiement Cloud :
+    · L'adresse *.streamlit.app est servie DANS UN HABILLAGE DE LA
+      PLATEFORME (« coquille Streamlit ») : son propre manifeste (le bateau
+      rouge), son favicon, et l'application embarquée dans une iframe
+      SANDBOXÉE SANS « allow-top-navigation ».
+    · Constatations faites en test réel (navigateur instrumenté) :
+      ① l'assignation window.top.location lève SecurityError — même avec
+         un clic réel (activation utilisateur complète) ;
+      ② un clic NATIF sur une ancre rendue par st.markdown — même avec
+         target="_self" écrit dans le HTML — est intercepté par la
+         plateforme et « éclaté » vers un NOUVEL onglet à la route brute
+         /~/+… (les trois fenêtres empilées de l'atelier = trois clics) ;
+      ③ une ancre qui N'EST PAS dans un bloc markdown navigue bien en
+         place : c'est le bloc markdown, pas Streamlit lui-même ;
+      ④ naviguer window.parent.location (le document de l'application,
+         PAS celui de la coquille) est AUTORISÉ : la page se recharge en
+         place, aucun nouvel onglet, validé en test réel.
+    · La parade antérieure tentait window.top (la coquille !) au lieu de
+      window.parent (l'application) : UN SEUL mot fautif — tout le mal.
+      Sa boucle s'arrêtait en outre après 36 s et n'était pas ré-armée au
+      rerun (iframe identique réutilisée, cf. _scroll_top ② nonce).
+    La parade v7.21.0 :
+      ① intercepteur : naviguer w.location (w = window.parent = le
+         document de l'application) puis preventDefault() ; si
+         SecurityError (hors habillage, où parent == top), ne RIEN
+         annuler : l'ancre suit nativement (target="_self" y suffit) ;
+      ② UN SEUL poste de garde par chargement de page (drapeau posé sur
+         le document parent) : les reruns ne réexécutent l'install que
+         s'ils recréent l'iframe, et le drapeau empile rien ;
+      ③ OBSERVATEUR DE MUTATIONS permanent : toute ancre ajoutée par un
+         rerun (menu, pied, boutons eqr-self) est armée en ~150 ms — plus
+         aucun délai d'expiration."""
     script = (
-        "<script>(function(){var d=window.parent.document;var essais=0;"
+        "<script>(function(){"
+        "var w=window.parent;var d=w.document;"
         "try{var p=window.frameElement.parentElement;"
         "p.style.height='0px';p.style.overflow='hidden';"
         "p.style.margin='-16px 0';p.style.padding='0';"
         "p.style.background='transparent';}catch(e){}"
-        "var t=setInterval(function(){essais++;"
-        "var as=d.querySelectorAll('.menu-ligne a,.mob-panneau a,.pdr-v910 a');var n=0;"
-        "for(var i=0;i<as.length;i++){"
-        "if(!as[i].getAttribute('data-self76')){"
-        "as[i].setAttribute('data-self76','1');as[i].setAttribute('target','_self');"
-        "(function(a){a.addEventListener('click',function(e){"
-        "var nav=false;"
-        "try{window.top.location.href=a.href;nav=true;}catch(err){}"
-        "if(nav&&e&&e.preventDefault){e.preventDefault();}"
-        "});})(as[i]);}"
-        "n++;}"
-        "if(n>0&&essais>2){clearInterval(t);}"
-        "else if(essais>20){clearInterval(t);}"
-        "},300);})();</script>")
+        "try{if(w.__eqrNav76){return;}w.__eqrNav76=true;}catch(e){}"
+        "var SEL='.menu-ligne a,.mob-panneau a,.pdr-v910 a,.pdr-rub,.eqr-self';"
+        "function armer(a){"
+        "if(a.getAttribute('data-self76')){return;}"
+        "a.setAttribute('data-self76','1');a.setAttribute('target','_self');"
+        "a.addEventListener('click',function(e){"
+        "try{w.location.href=a.href;"
+        "if(e&&e.preventDefault){e.preventDefault();}}"
+        "catch(err){}});}"
+        "function balayer(){var as=d.querySelectorAll(SEL);"
+        "for(var i=0;i<as.length;i++){armer(as[i]);}}"
+        "balayer();"
+        "var prevu=false;"
+        "try{new MutationObserver(function(){"
+        "if(prevu){return;}prevu=true;"
+        "setTimeout(function(){prevu=false;balayer();},150);"
+        "}).observe(d.body,{childList:true,subtree:true});}catch(e){}"
+        "})();</script>")
     try:
         _comp_html(script, height=0)
     except Exception:
@@ -649,31 +815,79 @@ def _fixer_liens_ecoute():
     `rel` est RETIRÉ sur les trois : le rel=noopener imposé empêche la
     réutilisation d'un onglet nommé (2e clic = 2e onglet).
     Boucle durable : le DOM est recréé à chaque rerun Streamlit."""
+    # v7.21.0 — MÊME CORRECTIF QUE _liens_meme_onglet : naviguer le
+    # document de l'application (window.parent), PAS la coquille
+    # (window.top — SecurityError) ; observateur permanent à la place de
+    # l'intervalle expirant. Le bouton PC garde sa fenêtre compagnon
+    # nommée « rosaire_ecoute » (les popups sont permises par la
+    # sandbox : allow-popups) — seul le nom de fenêtre est posé.
     script = (
-        "<script>(function(){var d=window.parent.document;"
-        "var t=setInterval(function(){"
+        "<script>(function(){"
+        "var w=window.parent;var d=w.document;"
+        "try{if(w.__eqrEco89){return;}w.__eqrEco89=true;}catch(e){}"
         "var cibles=[['a.btn-eco.mob','_self',true],"
         "['a.btn-rv','_self',true],"
         "['a.btn-eco.pc','rosaire_ecoute',false]];"
-        "for(var j=0;j<cibles.length;j++){"
-        "var as=d.querySelectorAll(cibles[j][0]);"
-        "for(var i=0;i<as.length;i++){var a=as[i];"
-        "if(!a.getAttribute('data-eco89')){"
+        "function armer(a,t,mem){"
+        "if(a.getAttribute('data-eco89')){return;}"
         "a.setAttribute('data-eco89','1');"
-        "a.setAttribute('target',cibles[j][1]);"
+        "a.setAttribute('target',t);"
         "a.removeAttribute('rel');"
-        "if(cibles[j][2]){(function(an){"
-        "an.addEventListener('click',function(e){"
-        "var nav=false;"
-        "try{window.top.location.href=an.href;nav=true;}catch(err){}"
-        "if(nav&&e&&e.preventDefault){e.preventDefault();}"
-        "});})(a);}}"
-        "}}"
-        "},350);})();</script>")
+        "if(mem){a.addEventListener('click',function(e){"
+        "try{w.location.href=a.href;"
+        "if(e&&e.preventDefault){e.preventDefault();}}"
+        "catch(err){}});}}"
+        "function balayer(){for(var j=0;j<cibles.length;j++){"
+        "var as=d.querySelectorAll(cibles[j][0]);"
+        "for(var i=0;i<as.length;i++){armer(as[i],cibles[j][1],cibles[j][2]);}}}"
+        "balayer();"
+        "var prevu=false;"
+        "try{new MutationObserver(function(){"
+        "if(prevu){return;}prevu=true;"
+        "setTimeout(function(){prevu=false;balayer();},200);"
+        "}).observe(d.body,{childList:true,subtree:true});}catch(e){}"
+        "})();</script>")
     try:
         _comp_html(script, height=0)
     except Exception:
         pass
+
+
+def _debug_bandes(pid, bandes_filtre):
+    """🔎 v7.21.3 — LA LIGNE QUI TRANCHE (visible seulement avec &debug=1).
+    Le diagnostic précédent disait ce que la page RETENAIT (« cible_stockée »
+    = la portée « defaut/membre » rangée dans fichier_url) mais il laissait
+    deux questions sans réponse : d'où vient le contexte paroissial (URL ?
+    session ?) et que contient la table EN TOUT ? La ligne répond à tout :
+      · pid=…        le contexte réellement appliqué au filtre SQL ;
+      · URL p=…      le ?p= reçu dans l'adresse (la porte du lien public) ;
+      · session=…    le contexte gardé en mémoire (QR précédent, pied…) ;
+      · retenues ici les bandes qui passent le filtre (diocèse + pid) ;
+      · en base      TOUTES les bandes actives avec LEUR paroisse_cible —
+                     on voit d'un coup d'œil si une bande « paroisse »
+                     existe vraiment, et pour qui elle a été écrite."""
+    _p_raw = st.query_params.get("p")
+    if isinstance(_p_raw, list):
+        _p_raw = _p_raw[0] if _p_raw else None
+    _retenues = " || ".join(
+        f"«{(b[0] or '')[:25]}» portée={b[1] if len(b) > 1 else None}"
+        for b in bandes_filtre) or "aucune"
+    _tout = "en base : aucune bande défilante"
+    try:
+        _rows = c.execute("""SELECT contenu_texte, fichier_url, paroisse_cible
+                             FROM espace_spirituel
+                             WHERE type_contenu='annonce_defilante'
+                             ORDER BY date_publication DESC, id DESC LIMIT 8""").fetchall()
+        if _rows:
+            _tout = "en base (toutes cibles) : " + " || ".join(
+                f"«{(r[0] or '')[:20]}» (paroisse "
+                + (str(r[2]) if r[2] is not None else "toute la mission")
+                + f", portée={r[1]})" for r in _rows)
+    except Exception:
+        _tout = "en base : lecture impossible"
+    st.caption(f"🔎 DEBUG bandes — pid={pid} | URL p={_p_raw} | "
+               f"session.paroisse_origine={st.session_state.get('paroisse_origine')} | "
+               f"retenues ici : {_retenues} | {_tout}")
 
 
 def _compter_bandes(membre=False, pid=None):
@@ -688,10 +902,10 @@ def _compter_bandes(membre=False, pid=None):
                               ORDER BY date_publication DESC, id DESC LIMIT 3""", prm).fetchall()
     except Exception:
         return 0
-    # 🔎 Diagnostic (s'affiche avec &debug=1)
+    # 🔎 Diagnostic (s'affiche avec &debug=1) — v7.21.3 : la ligne complète
+    # de _debug_bandes (pid, URL p, session, retenues, TOUTES les bandes).
     if st.query_params.get("debug") == "1":
-        st.caption(f"🔎 DEBUG bandes — pid={pid} | {len(bandes)} ligne(s) : "
-                   + " || ".join(f"«{(b[0] or '')[:25]}» cible_stockée={b[1]}" for b in bandes))
+        _debug_bandes(pid, bandes)
     n = 0
     for ligne in bandes:
         if len(ligne) < 1:
@@ -1130,15 +1344,11 @@ def _bandes_defilantes_html(membre=False, pid=None):
                               ORDER BY date_publication DESC, id DESC LIMIT 3""", prm).fetchall()
     except Exception:
         return ""
-    # 🔎 Diagnostic (s'affiche avec &debug=1)
+    # 🔎 Diagnostic (s'affiche avec &debug=1) — v7.21.3 : la MÊME ligne que
+    # le comptage (_debug_bandes) — un seul format, aucune ligne qui se
+    # contredit entre le haut de page et l'entête.
     if st.query_params.get("debug") == "1":
-        _p_raw = st.query_params.get("p")
-        if isinstance(_p_raw, list):
-            _p_raw = _p_raw[0] if _p_raw else None
-        st.caption(f"🔎 DEBUG bandes — pid={pid} | URL p={_p_raw} | "
-                   f"session.paroisse_origine={st.session_state.get('paroisse_origine')} | "
-                   f"{len(bandes)} bande(s) vue(s) ici : "
-                   + " || ".join(f"«{(b[0] or '')[:25]}…» portée={b[1]}" for b in bandes))
+        _debug_bandes(pid, bandes)
     morceaux = []
     for ligne in bandes:
         if len(ligne) < 1:
@@ -1634,11 +1844,16 @@ def _traiter_lien_profond_livret():
     st.rerun()
 
 
-def _render_feuillet_vitrine(annee_debut, mois_pastoral):
+def _render_feuillet_vitrine(annee_debut, mois_pastoral, en_attente_de=None):
     """📖 VITRINE du feuillet (v7.8 — remplace la zone « Sous-thème du mois ») :
     badge « LE FEUILLET MENSUEL DE PRIÈRE N° X », « Mois de … », Sommaire du
     feuillet, bouton « Ouvrir le livret ». Rien ne s'affiche (qu'une info) si
-    aucune section n'est saisie."""
+    aucune section n'est saisie.
+    v7.21.5 — `en_attente_de` (libellé du mois pastoral courant) : quand la
+    vitrine expose un feuillet RELÈVE (le dernier publié, en attendant la
+    parution du mois courant), une mention discrète l'explique sous le
+    sommaire — la communauté comprend pourquoi elle prie encore le mois
+    écoulé, et le feuillet du mois prendra cette place tout seul."""
     sections = _feuillet_sections(annee_debut, mois_pastoral)
     if not sections:
         st.info("📖 Le feuillet mensuel de prière de ce mois n'a pas encore été publié.")
@@ -1687,6 +1902,14 @@ def _render_feuillet_vitrine(annee_debut, mois_pastoral):
         + str(len(sections)) + " " + _pluriel
         + " · ouvrez le livret pour feuilleter</div>"),
         unsafe_allow_html=True)
+
+    # v7.21.5 — la mention de relève : la vitrine montre le dernier feuillet
+    # PUBLIÉ tant que le mois courant n'est pas paru (plus jamais de vitrine
+    # vide pendant qu'un feuillet validé attend sa communauté).
+    if en_attente_de:
+        st.caption("📖 Feuillet du mois écoulé — il reste en vitrine en attendant "
+                   "la parution du feuillet de " + html.escape(en_attente_de)
+                   + ". Dès sa publication, il prendra cette place.")
 
     if st.button("📖 Ouvrir le livret", key="flt_open", width="stretch", type="primary"):
         st.session_state["flt_cle"] = f"{annee_debut}-{mois_pastoral}"
@@ -2120,7 +2343,7 @@ def _render_feuillets_archives_expanders(annee_theme, mois_courant):
             st.caption(_meta)
             _href = (base + "&nav=1&r=" + str(_r_theme) + "&s=0"
                      + "&flt=1&fa=" + str(a) + "&fm=" + str(m))
-            st.markdown('<a href="' + _href + '" target="_self" '
+            st.markdown('<a class="eqr-self" href="' + _href + '" target="_self" '
                         'style="display:inline-block; background:#4527a0; color:#ffffff; '
                         'padding:9px 22px; border-radius:30px; font-weight:bold; '
                         'font-size:0.9rem; text-decoration:none; margin-top:6px;">'
@@ -2181,19 +2404,47 @@ def _render_page_theme_ensemble(est_membre=False, matloc=None,
     # prière (badge N°, Mois de, Sommaire, Ouvrir le livret).
     _mois_pastoral = ((date.today().month - 9) % 12) + 1
 
+    # v7.21.5 — LA VITRINE NE RESTE JAMAIS VIDE : le feuillet du mois courant
+    # n'a encore aucune section saisie ? C'est le DERNIER feuillet PUBLIÉ qui
+    # prend la vitrine, mention discrète à l'appui — même principe que
+    # l'alerte 🔔 du fil (v7.8.11 : elle annonce le dernier mois pastoral
+    # paru). Un feuillet validé en fin de mois (ex. N°3 de novembre validé le
+    # 5 décembre) reste donc VISIBLE de la communauté et des membres jusqu'à
+    # la parution du suivant, au lieu d'être relégué aux seules archives.
+    # Le mois courant garde toujours la priorité : dès qu'il a du contenu
+    # (aperçu cellule avec bandeau jaune, ou publication), il reprend la
+    # vitrine tout seul. Blindages : publication sans section = ignorée
+    # (le clic mènerait à un livret vide) ; base muette = repli inchangé.
+    _an_vit, _mois_vit, _attente = annee_debut, _mois_pastoral, None
+    if not _feuillet_sections(annee_debut, _mois_pastoral):
+        try:
+            _dern = c.execute("""SELECT annee_debut, mois FROM feuillets_publications
+                                 ORDER BY annee_debut DESC, mois DESC
+                                 LIMIT 1""").fetchone()
+        except Exception:
+            _dern = None
+        if _dern and _feuillet_sections(_dern[0], _dern[1]):
+            _an_vit, _mois_vit = _dern[0], _dern[1]
+            if (_an_vit, _mois_vit) != (annee_debut, _mois_pastoral):
+                _attente = MOIS_PASTORAL_NOMS[_mois_pastoral - 1]
+
     # ---------- 📖 LE FEUILLET MENSUEL DE PRIÈRE (v7.8) ----------
-    _render_feuillet_vitrine(annee_debut, _mois_pastoral)
+    _render_feuillet_vitrine(_an_vit, _mois_vit, en_attente_de=_attente)
 
     # ---------- 📝 LE QUESTIONNAIRE DU FEUILLET (v7.10.0) ----------
-    # juste sous la vitrine : les questions et exercices du mois, ouverts
+    # juste sous la vitrine : les questions et exercices du mois AFFICHÉ
+    # (v7.21.5 — celui de la vitrine, pas celui du calendrier), ouverts
     # aux membres comme aux visiteurs.
-    _render_questionnaire_mensuel(annee_debut, _mois_pastoral,
+    _render_questionnaire_mensuel(_an_vit, _mois_vit,
                                   est_membre=est_membre, matloc=matloc,
                                   nom_membre=nom_membre, equipe_id=equipe_id,
                                   paroisse_id=paroisse_id)
 
     # ---------- 📚 FEUILLETS PRÉCÉDENTS (v7.8.2-i) : archivage en expanders ----------
-    _render_feuillets_archives_expanders(annee_debut, _mois_pastoral)
+    # v7.21.5 — l'exclusion porte sur le feuillet AFFICHÉ (la vitrine), pas
+    # sur le mois du calendrier : le feuillet en relève ne revient pas en
+    # doublon dans les archives juste en dessous.
+    _render_feuillets_archives_expanders(_an_vit, _mois_vit)
 
 
 def _render_page_en_preparation(emoji, titre, description):
@@ -3574,6 +3825,199 @@ def _rendre_page_merci(est_membre=False, matloc=None):
         unsafe_allow_html=True)
 
 
+# ─── v7.24.1 — LE LIVRET INCRUSTÉ (trois gestes, zéro adresse demandée) ──
+# Chez l'hébergeur, le sas du nuage retient les adresses /app/static/…
+# (redirection vers sa page de connexion — les « boucles indéfinies »).
+# Le remède : le livret ne voyage plus par une adresse — l'application
+# le lit sur son propre disque et l'incruste dans la page du fil.
+# v7.24.2 — la lecture devient blindée : réparation du double-encodage
+# puis contrôle des organes vitaux avant l'incrustation.
+
+_MOJIBAKE_SIGNE = "Ã"
+# Les paires caractéristiques du double-encodage (« é » lu comme « Ã© »…) :
+# leur nombre dans une page saine est nul ou négligeable.
+_MOJIBAKE_PAIRES = ("Ã©", "Ã¨", "Ã¢", "Ã‰", "Ã§", "Ã»", "Ã´", "Ã®",
+                    "Â·", "Â©", "â€")
+
+
+def _reparer_double_encodage(txt):
+    """Répare une page à double-encodage (v7.24.2).
+
+    Le mal : le fichier a traversé un outil qui a lu ses octets UTF-8 comme
+    du CP1252 puis resauvé le résultat en UTF-8 — « é » est devenu « Ã© »,
+    « — » est devenu « â€" », et le JS portant un nom accentué mourait
+    d'un SyntaxError. Le remède : reboucher chaque caractère CP1252 vers
+    son octet d'origine, puis relire ces octets comme de l'UTF-8.
+
+    Rend (page_réparée, booléen « réparée »). Si la page est saine (aucun
+    signe du mal) ou si la réparation n'améliore rien, elle rend la page
+    à l'identique et False — on ne touche jamais à une page saine."""
+    _signes = sum(txt.count(_p) for _p in _MOJIBAKE_PAIRES)
+    if txt.count(_MOJIBAKE_SIGNE) < 5 or _signes < 5:
+        return txt, False
+    try:
+        _reparee = txt.encode("cp1252", errors="replace").decode(
+            "utf-8", errors="replace")
+    except Exception:
+        return txt, False
+    _signes_apres = sum(_reparee.count(_p) for _p in _MOJIBAKE_PAIRES)
+    if _signes_apres < _signes:
+        return _reparee, True
+    return txt, False
+
+
+def _page_livret_valide(txt):
+    """La page du livret peut-elle vivre ? (v7.24.2)
+
+    Trois organes vitaux : ses données (const MYSTERES), sa fin
+    (</html>) et son pré-réglage incorporé (le script du livret lit
+    __PREGEL_LIVRET__ — une page d'avant v7.24.1 l'ignorerait et resterait
+    en accueil autonome dans l'incrustation). Un fichier versé amputé
+    (transfert tronqué) ou trop vieux rend False : l'appelant laisse le
+    livre intérieur prendre le relais — jamais de coquillage vide."""
+    return ("const MYSTERES" in txt
+            and "</html>" in txt
+            and "__PREGEL_LIVRET__" in txt)
+
+
+def _chemin_livret_hors_ligne():
+    """Le chemin du livret sur le disque (v7.24.1).
+
+    Trois portes, la première qui s'ouvre gagne :
+      1. à côté du script principal (app.py) — le dépôt de l'hébergeur
+         (racine) comme le kit lancé dans son dossier ;
+      2. depuis le dossier courant ;
+      3. à côté de CE fichier (views/…) — le paquet.
+    Rend None si aucune porte ne s'ouvre : le livre intérieur prend alors
+    le relais — jamais de page vide, jamais de boucle."""
+    _candidats = []
+    try:
+        _principal = sys.modules.get("__main__")
+        _fichier = getattr(_principal, "__file__", None)
+        if _fichier:
+            _candidats.append(os.path.join(
+                os.path.dirname(os.path.abspath(_fichier)),
+                "static", "livret_dizaine.html"))
+    except Exception:
+        pass
+    _candidats.append(os.path.join(
+        os.getcwd(), "static", "livret_dizaine.html"))
+    try:
+        _candidats.append(os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            "static", "livret_dizaine.html"))
+    except Exception:
+        pass
+    for _chemin in _candidats:
+        try:
+            if os.path.isfile(_chemin):
+                return _chemin
+        except Exception:
+            pass
+    return None
+
+
+def _livret_html_embarque(num, matloc=None, jrnais=None, chaine=None):
+    """La page du livret, lue sur le disque, réparée et pré-réglée (v7.24.2).
+
+    Le pré-réglage (numéro de méditation, mode embarqué, matloc du membre
+    ou jrnais du visiteur) est déposé dans window.__PREGEL_LIVRET__, juste
+    après <body> : la page du livret le lit AVANT son propre script —
+    l'adresse n'a plus rien à porter. Rend None si la page manque au
+    disque OU si elle reste blessée après réparation (versement amputé,
+    page trop vieille) : le livre intérieur prend alors le relais —
+    jamais de coquillage vide à l'écran.
+    v7.25.3 — `chaine` porte les lignes vivantes de la chaîne de prière
+    (_ligne_chaine, principale + surplus) : déposées elles aussi dans le
+    pré-réglage (JSON ASCII pur), elles remplacent dans le livret la
+    dernière intention statique de chaque mystère — la ligne « Intention
+    du prochain dans la chaine de prière » devient liée à la ⛓️ Chaîne de
+    la dernière séance / 🙏 Vos intentions à une équipe / 📌 Suivi et
+    Agenda, comme le demande la maison. None (pocket hors ligne) laisse
+    la ligne statique : personne n'invente une intention sans la base."""
+    _chemin = _chemin_livret_hors_ligne()
+    if not _chemin:
+        return None
+    try:
+        with open(_chemin, "r", encoding="utf-8") as _f:
+            _src = _f.read()
+    except Exception:
+        return None
+    # v7.24.2 — LA RÉPARATION AVANT TOUT : si le versement chez l'hébergeur
+    # a double-encodé la page (« DiocÃ¨se », « carrÃ©s » → SyntaxError JS),
+    # elle est rebouchée ICI, à la lecture — le livre s'affiche propre même
+    # si le fichier blessé dort toujours chez l'hébergeur.
+    _src, _reparee = _reparer_double_encodage(_src)
+    if _reparee:
+        try:
+            logger.info("livret_dizaine.html : double-encodage réparé "
+                        "à la lecture (%s)", _chemin)
+        except Exception:
+            pass
+    # v7.24.2 — LE CONTRÔLE DES ORGANES VITAUX : données présentes, page
+    # entière, pré-réglage compris par la page. Une page blessée au point
+    # de ne pas vivre (fichier tronqué, page trop vieille) n'est PAS
+    # incrustée : None → le livre intérieur prend le relais.
+    if not _page_livret_valide(_src):
+        try:
+            logger.warning("livret_dizaine.html : page impropre à "
+                           "l'incrustation (%s) — livre intérieur",
+                           _chemin)
+        except Exception:
+            pass
+        return None
+    _pregel = {"num": int(num), "embarque": 1}
+    if matloc:
+        _pregel["matloc"] = str(matloc)
+    elif jrnais:
+        try:
+            _pregel["jrnais"] = int(jrnais)
+        except (TypeError, ValueError):
+            pass
+    if chaine:
+        # v7.25.3 — LES LIGNES VIVANTES DE LA CHAÎNE (l'observation 02) :
+        # la dernière intention de chaque mystère reçoit la ligne tirée
+        # dans la réserve — la même que la page du Rosaire affiche. JSON
+        # ASCII pur (\u00e9…) : aucun accent dans le code injecté — la
+        # leçon du 9 décembre tient toujours.
+        try:
+            _pregel["chaine"] = json.dumps(
+                [str(_l).strip() for _l in str(chaine).split("\n")
+                 if str(_l).strip()],
+                ensure_ascii=True)
+        except Exception:
+            pass
+    _injection = ('<script>window.__PREGEL_LIVRET__ = '
+                  + json.dumps(_pregel, ensure_ascii=True) + ';</script>')
+    if re.search(r"<body[^>]*>", _src):
+        # Le remplacement passe par une fonction : aucune interprétation
+        # des barres obliques du pré-réglage (matloc quelconque).
+        _src = re.sub(r"<body([^>]*)>",
+                      lambda _m: _m.group(0) + _injection, _src, count=1)
+    else:
+        _src = _injection + _src
+    return _src
+
+
+def _livret_iframe(_html):
+    """Incruste la page du livret dans celle du fil (v7.24.1).
+
+    st.iframe (Streamlit 1.66+) pose une iframe de même origine dont le
+    cadre se taille au contenu (height="content") — JavaScript et accès
+    à la page exprès promis par l'API : le livret tourne son moteur, se
+    taille son cadre et pose son pont. Rend True quand le rendu est
+    parti ; False sinon (l'appelant prend le repli vétuste)."""
+    _st_iframe = getattr(st, "iframe", None)
+    if _st_iframe is None:
+        return False
+    try:
+        _st_iframe(_html, height="content",
+                   alt="Le livret de la dizaine")
+        return True
+    except Exception:
+        return False
+
+
 def _render_dizaine_du_jour(numero_meditation=None, est_membre=False, matloc=None,
                             nom_membre=None, equipe_id=None, paroisse_id=None):
     """La dizaine du jour — UNIQUEMENT sur l'Accueil. Livre = page autonome."""
@@ -3601,6 +4045,9 @@ def _render_dizaine_du_jour(numero_meditation=None, est_membre=False, matloc=Non
     if (not st.session_state.get("diz_ouvert")
             and (_eng_session or _lire_cookie_pdr("pdr_engagement") == _jour_eng
                  or carte_deja_vue(_cle_lecteur, "dizaine_engagement"))):
+        # v7.24.0 — le focus ne laisse pas une page vide derrière lui : la
+        # carte refermée renvoie le fidèle à son fil de l'actualité.
+        st.session_state.pop("diz_focus", None)
         return
 
     st.markdown("---")
@@ -3625,6 +4072,22 @@ def _render_dizaine_du_jour(numero_meditation=None, est_membre=False, matloc=Non
                 st.session_state["diz_ouvert"] = False
                 return
             num = jrnais - 20 if jrnais > 20 else jrnais
+        elif "diz_jrnais" in st.session_state:
+            # v7.25.0 — LA PAGE QUI SUIT LA VALIDATION (la suggestion 01
+            # renouvelée) : le badge « 🕯️ Un jour, une dizaine » et sa
+            # saisie ne reviennent PLUS une fois le jour connu — la page
+            # porte l'entête, le pack « 📿 Ta dizaine du jour », le bouton
+            # « ← Retour au fil de l'actualité » et le pied de page, rien
+            # d'autre. Le fil du lendemain (nouvelle session) retrouve la
+            # saisie ; le jour connu parle assez tout seul.
+            jrnais = st.session_state["diz_jrnais"]
+            # v7.12.0 — le jour de naissance dévoilé alimente l'abonnement
+            # push de CE téléphone (chaque rendu le confirme, idempotent).
+            try:
+                push_abonnement_note_jrnais(_cle_lecteur_pdr(), jrnais)
+            except Exception:
+                pass
+            num = jrnais - 20 if jrnais > 20 else jrnais
         else:
             st.markdown('<div style="background:linear-gradient(135deg,#1A237E 0%,#283593 100%);'
                         ' padding:16px; border-radius:15px; text-align:center; margin:0 10px 6px 10px;'
@@ -3647,6 +4110,13 @@ def _render_dizaine_du_jour(numero_meditation=None, est_membre=False, matloc=Non
                     if saisie is not None and 1 <= int(saisie) <= 31:
                         st.session_state["diz_jrnais"] = int(saisie)
                         st.session_state.pop("diz_erreur", None)
+                        # v7.24.0 — LA PAGE RESSERRÉE (la suggestion 01 de la
+                        # maison) : la validation dépose le fidèle devant SON
+                        # registre — l'entête, le pack « 📿 Ta dizaine du
+                        # jour », le pied de page. Rien d'autre. Le fil de
+                        # l'actualité l'attend derrière « ← Retour au fil ».
+                        st.session_state["diz_focus"] = True
+                        st.rerun()
                     else:
                         st.session_state["diz_erreur"] = "Entrez d'abord votre jour de naissance (chiffre entre 1 et 31)."
             if st.session_state.get("diz_erreur"):
@@ -3714,6 +4184,11 @@ def _render_dizaine_du_jour(numero_meditation=None, est_membre=False, matloc=Non
         if st.button("📿 Égrener la dizaine", key="diz_commencer", width="stretch", type="primary"):
             st.session_state["diz_ouvert"] = True
             st.session_state["diz_page"] = 0
+            # v7.24.0 — LE LIVRET HORS-LIGNE VIT ICI (la suggestion 02 de la
+            # maison) : le clic « Égrener » ouvre le livret embarqué — la
+            # page autonome qui prie sans la base lointaine — dans le même
+            # onglet, entre l'entête et le pied de page.
+            st.session_state["diz_livret"] = True
             st.session_state.pop("flt_ouvert", None)  # v7.8 : un seul livre ouvert à la fois
             st.rerun()
         # v7.9.4 — AU RETOUR DE LA MÉDITATION : « J'ai honoré mon engagement
@@ -3742,10 +4217,66 @@ def _render_dizaine_du_jour(numero_meditation=None, est_membre=False, matloc=Non
                              key="diz_engagement", width="stretch"):
                     st.session_state[_cle_eng] = True
                     marquer_carte_vue(_cle_lecteur, "dizaine_engagement")
+                    # v7.24.0 — l'engagement honoré referme le focus avec la
+                    # carte : le fil de l'actualité revient aussitôt.
+                    st.session_state.pop("diz_focus", None)
                     st.rerun()
+        # v7.24.0 — « ← Retour au fil de l'actualité » (la suggestion 01) :
+        # la page resserrée se referme et le fil retrouve tout son monde.
+        if st.session_state.get("diz_focus"):
+            if st.button("← Retour au fil de l'actualité", key="diz_retour_fil",
+                         width="stretch"):
+                st.session_state.pop("diz_focus", None)
+                st.rerun()
         return
 
-    # ---------- LE LIVRE ----------
+    # ---------- LE LIVRET HORS-LIGNE EMBARQUÉ (v7.24.1, suggestion 02) ----------
+    # La demande de la maison : « ce qui se passe après le clic sur
+    # 📿 Ta dizaine du jour » — la page qui s'affiche se présente ainsi :
+    # l'entête, le livret hors-ligne et le pied de page, DANS LE MÊME
+    # ONGLET du fil de l'actualité.
+    # v7.24.1 — L'INCRUSTATION : chez l'hébergeur, le sas du nuage retenait
+    # l'adresse /app/static/livret_dizaine.html (redirection vers sa page
+    # de connexion — les « boucles indéfinies » observées le 9 décembre).
+    # Le livret ne demande PLUS son adresse : l'application lit SA page
+    # (static/livret_dizaine.html) sur son propre disque, dépose le
+    # pré-réglage dans window.__PREGEL_LIVRET__ et l'incruste dans la page
+    # même du fil (st.iframe, même origine, cadre taillé au contenu). La
+    # mémoire du téléphone (localStorage) et le pont (?pont_jours=…)
+    # restent au même endroit ; le livre intérieur prend le relais si la
+    # page manque au disque — jamais de cadre qui tourne dans le vide.
+    if st.session_state.get("diz_livret"):
+        _html = _livret_html_embarque(
+            num,
+            matloc=(matloc if est_membre else None),
+            jrnais=(st.session_state.get("diz_jrnais") if not est_membre else None),
+            chaine=_chaine)
+        if _html:
+            if not _livret_iframe(_html):
+                _comp_html(_html, height=1200)
+            # v7.25.0 — LA PAGE DU LIVRET (la suggestion 02 renouvelée) :
+            # l'entête du site, le livret, le pied de page — ni badge,
+            # ni « 📿 Égrener la dizaine » (le livret ouvre directement ses
+            # pages, sa couverture se tait en embarqué), ni « ✖ Fermer le
+            # livre » (retiré dès l'affichage, demandé par la maison).
+            # v7.25.2 — LA PAGE SANS AUCUNE PORTE (la demande de la maison) :
+            # « ← Retour au fil de l'actualité » quitte la page du livret —
+            # « l'idée est d'accentuer la concentration du priant et de ne
+            # pas tenter le Diable ». L'entête, le livret, le pied de page,
+            # rien d'autre : pendant la méditation, plus rien ne ramène au
+            # fil. Le fil de l'actualité attend derrière le geste de retour
+            # du navigateur — ou derrière un rafraîchissement de la page,
+            # qui repart alors propre, le livre refermé.
+            return
+        # v7.24.1 — la page du livret manque au disque (versement incomplet
+        # chez l'hébergeur) : le livre intérieur prend le relais, la page
+        # ne reste jamais vide et rien ne tourne dans le vide.
+        st.session_state.pop("diz_livret", None)
+        st.caption("📴 La page du livret est introuvable chez l'hébergeur — "
+                   "le livre intérieur prend le relais.")
+
+    # ---------- LE LIVRE (l'ancien, gardé en secours — une session ouverte
+    # avant la mise à jour finit sa lecture sans surprise) ----------
     pages = []
     for m in mysteres_jour:
         if m["id"] == 1:
@@ -4041,9 +4572,19 @@ def _render_coin_affiche(pid=None):
                 f'<p style="margin:0; color:#9fa6d8; font-size:0.9rem;">{date_txt} - {html.escape(prochain[2] or "Lieu à définir")}</p>'
                 f'</div></div>', unsafe_allow_html=True)
 
-# 📿 Rentrée pastorale : le dépliant s'affiche DÉPLIÉ. Repassez à False
-# (et redémarrez l'application) quand la période de présentation sera finie.
-DEPLIANT_OUVERT = True
+# ====================================================================
+# v7.26.1 — LE DÉPLIANT REPREND SA PLACE DANS LE FIL (la demande :
+# « retirer le tutoriel anciennement mis sur l'espace ») : le corps du
+# dépliant « 📿 Découvrez les Équipes du Rosaire ! » (bandeau, sections,
+# carte « rejoindre une équipe ») redevient le dépliant pliable d'antan,
+# affiché dans le fil de l'actualité du public.
+# ====================================================================
+# 📿 v7.26.2 — la période de présentation (la rentrée pastorale) est finie :
+# le dépliant se présente PLIÉ À L'ARRIVÉE — l'Accueil redevient court et la
+# rubrique « 🙏 Vos intentions à une équipe » reprend sa place à l'œil.
+# Repassez à True pour une nouvelle campagne de présentation (dépliant
+# déplié à l'arrivée), puis à False une fois la campagne passée.
+DEPLIANT_OUVERT = False
 def _depliant_mouvement(paroisse_id=None):
     """📿 Dépliant « vivant » du Mouvement — Espace COMMUNAUTAIRE uniquement.
     Toutes les images se configurent dans le bloc PHOTOS ci-dessous."""
@@ -4196,15 +4737,6 @@ def _depliant_mouvement(paroisse_id=None):
     except Exception:
         pass
 
-#     st.markdown(
-#         '<details class="depliant-eq76" style="background:#121a45 !important; border:1px solid #FFD700; '
-#         'border-radius:15px; margin:12px 10px; overflow:hidden;">'
-#         '<summary style="cursor:pointer; padding:12px 14px; background:linear-gradient(135deg,#1A237E,#4527a0); text-align:center;">'
-#         '<div class="dpl-titre-g" style="font-size:clamp(0.95rem, 4.3vw, 1.25rem); '
-#         'white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">'
-#         '📿 Découvrez les Équipes du Rosaire !</div>'
-#         '<div style="color:#e8eaf6 !important; font-size:clamp(0.7rem, 3vw, 0.82rem); font-weight:normal; margin-top:2px;">'
-#         'cliquez pour déplier ▾</div></summary>' + _corps + '</details>', unsafe_allow_html=True)
 
 def _render_actualites(pid=None):
     """📰 Actualités (publications « actualite » du Service Communication :
@@ -4405,6 +4937,17 @@ def _carte_rappels_dizaine(est_membre=False, matloc=None, ouvert=False):
         st.caption("La chaîne fait sa ronde 4 fois par jour : **06h00 · "
                    "12h00 · 18h00 · 21h00**. Choisis comment ton téléphone "
                    "te réveille — les deux canaux peuvent vivre ensemble.")
+        # v7.26.4 — LA CHAÎNE EN DIRECT : l'état vivant des rondes, lu en
+        # base (la dernière servie aujourd'hui, les rappels partis, la
+        # prochaine à venir) — le fidèle voit que la chaîne respire, il ne
+        # devine plus dans le noir. Jamais d'exception vers la carte.
+        try:
+            from services import rondes_etat_texte as _etat_chaine
+            _etat_ch = (_etat_chaine() or "").strip()
+        except Exception:
+            _etat_ch = ""
+        if _etat_ch:
+            st.caption(_etat_ch)
         _c1, _c2 = st.columns(2)
         with _c1:
             st.markdown("**📅 Le rendez-vous du calendrier**")
@@ -4529,9 +5072,13 @@ async function activer_push_ro(){
                            "c\u2019est tout. Le rappel partira tout seul aux "
                            "4 rondes tant que ta dizaine attend.")
             else:
-                st.caption("✈️ Le rappel Telegram arrive dans un instant — "
-                           "reviens un peu plus tard, ou garde le "
-                           "rendez-vous du calendrier : il fait déjà le "
+                # v7.26.4 — LA VÉRITÉ SUR TELEGRAM : tant que le token du
+                # bot n'est pas branché sur la maison (st.secrets), la carte
+                # le dit honnêtement au lieu d'envoyer attendre un rappel
+                # qui ne peut pas partir.
+                st.caption("✈️ Le rappel Telegram n'est pas encore branché "
+                           "sur cette maison — le rendez-vous du calendrier "
+                           "et la notification de l'appli font déjà le "
                            "travail.")
         else:
             st.caption("✈️ Le rappel Telegram est offert aux membres de la "
@@ -4606,7 +5153,7 @@ def _alerte_feuillet_fil(lien_theme=None):
         # fa/fm pointent la publication annoncée, quel que soit le mois lu.
         _lien = ('<a href="' + lien_theme + "&flt=1&fa=" + str(pub[0])
                  + "&fm=" + str(pub[1])
-                 + '" target="_self" style="display:inline-block; background:#4527a0; '
+                 + '" class="eqr-self" target="_self" style="display:inline-block; background:#4527a0; '
                  'color:#ffffff; padding:10px 24px; border-radius:30px; font-weight:bold; '
                  'text-decoration:none; margin-top:6px;">📖 Ouvrir le livret du feuillet</a>')
     # v7.8.10 — la couverture du livret ACCOMPAGNE l'alerte : carte visuelle
@@ -4632,7 +5179,9 @@ def _render_page_galerie(sub):
       • « Souvenirs » — les photos de notre marche ensemble (pèlerinages,
         prières mensuelles, moments d'équipe) ;
       • « Témoignages » — les grâces reçues, racontées par ceux qui les vivent.
-    Le diocèse publie et retire (menu « 🖼️ Galerie + » du portail gestionnaire) ;
+    v7.27.0 — LA CHAÎNE VRAIE : le Service Communication pose (onglet
+    « 🖼️ Galerie + » de son canal, avant « 🎵 Musique »), le diocèse valide
+    au SAS et retire (« 📋 Contenu existant » du portail gestionnaire) ;
     ici la communauté lit. 🤫 Le principe « être une tombe » des intentions
     n'est pas touché : un témoignage n'entre ici qu'avec l'accord de celui
     qui le vit."""
@@ -4736,18 +5285,78 @@ def _render_intentions_equipes(pid=None, equipe_membre_id=None, auteur_nom=None)
     d'actualité et se place JUSTE AVANT « 🕯️ Un jour, une dizaine » ; sa
     bannière reprend EXACTEMENT le langage visuel de cette dernière
     (dégradé #1A237E→#283593, liseré or 2 px, mêmes marges) pour un Accueil
-    homogène."""
-    if not pid:
-        return
+    homogène.
+    v7.26.3 — LA RUBRIQUE NE S'EFFACE PLUS (le mot de la maison : « Vos
+    intentions à une équipe n'est toujours pas disponible », capture à
+    l'appui) : jusqu'ici, un visiteur arrivé au niveau DIOCÈSE (sans QR de
+    paroisse — ni ?p=, ni paroisse_origine) voyait la carte se taire en
+    silence (`if not pid: return`) — la rubrique semblait « disparue » bien
+    qu'elle fût dans le code. Désormais :
+    ① paroisse du contexte d'abord (entrée par QR paroissial : ses équipes
+       à elle, sans étiquette) ;
+    ② sinon — ou si cette paroisse n'a encore aucune équipe — TOUTES les
+       équipes du diocèse sont proposées, CHACUNE ÉTIQUETÉE DE SA PAROISSE
+       (« Équipe Jean-Paul II — Saint-Joseph ») : l'intention part toujours
+       chez l'équipe choisie, son responsable la reçoit dans « 📌 Suivi et
+       Agenda → 🙏 », et la Zone du jour de SA paroisse la recueille (le
+       sas paroissial lit l'équipe, jamais le lieu du visiteur) ;
+    ③ si la base ne compte AUCUNE équipe du tout, la carte reste à l'œil
+       avec sa bannière et un mot d'attente — elle ne s'efface plus jamais
+       en silence."""
     _assurer_table_intentions()
-    try:
-        equipes = c.execute("""SELECT id, nom_equipe, paroisse_id FROM equipes
-                               WHERE paroisse_id=? ORDER BY nom_equipe""",
-                            (pid,)).fetchall()
-    except Exception:
-        equipes = []
+    _eq_paroisse = []
+    if pid:
+        try:
+            _eq_paroisse = c.execute("""SELECT e.id, e.nom_equipe, e.paroisse_id, p.nom
+                                        FROM equipes e LEFT JOIN paroisses p
+                                          ON e.paroisse_id = p.id
+                                        WHERE e.paroisse_id=? ORDER BY e.nom_equipe""",
+                                     (pid,)).fetchall()
+        except Exception:
+            _eq_paroisse = []
+    equipes = _eq_paroisse
+    _liste_diocese = False  # True = la liste porte sur TOUT le diocèse
     if not equipes:
+        try:
+            equipes = c.execute("""SELECT e.id, e.nom_equipe, e.paroisse_id, p.nom
+                                   FROM equipes e LEFT JOIN paroisses p
+                                     ON e.paroisse_id = p.id
+                                   ORDER BY p.nom, e.nom_equipe""").fetchall()
+            _liste_diocese = bool(equipes)
+        except Exception:
+            equipes = []
+    if not equipes:
+        # v7.26.3 — AUCUNE équipe dans toute la base : la carte reste
+        # visible (la bannière d'or + le mot d'attente), fidèle à sa place
+        # entre le dépliant et « 🕯️ Un jour, une dizaine ».
+        st.markdown(
+            '<div id="int-bann-carte" style="background:linear-gradient(135deg,#1A237E 0%,#283593 100%);'
+            ' border:2px solid #FFD700; border-radius:15px; padding:16px;'
+            ' text-align:center; margin:12px 10px;">'
+            '<div class="dpl-titre-g" style="color:#FFD000 !important;'
+            ' font-family:Georgia,serif !important; font-weight:bold !important;'
+            ' font-size:clamp(1.05rem, 4.5vw, 1.25rem);">'
+            '🙏 Vos intentions à une équipe</div>'
+            '<div style="color:#ffffff; font-size:clamp(0.85rem, 3.6vw, 1rem);'
+            ' margin-top:6px; line-height:1.6;">'
+            'Confie à Notre Dame du Rosaire ton intention de prière<br>'
+            'par le canal d’une équipe</div>'
+            '<div style="display:inline-block; margin-top:9px; background:rgba(255,215,0,0.14);'
+            ' border:1px dashed #FFD700; border-radius:20px; padding:6px 16px; max-width:94%;'
+            ' color:#FFD000; font-size:0.78rem; line-height:1.65;">🕊️ Aucune équipe n’est '
+            'encore ouverte aux intentions — revenez bientôt, la chaîne de prière vous attend.</div></div>',
+            unsafe_allow_html=True)
         return
+    # v7.26.3 — l'ÉTIQUETTE PAROISSIALE : hors contexte paroissial, chaque
+    # équipe porte le nom de sa paroisse (le visiteur du diocèse choisit
+    # en connaissance de cause) ; dans le contexte d'une paroisse, le nom
+    # seul suffit — toutes viennent de la même maison.
+    def _etiquette_equipe(_i):
+        _e = equipes[_i]
+        _pnom = str(_e[3]).strip() if len(_e) > 3 and _e[3] else ""
+        if _liste_diocese and _pnom:
+            return f"{_e[1]} — {_pnom}"
+        return str(_e[1])
     # ── CSS du CADRE DORÉ (v7.8.15) : le container bordé (st.container
     # border=True) reçoit la classe .int-cadre-or par un mini-script (même
     # mécanisme que injecter_icone_pwa) — le CSS ne touche donc QUE ce cadre :
@@ -4848,12 +5457,14 @@ def _render_intentions_equipes(pid=None, equipe_membre_id=None, auteur_nom=None)
                 st.session_state.pop("int_eq_choix", None)  # index obsolète
                 _idx_choisi = _idx_def
             _titre_ex = "👥 Choix de l’équipe"
+            # v7.26.3 — le titre porte l'étiquette complète (nom + paroisse
+            # hors contexte paroissial) : le fidèle relit son choix d'un œil.
             if "int_eq_choix" in st.session_state:
-                _titre_ex += " — " + str(equipes[_idx_choisi][1])
+                _titre_ex += " — " + _etiquette_equipe(_idx_choisi)
             with st.expander(_titre_ex):
                 st.radio("À quelle équipe confier votre intention ?",
                          list(range(len(equipes))), index=_idx_choisi,
-                         format_func=lambda i: equipes[i][1],
+                         format_func=_etiquette_equipe,
                          key="int_eq_choix", label_visibility="collapsed")
             # ── v7.9.0 — CTA « à vous de prier » : après un envoi réussi, le
             # fidèle est invité à égrener SA dizaine immédiatement (la chaîne de
@@ -4887,7 +5498,7 @@ def _render_intentions_equipes(pid=None, equipe_membre_id=None, auteur_nom=None)
                         ' line-height:1.6;">Ton intention y est relue, ta « 📿 Mémoire de'
                         ' mes dizaines » y tiendra ta fidélité, et le livret du jour y'
                         ' t’attend — ouvert pour toi pendant <b>21 jours</b>.</div>'
-                        '<a href="' + _lien_vis + '" target="_self"'
+                        '<a class="eqr-self" href="' + _lien_vis + '" target="_self"'
                         ' style="display:inline-block; background:#1A237E; color:#ffffff'
                         ' !important; padding:10px 24px; border-radius:30px;'
                         ' border:1px solid #FFD700; font-weight:bold;'
@@ -5057,7 +5668,9 @@ def _render_intentions_equipes(pid=None, equipe_membre_id=None, auteur_nom=None)
                                 st.session_state["vis_cle_nouvelle"] = _cle_vis
                             st.session_state["int_derniere"] = int(_jour)
                             st.session_state["flash_success"] = (
-                                "🙏 Votre intention a été confiée à " + str(_eq[1])
+                                # v7.26.3 — l'étiquette complète (nom + paroisse
+                                # hors contexte paroissial) dans le message.
+                                "🙏 Votre intention a été confiée à " + _etiquette_equipe(_i)
                                 + ". Elle arrive directement au responsable — elle sera portée "
                                 "en prière, en toute confidentialité. 📿 À vous maintenant : "
                                 "égrenez une dizaine et porter en prière votre prochain — c’est LA "
@@ -5197,7 +5810,8 @@ def _carte_cotisation_membre(membre):
     _reglages = cotis_parametres_lire()
     try:
         _recu = c.execute("""SELECT numero_recu, montant, type_abonnement,
-                                    date_paiement, mode_paiement, origine, enregistre_par
+                                    date_paiement, mode_paiement, origine, enregistre_par,
+                                    montant_attendu
                              FROM abonnements
                              WHERE membre_id=? AND annee_debut=? AND statut='paye'""",
                           (_mid, _annee)).fetchone()
@@ -5225,7 +5839,8 @@ def _carte_cotisation_membre(membre):
         if not _recu[0]:
             cotis_recu_numero_attribuer(_mid, _annee)
             _recu = c.execute("""SELECT numero_recu, montant, type_abonnement,
-                                        date_paiement, mode_paiement, origine, enregistre_par
+                                        date_paiement, mode_paiement, origine, enregistre_par,
+                                        montant_attendu
                                  FROM abonnements
                                  WHERE membre_id=? AND annee_debut=? AND statut='paye'""",
                               (_mid, _annee)).fetchone() or _recu
@@ -5238,26 +5853,49 @@ def _carte_cotisation_membre(membre):
         _d_aff = _d_p.strftime("%d/%m/%Y") if _d_p else (_recu[3] or "")
         _ligne_recu = (f'🧾 Reçu n° <b>{_recu[0]}</b>' if _recu[0]
                        else '🧾 Reçu n° en cours d\'attribution — repasse dans un instant')
+        # v7.21.6 — LE VERSEMENT PARTIEL SE DIT SUR LA CARTE : le membre voit
+        # ce qu'il a versé, ce qui reste — et le reçu porte la même vérité.
+        _att_carte = (_recu[7] if len(_recu) > 7 else None)
+        _vers_carte = int(_recu[1] or 0)
+        _partiel_carte = (_att_carte is not None
+                          and _vers_carte < int(_att_carte))
         _recu_pdf = (recu_cotisation_pdf(
             {"numero_recu": _recu[0], "montant": _recu[1],
              "type_abonnement": _recu[2], "date_paiement": _recu[3],
              "annee_debut": _annee, "mode_paiement": _recu[4],
              "nom": membre[1], "prenom": membre[2], "matloc": membre[3],
              "equipe": membre[8], "paroisse": membre[9],
-             "enregistre_par": _recu[6], "origine": _recu[5]},
+             "enregistre_par": _recu[6], "origine": _recu[5],
+             "montant_attendu": _att_carte},
             porteur=_reglages.get("cotis_porteur"),
             echeance_iso=str(_reglages.get(_ech_cle)))
             if _recu[0] else None)
-        st.markdown(
-            '<div style="background:linear-gradient(135deg,#e8f5e9 0%,#c8e6c9 100%);'
-            ' border:1.5px solid #66bb6a; border-radius:15px; padding:16px;'
-            ' margin:10px;">'
-            f'<div style="color:#1b5e20; font-size:1.08rem; font-weight:bold;">✅ {_nature} — à jour</div>'
-            '<div style="color:#2e7d32; font-size:0.9rem; margin-top:6px; line-height:1.65;">'
-            f'{_nature} · année pastorale {get_periode_pastorale()[0]}/{get_periode_pastorale()[0] + 1}'
-            f' · {_mont_txt} FCFA · payée le {_d_aff}<br>'
-            f'{_ligne_recu}</div>'
-            '</div>', unsafe_allow_html=True)
+        if _partiel_carte:
+            _reste_carte = int(_att_carte) - _vers_carte
+            _att_txt = f"{int(_att_carte):,}".replace(",", " ")
+            _reste_txt = f"{_reste_carte:,}".replace(",", " ")
+            st.markdown(
+                '<div style="background:linear-gradient(135deg,#fff8e1 0%,#ffe0b2 100%);'
+                ' border:1.5px solid #ffb300; border-radius:15px; padding:16px;'
+                ' margin:10px;">'
+                f'<div style="color:#e65100; font-size:1.08rem; font-weight:bold;">🟡 {_nature} — versement partiel</div>'
+                '<div style="color:#bf360c; font-size:0.9rem; margin-top:6px; line-height:1.65;">'
+                f'Déjà versé : <b>{_mont_txt} FCFA</b> sur {_att_txt} FCFA'
+                f' · reste <b>{_reste_txt} FCFA</b> à régler à ton responsable'
+                f' · dernier versement le {_d_aff}<br>'
+                f'{_ligne_recu}</div>'
+                '</div>', unsafe_allow_html=True)
+        else:
+            st.markdown(
+                '<div style="background:linear-gradient(135deg,#e8f5e9 0%,#c8e6c9 100%);'
+                ' border:1.5px solid #66bb6a; border-radius:15px; padding:16px;'
+                ' margin:10px;">'
+                f'<div style="color:#1b5e20; font-size:1.08rem; font-weight:bold;">✅ {_nature} — à jour</div>'
+                '<div style="color:#2e7d32; font-size:0.9rem; margin-top:6px; line-height:1.65;">'
+                f'{_nature} · année pastorale {get_periode_pastorale()[0]}/{get_periode_pastorale()[0] + 1}'
+                f' · {_mont_txt} FCFA · payée le {_d_aff}<br>'
+                f'{_ligne_recu}</div>'
+                '</div>', unsafe_allow_html=True)
         if _recu_pdf:
             st.download_button("🧾 Mon reçu numéroté (PDF)",
                                data=_recu_pdf,
@@ -5356,24 +5994,34 @@ def _dues_expeditions_membre(_lignes):
     return _dues
 
 
-def _suite_declaration_membre(dest_code, aut_etat):
-    """v7.18.0 — LA SUITE DU BADGE AMBRE du membre, au mot juste selon la
-    destination et l'état de l'autorisation : chez sa maison, le mot
-    d'antan ; au-delà, l'autorisation du responsable direct se dit —
-    attendue (« ⏳ »), accordée (« ✋ »), ou d'antan sans état."""
+def _suite_declaration_membre(dest_code, aut_etat, aut2_etat=None):
+    """v7.18.0 → v7.19.0 — LA SUITE DU BADGE AMBRE du membre, au mot juste
+    selon la destination et l'état de la CHAÎNE d'autorisation : chez sa
+    maison, le mot d'antan ; au-delà, les autorisations se disent dans
+    leur ordre — l'équipe d'abord (« ⏳ »), puis le responsable paroissial
+    (vers le diocèse, la porte armée « ⏳ »), puis l'accord complet (« ✋ »),
+    ou d'antan sans état."""
     _d = str(dest_code or "").strip().lower()
     _a = str(aut_etat or "").strip().lower()
-    if _d in ("paroisse", "diocese"):
-        _caisse = ("la caisse de la paroisse" if _d == "paroisse"
-                   else "la caisse du diocèse")
+    _a2 = str(aut2_etat or "").strip().lower()
+    if _d == "paroisse":
         if _a == "attente":
-            _qui = ("ta responsable d'équipe" if _d == "paroisse"
-                    else "le responsable de ta paroisse")
-            return (f" — ⏳ l'autorisation de {_qui} attend : "
-                    f"{_caisse} confirmera après son ✋")
+            return (" — ⏳ l'autorisation de ta responsable d'équipe attend : "
+                    "la caisse de la paroisse confirmera après son ✋")
         if _a == "accordee":
-            return f" — ✋ autorisée : {_caisse} confirmera"
-        return f" — {_caisse} confirme"
+            return " — ✋ autorisée : la caisse de la paroisse confirmera"
+        return " — la caisse de la paroisse confirme"
+    if _d == "diocese":
+        if _a == "attente":
+            return (" — ⏳ l'autorisation de ta responsable d'équipe attend : "
+                    "le responsable de ta paroisse puis la caisse du "
+                    "diocèse suivront après")
+        if _a == "accordee" and _a2 == "attente":
+            return (" — ⏳ l'autorisation du responsable de ta paroisse "
+                    "attend : la caisse du diocèse confirmera après son ✋")
+        if _a == "accordee":
+            return " — ✋ autorisée : la caisse du diocèse confirmera"
+        return " — la caisse du diocèse confirme"
     return " — ta responsable d'équipe confirme"
 
 
@@ -5404,7 +6052,10 @@ def _etat_cotisations_membre(membre, _du=None):
     La ligne en attente garde son vert « ⏳ à régler » ; le « Total dû à
     ce jour » garde ses trois dettes (mensuelle écoulée, abonnement,
     autres catégories vivantes). Pas de reçu numéroté ici pour le
-    registre : le reçu reste réservé à l'abonnement annuel."""
+    registre : le reçu reste réservé à l'abonnement annuel.
+    v7.23.0 — LE REGISTRE DIT À QUI IL APPARTIENT : l'identité du membre
+    (nom, MatLoc, équipe, paroisse) campe en tête du registre — la page
+    ne peut plus être confondue avec celle d'un autre."""
     if not membre:
         return
     _mid = membre[0]
@@ -5429,6 +6080,26 @@ def _etat_cotisations_membre(membre, _du=None):
 
     st.caption(f"Année pastorale {_annee} - {_annee + 1} — noté par ta "
                "responsable d'équipe")
+    # v7.23.0 — LE REGISTRE DIT À QUI IL APPARTIENT (l'observation 01 de
+    # la maison) : aucun élément ne distinguait le registre d'un membre
+    # d'un autre. L'identité campe en tête — nom, MatLoc, équipe,
+    # paroisse — et le « Tout régler » se lit pour ce qu'il est : le
+    # geste de CE membre, jamais celui de l'équipe.
+    _nom_etat = ((membre[1] or "") + " " + (membre[2] or "")).strip() or "Membre"
+    _mat_etat = str(membre[3] or "").strip()
+    _seg_etat = []
+    if membre[8]:
+        _seg_etat.append("👥 Équipe : <b>" + html.escape(str(membre[8])) + "</b>")
+    if membre[9]:
+        _seg_etat.append("🏘️ Paroisse : <b>" + html.escape(str(membre[9])) + "</b>")
+    _seg_txt = (" · " + " · ".join(_seg_etat)) if _seg_etat else ""
+    st.markdown(
+        '<div style="background:linear-gradient(135deg,#ede7f6 0%,#e8eaf6 100%);'
+        ' border:1px solid #b39ddb; border-radius:10px; padding:8px 12px;'
+        ' margin-top:4px; font-size:0.9rem; color:#311b92; line-height:1.6;">'
+        '👤 <b>' + html.escape(_nom_etat) + '</b>'
+        + (f' · 🏷️ MatLoc <code>{html.escape(_mat_etat)}</code>' if _mat_etat else '')
+        + _seg_txt + '</div>', unsafe_allow_html=True)
     if not _etat["lignes"]:
         st.info("🕊️ Rien de noté pour l'instant — ta responsable d'équipe "
                 "ouvrira ton registre dès ta première cotisation (mensuelle, "
@@ -5463,10 +6134,20 @@ def _etat_cotisations_membre(membre, _du=None):
                             + (_ech_c.strftime("%d/%m/%Y") if _ech_c
                                else str(_l[11] or "?")))
             _decl_le = _l[12] if len(_l) > 12 else None
+            # v7.22.0 — LE VERSEMENT PARTIEL SE DIT : ce qui est déjà
+            # confirmé (montant_verse) et ce qui reste, au mot juste.
+            _verse_l = int(_l[17] or 0) if len(_l) > 17 else 0
+            _restant_l = max(0, int(_l[2] or 0) - _verse_l)
+            _seg_partiel = (f" · déjà versé {_fr(_verse_l)} · restant "
+                            f"{_fr(_restant_l)} FCFA"
+                            if (_verse_l > 0 and _restant_l > 0
+                                and not _decl_le) else "")
             if _decl_le:
                 # v7.16.5 — LA DÉCLARATION EST POSÉE (ambre) : le membre a
                 # dit son mode et son « Reçu par » ; la trésorerie confirme
                 # dans « 💰 Versement » — le registre reste à elle.
+                # v7.22.0 — le montant déclaré voyage avec elle (le
+                # versement partiel de la maison).
                 _dh_d = None
                 try:
                     _dh_d = datetime.fromisoformat(str(_decl_le))
@@ -5477,10 +6158,14 @@ def _etat_cotisations_membre(membre, _du=None):
                 _mode_decl = _modes_lbls.get(_l[13] or "", _l[13] or "—")
                 _dest_decl = (cotis_destination_label(_l[14])
                               if (len(_l) > 14 and _l[14]) else None)
+                _decl_mont = (int(_l[18]) if (len(_l) > 18 and _l[18] is not None)
+                              else int(_l[2] or 0))
                 # v7.18.0 — la suite dit l'autorisation au mot juste
+                # v7.19.0 — la chaîne entière (les deux portes) voyage
                 _suite_l = _suite_declaration_membre(
                     _l[14] if len(_l) > 14 else None,
-                    _l[15] if len(_l) > 15 else None)
+                    _l[15] if len(_l) > 15 else None,
+                    _l[16] if len(_l) > 16 else None)
                 st.markdown(
                     "<span style='font-size:0.8rem; color:#8a6d1a;"
                     " background:#fff8e1; border:1px solid #ffe082;"
@@ -5488,7 +6173,9 @@ def _etat_cotisations_membre(membre, _du=None):
                     "inline-block; margin:1px 0;'>🕊️ versé et déclaré le "
                     f"{_d_decl} · {_mode_decl}"
                     + (f" · {_dest_decl}" if _dest_decl else "")
-                    + f"{_seg_prec} · {_fr(_l[2])} FCFA"
+                    + f"{_seg_prec} · {_fr(_decl_mont)} FCFA"
+                    + (f" (sur {_fr(_l[2] or 0)})"
+                       if _decl_mont < int(_l[2] or 0) else "")
                     + _suite_l + "</span>", unsafe_allow_html=True)
                 if st.button("✖ Retirer ma déclaration",
                              key=f"cotis_decl_ret_{_l[0]}",
@@ -5504,6 +6191,7 @@ def _etat_cotisations_membre(membre, _du=None):
                     " border-radius:8px; padding:2px 8px; display:"
                     "inline-block; margin:1px 0;'>⏳ à régler · "
                     f"{_d_txt}{_seg_prec}{_seg_exp} · {_fr(_l[2])} FCFA"
+                    f"{_seg_partiel}"
                     "</span>", unsafe_allow_html=True)
                 if st.button("Régler", key=f"cotis_decl_btn_{_l[0]}",
                              help="Tu as versé ? Déclare-le : ton mode de "
@@ -5551,9 +6239,11 @@ def _etat_cotisations_membre(membre, _du=None):
                 _mois_decl_m = _fr_liste([_mois_lbls_z1.get(_m, str(_m))
                                           for _m in _decl_mens["mois"]])
                 # v7.18.0 — la suite dit l'autorisation au mot juste
+                # v7.19.0 — la chaîne entière (les deux portes) voyage
                 _suite_m = _suite_declaration_membre(
                     _decl_mens.get("declare_dest"),
-                    _decl_mens.get("autorisation_etat"))
+                    _decl_mens.get("autorisation_etat"),
+                    _decl_mens.get("autorisation2_etat"))
                 st.markdown(
                     "<span style='font-size:0.8rem; color:#8a6d1a;"
                     " background:#fff8e1; border:1px solid #ffe082;"
@@ -5642,9 +6332,11 @@ def _etat_cotisations_membre(membre, _du=None):
                     _decl_abo["declare_dest"])
                     if _decl_abo["declare_dest"] else None)
                 # v7.18.0 — la suite dit l'autorisation au mot juste
+                # v7.19.0 — la chaîne entière (les deux portes) voyage
                 _suite_a = _suite_declaration_membre(
                     _decl_abo.get("declare_dest"),
-                    _decl_abo.get("autorisation_etat"))
+                    _decl_abo.get("autorisation_etat"),
+                    _decl_abo.get("autorisation2_etat"))
                 st.markdown(
                     "<span style='font-size:0.8rem; color:#8a6d1a;"
                     " background:#fff8e1; border:1px solid #ffe082;"
@@ -5663,20 +6355,29 @@ def _etat_cotisations_membre(membre, _du=None):
                     cotis_declaration_retirer(_decl_abo["id"])
                     st.rerun()
             else:
+                # v7.22.0 — LE VERSEMENT PARTIEL SE DIT AU CHIP : ce qui est
+                # déjà versé sur l'abonnement (le reçu posé à sa première
+                # confirmation) et le restant, au mot juste.
+                _verse_abo_z1 = int(_du.get("abonnement_verse") or 0)
+                _seg_partiel_abo = (f" · déjà versé {_fr(_verse_abo_z1)}"
+                                    f" · restant {_fr(_du['abonnement'])} FCFA"
+                                    if _verse_abo_z1 > 0 else "")
                 st.markdown(
                     "<span style='font-size:0.8rem; color:#1b5e20;"
                     " background:#e8f5e9; border:1px solid #a5d6a7;"
                     " border-radius:8px; padding:2px 8px; display:"
                     "inline-block; margin:1px 0;'>⏳ à régler · 📅 "
                     f"{_nat_z1} {_annee} - {_annee + 1} · "
-                    f"{_fr(_du['abonnement_attendu'])} FCFA"
+                    f"{_fr(_du['abonnement'])} FCFA"
+                    + _seg_partiel_abo
                     + (f" · échéance le {_ech_z1}" if _ech_z1 else "")
                     + " · chez ta responsable d'équipe (reçu numéroté)"
                     "</span>", unsafe_allow_html=True)
                 if st.button("Régler", key="cotis_declabo_btn",
-                             help="Tu as versé ton abonnement ? Déclare-le : "
-                                  "ton mode de paiement et ton « Reçu par » "
-                                  "partent à ta trésorerie, qui confirme "
+                             help="Tu as versé ton abonnement — en tout ou "
+                                  "en partie ? Déclare-le : ton mode de "
+                                  "paiement et ton « Reçu par » partent à "
+                                  "ta trésorerie, qui confirme "
                                   "dans sa caisse (« 💰 Versement ») — le "
                                   "reçu numéroté naît à sa confirmation."):
                     st.session_state['cotis_decl_cible'] = "abonnement"
@@ -5700,11 +6401,17 @@ def _etat_cotisations_membre(membre, _du=None):
             ' margin-top:6px; text-align:center; color:#4A148C;'
             ' font-weight:bold;">💰 Total dû à ce jour : '
             + _fr(_du_tot) + ' FCFA</div>', unsafe_allow_html=True)
-    if _dues:
+    # v7.26.1 — le bouton campe dès qu'UNE dette existe (lignes, mensuelle
+    # ou abonnement) : le panneau d'en dessous rassemble l'ensemble.
+    if _dues or int(_du["mensuelle"]) > 0 or _abonnement_du:
         if st.button("💰 Tout régler", key="cotis_decl_tous_btn",
                      help="Tu as tout versé d'un coup (espèces, une Wave) ? "
-                          "Déclare-le : ta responsable d'équipe confirme "
-                          "chaque ligne dans sa caisse."):
+                          "Déclare-le — TES lignes à régler, ta mensuelle et "
+                          "ton abonnement s'ouvrent ENSEMBLE dans le panneau "
+                          "(v7.26.1 : le « Tout régler » dit tout). SEULEMENT "
+                          "tes propres dettes : ton geste ne touche jamais le "
+                          "dû d'un autre membre. Ta responsable d'équipe "
+                          "confirme chaque ligne dans sa caisse."):
             st.session_state['cotis_decl_tous'] = True
             st.rerun()
 
@@ -5725,7 +6432,11 @@ def _etat_cotisations_membre(membre, _du=None):
         except Exception:
             pass
     _fresh_abo = False
-    _r_ab72 = (_du.get("abonnement_recu") if _du["abonnement_paye"] else None)
+    # v7.22.0 — LE VERSEMENT PARTIEL RÉCENT SE DIT AUSSI : un versement
+    # d'abonnement confirmé il y a peu apparaît ici même si l'abonnement
+    # n'est pas encore complet — le membre vérifie tranquillement.
+    _r_ab72 = _du.get("abonnement_recu")
+    _r_ab_partiel = False
     if _r_ab72:
         _inst_ab = _r_ab72.get("cree_le") or _r_ab72.get("date") or ""
         try:
@@ -5736,6 +6447,8 @@ def _etat_cotisations_membre(membre, _du=None):
                               >= (date.today() - timedelta(days=3)))
             except Exception:
                 _fresh_abo = False
+        _r_ab_partiel = (not _du["abonnement_paye"]
+                         and int(_du.get("abonnement_verse") or 0) > 0)
     if _fresh or _fresh_abo:
         st.markdown("**✅ Réglés — les dernières 24 heures**")
         for _l in _fresh:
@@ -5758,11 +6471,17 @@ def _etat_cotisations_membre(membre, _du=None):
                             if _r_ab.get("mode") else "")
             _seg_dest_ab = (f" · {cotis_destination_label(_r_ab['destination'])}"
                             if _r_ab.get("destination") else "")
+            # v7.22.0 — le versement partiel se dit : total versé, restant.
+            _seg_partiel_ab = (" · versement partiel — total versé "
+                               f"{_fr(_r_ab['montant'])} FCFA, reste "
+                               f"{_fr(_du.get('abonnement_restant') or 0)} FCFA"
+                               if _r_ab_partiel else "")
             st.markdown(f"<span style='font-size:0.8rem; color:#1b5e20;'>"
                         f"📅 {_d_ab} · {_fr(_r_ab['montant'])} FCFA"
-                        + _seg_mode_ab + _seg_dest_ab
+                        + _seg_mode_ab + _seg_dest_ab + _seg_partiel_ab
                         + (f" · reçu {_r_ab['numero']}" if _r_ab["numero"] else "")
-                        + " ✅</span>", unsafe_allow_html=True)
+                        + (" ✅</span>" if not _r_ab_partiel
+                           else " 🟡</span>"), unsafe_allow_html=True)
         st.caption("🕊️ Ce qui vient d'être confirmé reste trois jours sous les "
                    "yeux, le temps de vérifier tranquillement, puis rejoint "
                    "les archives ci-dessous.")
@@ -5896,6 +6615,103 @@ def _etat_cotisations_membre(membre, _du=None):
                        "l'année en cours.")
 
 
+def _cotis_regles_fil(membre):
+    """v7.23.0 — LA NOTIFICATION DE VALIDATION AU FIL DE L'ACTUALITÉ
+    (l'harmonisation demandée, observation 03) : la validation d'un
+    paiement se voyait dans « 💰 État de mes cotisations » (✅ Réglés —
+    les dernières 24 heures, fenêtre de trois jours), mais le fil lui
+    même ne disait rien de la durée — rien de la validation. ICI, la MÊME
+    notification campe sur le fil, MÊME TITRE, MÊME FENÊTRE : ce qui
+    vient d'être confirmé reste trois jours sous les yeux aux deux
+    endroits, puis se tait. Silencieuse quand il n'y a rien de frais —
+    le fil allégé garde sa paix. Lecture pure : jamais d'écriture."""
+    if not membre:
+        return
+    _mid_f = membre[0]
+    _annee_f = get_periode_pastorale()[0]
+    try:
+        _etat_f = cotis_div_etat(_mid_f, _annee_f)
+        _du_f = cotis_div_total_du(_mid_f, _annee_f)
+    except Exception:
+        return
+    _modes_f = {"especes": "💵 Espèces", "wave": "🌊 Wave",
+                "orange_money": "📱 Orange Money", "mtn_momo": "🟡 MTN MoMo",
+                "autre": "💳 Autre"}
+    _lim_f = datetime.now() - timedelta(hours=72)
+    _frais = []
+    for _l_f in _etat_f["lignes"]:
+        _rg = _l_f[8] if len(_l_f) > 8 else None
+        if not _rg:
+            continue
+        try:
+            if datetime.fromisoformat(str(_rg)) >= _lim_f:
+                _frais.append(_l_f)
+        except Exception:
+            pass
+    _ab_f = None
+    _part_f = False
+    _r_ab_f = _du_f.get("abonnement_recu")
+    if _r_ab_f:
+        _inst_f = _r_ab_f.get("cree_le") or _r_ab_f.get("date") or ""
+        try:
+            _ab_frais = datetime.fromisoformat(str(_inst_f)) >= _lim_f
+        except Exception:
+            try:
+                _ab_frais = (safe_date(str(_inst_f)[:10])
+                             >= (date.today() - timedelta(days=3)))
+            except Exception:
+                _ab_frais = False
+        if _ab_frais:
+            _ab_f = _r_ab_f
+            _part_f = ((not _du_f["abonnement_paye"])
+                       and int(_du_f.get("abonnement_verse") or 0) > 0)
+    if not _frais and not _ab_f:
+        return
+    # v7.23.0 — la bande se rend en UN SEUL bloc HTML (les divs ouverts
+    # dans un appel st.markdown se referment au suivant — la boîte verte
+    # doit porter ses lignes, pas s'ouvrir à vide).
+    _bloc_f = [
+        '<div style="background:linear-gradient(135deg,#e8f5e9 0%,#f1f8e9 100%);'
+        ' border:1px solid #a5d6a7; border-radius:12px; padding:10px 14px;'
+        ' margin:6px 10px;">'
+        '<div style="color:#1b5e20; font-weight:bold; font-size:0.95rem;">'
+        '✅ Réglés — les dernières 24 heures</div>']
+    for _l_f in _frais[:3]:
+        _d_f = safe_date(_l_f[3])
+        _d_txt = _d_f.strftime("%d/%m/%Y") if _d_f else (_l_f[3] or "—")
+        _dest_f = (cotis_destination_label(_l_f[9])
+                   if (len(_l_f) > 9 and _l_f[9]) else None)
+        _seg_d = f" · {_dest_f}" if _dest_f else ""
+        _bloc_f.append(
+            f"<div style='font-size:0.8rem; color:#1b5e20; margin-top:3px;'>"
+            f"{_d_txt} · {_fr_cotis_fil(_l_f[2])} FCFA · "
+            f"{_modes_f.get(_l_f[4] or '', _l_f[4] or '—')}"
+            f"{_seg_d} ✅</div>")
+    if _ab_f:
+        _d_p_f = safe_date(_ab_f["date"])
+        _d_ab = _d_p_f.strftime("%d/%m/%Y") if _d_p_f else (_ab_f["date"] or "—")
+        _seg_ab = (" · versement partiel" if _part_f else "")
+        _num_f = _ab_f.get("numero")
+        _bloc_f.append(
+            f"<div style='font-size:0.8rem; color:#1b5e20; margin-top:3px;'>"
+            f"📅 {_d_ab} · {_fr_cotis_fil(_ab_f['montant'])} FCFA"
+            + _seg_ab
+            + (f" · reçu {_num_f}" if _num_f else "")
+            + (" 🟡</div>" if _part_f else " ✅</div>"))
+    _bloc_f.append(
+        '<div style="font-size:0.75rem; color:#2e7d32; margin-top:6px;">'
+        "🕊️ Ce qui vient d'être confirmé reste trois jours sous les yeux "
+        "— la même fenêtre que dans l'encart cotisations.</div></div>")
+    st.markdown("".join(_bloc_f), unsafe_allow_html=True)
+    if len(_frais) > 3:
+        st.caption(f"🕊️ Et {len(_frais) - 3} autre(s) dans l'encart « 💰 État "
+                   "de mes cotisations ».")
+
+
+def _fr_cotis_fil(_n):
+    return f"{int(_n or 0):,}".replace(",", " ")
+
+
 def _panneau_declaration_membre(membre):
     """v7.16.5 — LE PANNEAU DE LA DÉCLARATION (la Note de la maison,
     point 1 : « un bouton Régler en bout de la ligne affichée », « Tout
@@ -5914,7 +6730,12 @@ def _panneau_declaration_membre(membre):
     cotisations ») : le « Régler » de la mensuelle ouvre le même panneau
     — le membre choisit les mois qu'il règle, son mode, son « Reçu par »
     — et celui de l'abonnement porte le montant attendu (le reçu
-    numéroté naîtra à la confirmation de la trésorerie, pas avant)."""
+    numéroté naîtra à la confirmation de la trésorerie, pas avant).
+    v7.26.1 — LE « TOUT RÉGLER » DIT TOUT : le panneau du « Tout régler »
+    rassemble TOUTES les dettes du registre — les lignes d'expéditions
+    dues, la mensuelle pas encore déclarée (l'union de ses mois, jamais
+    une déclaration perdue) et le restant de l'abonnement — la
+    déclaration se pose sur l'ensemble d'un seul geste."""
     if not membre:
         return
     _mono = st.session_state.get('cotis_decl_id')
@@ -5977,16 +6798,28 @@ def _panneau_declaration_membre(membre):
             _montant_c = (int(_du_p["tarif_mensuel"]) * len(_sel_mois))
             st.info(f"🧮 {_fr(_montant_c)} FCFA — {len(_sel_mois)} mois × "
                     f"{_fr(_du_p['tarif_mensuel'])} FCFA (le tarif réglé "
-                    "dans « 💼 Caisse du diocèse »).")
+                    "dans « 💼 Caisse du diocèse »). "
+                    "💡 Régler une partie des mois dus, c'est déjà un "
+                    "versement partiel — le restant attendra sa fois.")
         else:
-            _montant_c = int(_du_p["abonnement_attendu"])
+            # v7.22.0 — LE RESTANT PARLE : l'abonnement partiellement versé
+            # se déclare de son restant, et le membre choisit son geste —
+            # partiel ou total, vers la trésorerie de son équipe.
+            _montant_c = int(_du_p["abonnement_restant"]
+                             if _du_p.get("abonnement_restant") else
+                             _du_p["abonnement_attendu"])
             if _du_p["abonnement_paye"] or _montant_c <= 0:
                 del st.session_state['cotis_decl_cible']
                 st.info("🕊️ Ton abonnement est déjà à jour — rien à "
                         "déclarer. Ton encart dit la vérité du registre.")
                 return
-            st.info(f"📅 {_fr(_montant_c)} FCFA — le reçu numéroté naîtra "
-                    "à la confirmation de ta trésorerie, pas avant.")
+            _verse_abo_p = int(_du_p.get("abonnement_verse") or 0)
+            _seg_verse_p = (f" Déjà versé : {_fr(_verse_abo_p)} FCFA sur "
+                            f"{_fr(_du_p['abonnement_attendu'])} FCFA."
+                            if _verse_abo_p > 0 else "")
+            st.info(f"📅 {_fr(_montant_c)} FCFA restants — le reçu numéroté "
+                    "naîtra à la confirmation de ta trésorerie, pas avant."
+                    + _seg_verse_p)
         st.success(
             f"📮 Ta déclaration de versement — {_nat_c}. Dis comment tu as "
             "versé et où : ta trésorerie confirme dans sa caisse (« 💰 "
@@ -6001,8 +6834,31 @@ def _panneau_declaration_membre(membre):
                                       "(espèces ou Wave), ⛪ la paroisse avec "
                                       "l'accord de ton responsable d'équipe "
                                       "(espèces ou Wave), 🏘️ le diocèse avec "
-                                      "l'accord du responsable paroissial "
-                                      "(Wave).")
+                                      "l'accord de ton responsable d'équipe "
+                                      "puis celui du responsable de ta "
+                                      "paroisse (Wave).")
+        # v7.22.0 — LA PRÉCISION DE LA MAISON : le versement PARTIEL ne
+        # concerne que la trésorerie de l'équipe, depuis ton espace
+        # personnel. Vers la paroisse ou le diocèse, le versement se
+        # déclare TOTAL — et cela vaut pour toutes tes cotisations.
+        if _cible == "abonnement":
+            if _dest_codes[_dest_lbl] == "equipe":
+                _montant_decl = st.number_input(
+                    "Montant que tu déclares avoir versé (FCFA)",
+                    min_value=1, max_value=max(1, _montant_c),
+                    value=max(1, _montant_c), step=500,
+                    key="cotis_decl_mont_abo",
+                    help="Partiel ou total — un versement partiel compte "
+                         "déjà : le restant se règle à ta prochaine "
+                         "rencontre avec ta responsable.")
+            else:
+                _montant_decl = _montant_c
+                st.caption("🏛️ Vers la paroisse ou le diocèse, le versement "
+                           "se déclare TOTAL (" + _fr(_montant_c)
+                           + " FCFA) — le versement partiel ne concerne "
+                           "que la trésorerie de ton équipe.")
+        else:
+            _montant_decl = _montant_c
         _pc1, _pc2 = st.columns(2)
         with _pc1:
             if st.button("📮 Déclarer mon versement", key="cotis_decl_go_cible",
@@ -6022,7 +6878,7 @@ def _panneau_declaration_membre(membre):
                             destination=_dest_code)
                 else:
                     _ok_c = cotis_declaration_poser(
-                        _mid, _annee, "abonnement", _montant_c,
+                        _mid, _annee, "abonnement", int(_montant_decl),
                         mode_paiement=_mode_code, destination=_dest_code)
                 if st.session_state.get('cotis_decl_cible'):
                     del st.session_state['cotis_decl_cible']
@@ -6030,12 +6886,18 @@ def _panneau_declaration_membre(membre):
                     # v7.18.0 — LE MOT JUSTE : au-delà de ta maison, la
                     # déclaration attend l'accord du responsable direct
                     # avant d'arriver à la caisse qui reçoit.
-                    _aut_niv = cotis_autorisation_requise(
+                    # v7.19.0 — LA CHAÎNE : chaque porte se dit dans son
+                    # ordre — l'équipe d'abord, puis la paroisse (diocèse).
+                    _chaine_c = cotis_autorisation_requise(
                         _dest_code, membre[10], membre[11])
-                    if _aut_niv:
-                        _qui = ("ta responsable d'équipe"
-                                if _aut_niv == "equipe"
-                                else "le responsable de ta paroisse")
+                    if _chaine_c:
+                        _etapes_c = []
+                        if "equipe" in _chaine_c:
+                            _etapes_c.append("ta responsable d'équipe")
+                        if "paroisse" in _chaine_c:
+                            _etapes_c.append("le responsable de ta paroisse")
+                        _qui_c = (" ; puis ".join(
+                            ["l'autorisation de " + _q for _q in _etapes_c]))
                         _caisse = ("la caisse de la paroisse"
                                    if _dest_code == "paroisse"
                                    else "la caisse du diocèse")
@@ -6044,17 +6906,29 @@ def _panneau_declaration_membre(membre):
                                         if _cible == "mensuelle"
                                         else "déclaration d'abonnement est posée")
                             + " à " + _caisse + " — elle attend d'abord "
-                            "l'autorisation de " + _qui + " : une fois "
-                            "accordée, " + _caisse + " confirmera.")
+                            + _qui_c + " : une fois les accords posés, "
+                            + _caisse + " confirmera.")
                     else:
+                        # v7.22.0 — LE MOT JUSTE : un versement partiel se
+                        # dit — le restant reste à régler, en toute clarté.
+                        _partiel_c = (_cible == "abonnement"
+                                      and int(_montant_decl) < int(_montant_c))
                         st.session_state['cotis_decl_flash'] = (
                             ("🕊️ Ta mensuelle est déclarée — ta trésorerie la "
                              "confirmera dans sa caisse (« 💰 Versement »), et "
                              "les mois déclarés se vendront à sa confirmation.")
                             if _cible == "mensuelle" else
-                            "🕊️ Ton abonnement est déclaré — ta trésorerie le "
-                            "confirmera dans sa caisse (« 💰 Versement ») ; le "
-                            "reçu numéroté naît à sa confirmation.")
+                            ("🕊️ Ton versement d'abonnement ("
+                             + _fr(_montant_decl) + " FCFA) est déclaré — ta "
+                             "trésorerie le confirmera dans sa caisse (« 💰 "
+                             "Versement ») ; le restant "
+                             + _fr(int(_montant_c) - int(_montant_decl))
+                             + " FCFA restera à régler, le reçu numéroté "
+                               "naît à sa confirmation."
+                             if _partiel_c else
+                             "🕊️ Ton abonnement est déclaré — ta trésorerie le "
+                             "confirmera dans sa caisse (« 💰 Versement ») ; le "
+                             "reçu numéroté naît à sa confirmation."))
                 else:
                     st.session_state['cotis_decl_flash'] = (
                         "La déclaration n'a pas pu être posée — réessaie.")
@@ -6068,6 +6942,16 @@ def _panneau_declaration_membre(membre):
         return
 
     _dues = _dues_expeditions_membre(cotis_div_lignes(_mid, _annee))
+    # v7.26.1 — LE « TOUT RÉGLER » DIT TOUT (le mot de la maison : «
+    # j'avais 2 lignes à régler, j'ai choisi 💰 Tout régler ; une seule
+    # ligne s'affichait ») : le geste rassemble TOUTES les dettes du
+    # registre — les lignes d'expéditions dues, ET la mensuelle pas encore
+    # déclarée, ET le restant de l'abonnement — la déclaration se pose sur
+    # l'ensemble d'un seul geste, jamais une ligne oubliée derrière le
+    # total. (_mens_geste / _abo_geste ne vivent que dans ce geste-là ; le
+    # « Régler » d'une seule ligne garde son mode d'antan, partiel compris.)
+    _mens_geste = None
+    _abo_geste = None
     if _mono:
         _cibles = [_l for _l in _dues if _l[0] == _mono]
         if not _cibles:
@@ -6077,28 +6961,115 @@ def _panneau_declaration_membre(membre):
             return
     else:
         _cibles = _dues
-        if not _cibles:
+        _du_t = cotis_div_total_du(_mid, _annee)
+        # LA MENSUELLE : les mois écoulés pas encore couverts, MOINS ceux
+        # qu'une déclaration en place porte déjà — l'union se re-pose
+        # (la déclaration se remplace, ses mois ne se perdent jamais),
+        # montant = le tarif réglé × le nombre de mois couverts.
+        if int(_du_t["tarif_mensuel"]) > 0 and int(_du_t["mois_ecoules"]) > 0:
+            _etat_t = cotis_div_etat(_mid, _annee)
+            _mois_dus_t = [_m for _m in
+                           (9, 10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8)
+                           [:int(_du_t["mois_ecoules"])]
+                           if int(_etat_t["mois"].get(_m, 0)) <= 0]
+            _decl_m_t = cotis_declaration_membre(_mid, _annee, "mensuelle")
+            _deja_t = list(_decl_m_t["mois"]) if _decl_m_t else []
+            _nouv_t = [_m for _m in _mois_dus_t if _m not in _deja_t]
+            if _nouv_t:
+                _mois_set_t = set(_deja_t) | set(_nouv_t)
+                _mois_t_t = [_m for _m in
+                             (9, 10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8)
+                             if _m in _mois_set_t]
+                _mens_geste = {
+                    "mois": _mois_t_t,
+                    "montant": (int(_du_t["tarif_mensuel"])
+                                * len(_mois_t_t))}
+        # L'ABONNEMENT : le restant entier, s'il en reste un à régler —
+        # le « Total dû à ce jour » l'y attendait, le geste l'y trouve.
+        if ((not _du_t["abonnement_paye"])
+                and int(_du_t["abonnement"] or 0) > 0):
+            _abo_geste = int(_du_t["abonnement"])
+        if not _cibles and _mens_geste is None and _abo_geste is None:
             del st.session_state['cotis_decl_tous']
             st.info("🕊️ Rien à régler — ton état est déjà à jour.")
             return
 
-    _tot_cibles = sum(int(_l[2] or 0) for _l in _cibles)
+    # v7.22.0 — LE RESTANT PARLE : une ligne partiellement versée se
+    # déclare de son restant (le montant de l'expédition moins ce qui est
+    # déjà confirmé).
+    _restants = {int(_l[0]): max(0, int(_l[2] or 0)
+                                 - (int(_l[17] or 0)
+                                    if len(_l) > 17 else 0))
+                 for _l in _cibles}
+    # v7.26.1 — le total du geste : les restants des lignes, PLUS la
+    # mensuelle déclarée ici, PLUS le restant de l'abonnement.
+    _tot_cibles = (sum(_restants.values())
+                   + (_mens_geste["montant"] if _mens_geste else 0)
+                   + (_abo_geste or 0))
+    _n_dettes = (len(_cibles) + (1 if _mens_geste else 0)
+                 + (1 if _abo_geste else 0))
+    if _mens_geste or _abo_geste:
+        _lbl_dettes = (f"{_n_dettes} dette{'s' if _n_dettes > 1 else ''}"
+                       f" · {_fr(_tot_cibles)} FCFA")
+    elif len(_cibles) > 1:
+        _lbl_dettes = f"{len(_cibles)} ligne(s) · {_fr(_tot_cibles)} FCFA"
+    else:
+        _lbl_dettes = f"{_fr(_tot_cibles)} FCFA"
     st.success(
-        "📮 Ta déclaration de versement — "
-        + (f"{len(_cibles)} ligne(s) · {_fr(_tot_cibles)} FCFA"
-           if len(_cibles) > 1 else f"{_fr(_tot_cibles)} FCFA")
+        "📮 Ta déclaration de versement — " + _lbl_dettes
         + ". Dis comment tu as versé et où : ta responsable d'équipe "
-          "confirme dans sa caisse (« 💰 Versement ») et ta ligne passe "
-          "réglée.")
+          "confirme dans sa caisse (« 💰 Versement ») et chaque dette "
+          "passe réglée.")
     for _l in _cibles:
         _d_l = safe_date(_l[3])
         _d_txt = _d_l.strftime("%d/%m/%Y") if _d_l else (_l[3] or "—")
         _prec = str(_l[7] or "").strip() if len(_l) > 7 else ""
+        _rest_l = _restants[int(_l[0])]
         st.markdown(f"<span style='font-size:0.8rem; color:#5a5470;'>"
                     f"{_lbls_types.get(_l[1], _l[1])}"
                     + (f" — {_prec}" if _prec else "")
-                    + f" du {_d_txt} · {_fr(_l[2])} FCFA</span>",
-                    unsafe_allow_html=True)
+                    + f" du {_d_txt} · {_fr(_rest_l)} FCFA"
+                    + (f" (sur {_fr(_l[2] or 0)} — déjà versé "
+                       f"{_fr(int(_l[2] or 0) - _rest_l)})"
+                       if _rest_l < int(_l[2] or 0) else "")
+                    + "</span>", unsafe_allow_html=True)
+    # v7.26.1 — LES DETTES DU « TOUT RÉGLER » SE DISENT AUSSI : la
+    # mensuelle et l'abonnement portent leur chip, comme dans l'encart —
+    # le membre voit TOUT ce que le geste va déclarer.
+    if _mens_geste:
+        _mois_lbls_d = {1: "Janv.", 2: "Févr.", 3: "Mars", 4: "Avr.",
+                        5: "Mai", 6: "Juin", 7: "Juil.", 8: "Août",
+                        9: "Sept.", 10: "Oct.", 11: "Nov.", 12: "Déc."}
+        st.markdown(
+            "<span style='font-size:0.8rem; color:#1b5e20;"
+            " background:#e8f5e9; border:1px solid #a5d6a7;"
+            " border-radius:8px; padding:2px 8px; display:"
+            "inline-block; margin:1px 0;'>⏳ à régler · 🧮 Mensuelle — "
+            + ", ".join(_mois_lbls_d.get(_m, str(_m))
+                        for _m in _mens_geste["mois"])
+            + f" · {_fr(_mens_geste['montant'])} FCFA</span>",
+            unsafe_allow_html=True)
+    if _abo_geste:
+        _nat_d = ("Abonnement"
+                  if _du_t["abonnement_nature"] == "abonnement"
+                  else "Réabonnement")
+        _verse_d = int(_du_t.get("abonnement_verse") or 0)
+        _seg_verse_d = (f" · déjà versé {_fr(_verse_d)}"
+                        if _verse_d > 0 else "")
+        _ech_d = str(_du_t.get("abonnement_echeance") or "")
+        try:
+            _ech_d = date.fromisoformat(_ech_d).strftime("%d/%m/%Y")
+        except Exception:
+            pass
+        st.markdown(
+            "<span style='font-size:0.8rem; color:#1b5e20;"
+            " background:#e8f5e9; border:1px solid #a5d6a7;"
+            " border-radius:8px; padding:2px 8px; display:"
+            "inline-block; margin:1px 0;'>⏳ à régler · 📅 " + _nat_d
+            + f" {_annee} - {_annee + 1} · {_fr(_abo_geste)} FCFA"
+            + _seg_verse_d
+            + (f" · échéance le {_ech_d}" if _ech_d else "")
+            + "</span>", unsafe_allow_html=True)
     _mode_lbl = st.selectbox("Mode de paiement", list(_modes_lbls.values()),
                              key="cotis_decl_mode",
                              help="Comment ton versement est passé — "
@@ -6108,8 +7079,30 @@ def _panneau_declaration_membre(membre):
                                   "(espèces ou Wave), ⛪ la paroisse avec "
                                   "l'accord de ton responsable d'équipe "
                                   "(espèces ou Wave), 🏘️ le diocèse avec "
-                                  "l'accord du responsable paroissial "
+                                  "l'accord de ton responsable d'équipe puis "
+                                  "celui du responsable de ta paroisse "
                                   "(Wave).")
+    # v7.22.0 — LA PRÉCISION DE LA MAISON : le versement PARTIEL ne
+    # concerne que la trésorerie de l'équipe, depuis ton espace personnel
+    # (une ligne à la fois). Vers la paroisse ou le diocèse — comme avec
+    # le « Tout régler » — le versement se déclare TOTAL.
+    _montant_decl_l = None
+    if _mono and _dest_codes[_dest_lbl] == "equipe" and len(_cibles) == 1:
+        _l_u = _cibles[0]
+        _rest_u = _restants[int(_l_u[0])]
+        _montant_decl_l = st.number_input(
+            "Montant que tu déclares avoir versé (FCFA)",
+            min_value=1, max_value=max(1, _rest_u),
+            value=max(1, _rest_u), step=500,
+            key="cotis_decl_mont_ligne",
+            help="Partiel ou total — un versement partiel compte déjà : "
+                 "le restant se règle à ta prochaine rencontre avec ta "
+                 "responsable.")
+    elif _mono and len(_cibles) == 1:
+        st.caption("🏛️ Vers la paroisse ou le diocèse, le versement se "
+                   "déclare TOTAL (" + _fr(_tot_cibles)
+                   + " FCFA) — le versement partiel ne concerne que la "
+                   "trésorerie de ton équipe.")
     _pc1, _pc2 = st.columns(2)
     with _pc1:
         if st.button("📮 Déclarer mon versement", key="cotis_decl_go",
@@ -6120,7 +7113,28 @@ def _panneau_declaration_membre(membre):
             _dest_code = _dest_codes[_dest_lbl]
             _ok_n = 0
             for _l in _cibles:
-                if cotis_div_declare(_l[0], _mode_code, destination=_dest_code):
+                _geste_l = None
+                if (_montant_decl_l is not None and len(_cibles) == 1
+                        and _dest_code == "equipe"
+                        and int(_l[0]) == int(_cibles[0][0])):
+                    _geste_l = int(_montant_decl_l)
+                if cotis_div_declare(_l[0], _mode_code,
+                                     destination=_dest_code,
+                                     montant=_geste_l):
+                    _ok_n += 1
+            # v7.26.1 — LE « TOUT RÉGLER » POSE TOUT : la mensuelle (ses
+            # mois) et l'abonnement (son restant) suivent les lignes, le
+            # même mode et le même « Reçu par » pour l'ensemble du geste.
+            if _mens_geste:
+                if cotis_declaration_poser(
+                        _mid, _annee, "mensuelle", _mens_geste["montant"],
+                        mois=_mens_geste["mois"], mode_paiement=_mode_code,
+                        destination=_dest_code):
+                    _ok_n += 1
+            if _abo_geste:
+                if cotis_declaration_poser(
+                        _mid, _annee, "abonnement", _abo_geste,
+                        mode_paiement=_mode_code, destination=_dest_code):
                     _ok_n += 1
             if st.session_state.get('cotis_decl_id'):
                 del st.session_state['cotis_decl_id']
@@ -6128,29 +7142,49 @@ def _panneau_declaration_membre(membre):
                 del st.session_state['cotis_decl_tous']
             if _ok_n:
                 _plur = "s" if _ok_n > 1 else ""
+                # v7.26.1 — le mot suit le geste : des dettes variées
+                # (mensuelle, abonnement) ne s'appellent plus « lignes ».
+                _lib_n = "dette" if (_mens_geste or _abo_geste) else "ligne"
                 # v7.18.0 — LE MOT JUSTE : au-delà de ta maison, la
                 # déclaration attend l'accord du responsable direct avant
                 # d'arriver à la caisse qui reçoit.
-                _aut_niv = cotis_autorisation_requise(
+                # v7.19.0 — LA CHAÎNE : chaque porte se dit dans son ordre —
+                # l'équipe d'abord, puis la paroisse (diocèse).
+                _chaine_n = cotis_autorisation_requise(
                     _dest_code, membre[10], membre[11])
-                if _aut_niv:
-                    _qui = ("ta responsable d'équipe"
-                            if _aut_niv == "equipe"
-                            else "le responsable de ta paroisse")
-                    _caisse = ("la caisse de la paroisse"
-                               if _dest_code == "paroisse"
-                               else "la caisse du diocèse")
+                if _chaine_n:
+                    _etapes_n = []
+                    if "equipe" in _chaine_n:
+                        _etapes_n.append("ta responsable d'équipe")
+                    if "paroisse" in _chaine_n:
+                        _etapes_n.append("le responsable de ta paroisse")
+                    _qui_n = " ; puis ".join(
+                        ["l'autorisation de " + _q for _q in _etapes_n])
+                    _caisse_n = ("la caisse de la paroisse"
+                                 if _dest_code == "paroisse"
+                                 else "la caisse du diocèse")
                     st.session_state['cotis_decl_flash'] = (
-                        "🕊️ Ton versement est déclaré à " + _caisse
-                        + f" ({_ok_n} ligne{_plur}) — il attend d'abord "
-                        "l'autorisation de " + _qui + " : une fois accordée, "
-                        + _caisse + " confirmera.")
+                        "🕊️ Ton versement est déclaré à " + _caisse_n
+                        + f" ({_ok_n} {_lib_n}{_plur}) — il attend d'abord "
+                        + _qui_n + " : une fois les accords posés, "
+                        + _caisse_n + " confirmera.")
                 else:
+                    # v7.22.0 — LE MOT JUSTE : un versement partiel se dit
+                    # — la ligne garde son restant, en toute clarté.
+                    _partiel_n = (_montant_decl_l is not None
+                                  and len(_cibles) == 1
+                                  and int(_montant_decl_l) < _tot_cibles)
                     st.session_state['cotis_decl_flash'] = (
-                        "🕊️ Ton versement est déclaré — ta responsable d'équipe "
-                        f"le confirmera dans sa caisse ({_ok_n} ligne{_plur}). "
-                        "La ligne porte ta déclaration dans « 💰 État de mes "
-                        "cotisations ».")
+                        "🕊️ Ton versement ("
+                        + (_fr(int(_montant_decl_l)) if _montant_decl_l
+                           else _fr(_tot_cibles))
+                        + " FCFA) est déclaré — ta responsable d'équipe le "
+                        f"confirmera dans sa caisse ({_ok_n} {_lib_n}{_plur}). "
+                        + ("Le restant de la ligne reste à régler — le "
+                           "membre le voit « ⏳ à régler »."
+                           if _partiel_n else
+                           "La ligne porte ta déclaration dans « 💰 État de "
+                           "mes cotisations »."))
             else:
                 st.session_state['cotis_decl_flash'] = (
                     "La déclaration n'a pas pu être posée — réessaie.")
@@ -6622,6 +7656,81 @@ def _pont_memoire_hors_ligne(membre):
     st.markdown(_html, unsafe_allow_html=True)
 
 
+def _pont_visiteur_hors_ligne():
+    """v7.24.0 — LE PONT DU VISITEUR : le livret hors-ligne embarqué des
+    visiteurs annonce ses journées priées (?jrnais=…&pont_jours=…) et la
+    chaîne les reçoit par la MÊME porte que les membres
+    (importer_dizaines_hors_ligne, est_membre=False — type='visiteur',
+    contrôle (jrnais, jour) : une journée ne se compte jamais deux fois).
+    Le mot doux se rend sous l'entête et survit au nettoyage de l'adresse
+    (la leçon v7.18.0 : posé en session, rendu au tour suivant)."""
+    # ---- 0) LE MOT DOUX QUI SURVIT — le nettoyage de l'adresse relance
+    # la page ; le mot rendu pendant le versement s'effacerait avant d'être
+    # lu. Posé en session au versement, rendu ICI au tour suivant.
+    _flash_pont = st.session_state.pop("pont_flash", None)
+    if _flash_pont:
+        try:
+            (st.success if _flash_pont[0] == "ok" else st.warning)(
+                _flash_pont[1])
+        except Exception:
+            pass
+    # ---- 1) REÇOIR : les journées annoncées par le livret du visiteur ----
+    _pj = st.query_params.get("pont_jours")
+    if isinstance(_pj, list):
+        _pj = _pj[0] if _pj else None
+    _jrn_brut = st.query_params.get("jrnais")
+    if isinstance(_jrn_brut, list):
+        _jrn_brut = _jrn_brut[0] if _jrn_brut else None
+    if not _pj or not _jrn_brut:
+        return
+    try:
+        _jrn = int(str(_jrn_brut).strip())
+    except (TypeError, ValueError):
+        return
+    if not (1 <= _jrn <= 31):
+        return
+    _jours = []
+    for _b in str(_pj).split(","):
+        _b = _b.strip()
+        try:
+            if date.fromisoformat(_b) <= date.today():
+                _jours.append(_b)
+        except ValueError:
+            continue
+    if _jours:
+        try:
+            _aj, _dj, _ig = importer_dizaines_hors_ligne(
+                jrnais=_jrn, est_membre=False, jours=_jours)
+            if _aj:
+                _mot_pont = (
+                    "🕊️ " + str(_aj)
+                    + (" journée" if _aj == 1 else " journées")
+                    + " priée(s) hors ligne "
+                    + ("vient de rejoindre" if _aj == 1 else "viennent de rejoindre")
+                    + " la chaîne de prière universelle — Merci pour ta fidélité ! 📿")
+                st.session_state["pont_flash"] = ("ok", _mot_pont)
+                st.success(_mot_pont)
+            elif _dj:
+                _phr = ("Ta journée priée hors ligne était déjà dans la chaîne"
+                        if _dj == 1 else
+                        "Tes " + str(_dj) + " journées priées hors ligne étaient "
+                        "déjà dans la chaîne")
+                _phr = _phr + " — rien n'a été recompté. 🕊️"
+                st.session_state["pont_flash"] = ("warn", _phr)
+                st.warning(_phr)
+        except Exception:
+            logger.warning("_pont_visiteur_hors_ligne : réception manquée")
+    # l'adresse s'allège — les paramètres ont vécu
+    try:
+        del st.query_params["pont_jours"]
+    except Exception:
+        pass
+    try:
+        del st.query_params["jrnais"]
+    except Exception:
+        pass
+
+
 def _bouton_retour_application(matloc=None):
     """v7.13.13 — LA SECONDE BERGE, le « retour dans l'application » posé par
     l'Espace : un bouton sous la carte mémoire. La route madizaine:// porte
@@ -6816,8 +7925,8 @@ def _render_pied_de_page(matloc_membre=None):
         « Contactez le responsable paroissial » (WhatsApp quand il est
         renseigné) ;
       • Colonne 3 — 🏠 Actualités · 📿 Rosaire · 🕯️ Thème · 🖼️ Galerie + ·
-        📖 Archives : les cinq rubriques de l'Espace, dans l'ordre — le même
-        menu que l'entête, naviguant dans l'onglet courant.
+        📖 Archives : les cinq rubriques de l'Espace, dans l'ordre — le
+        même menu que l'entête, naviguant dans l'onglet courant.
     v7.9.11 — les trois phrases d'appel quittent le pied (la chaîne se
     montre, elle ne se raconte plus) : il reste l'essentiel. Fond violet
     nuit du badge « Bienvenue » (du haut jusqu'en bas), barre noire de
@@ -6875,7 +7984,9 @@ def _render_pied_de_page(matloc_membre=None):
         except Exception:
             pass
     # v7.9.10 — la colonne 3 pilote le MÊME menu que l'entête (?r=index) :
-    # l'ordre des cinq rubriques et l'index diffèrent (membre ≠ public).
+    # l'ordre des six rubriques et l'index diffèrent (membre ≠ public).
+    # v7.26.1 — le Tutoriel quitte les portes du pied de page (retrait du
+    # tutoriel textuel — l'enseignement vit dans les vidéos de la maison).
     _rubriques_pied = [
         ("🏠 Actualités", "Actualités"),
         ("📿 Rosaire", "Rosaire"),
@@ -6901,7 +8012,7 @@ def _render_pied_de_page(matloc_membre=None):
         _base_lien += "&p=" + str(_p_ctx)
     _menu_pied = "".join(
         '<li><a class="pdr-rub" href="' + _base_lien + "&r="
-        + str(_index_rub[_lib]) + '">' + _lib + '</a></li>'
+        + str(_index_rub[_lib]) + '" target="_self">' + _lib + '</a></li>'
         for (_lib, _alt) in _rubriques_pied)
     # v7.9.11 — le LOGO DU MOUVEMENT, INCORPORÉ (aucune adresse à manquer) :
     # le chapelet doré des Équipes du Rosaire (static/logo_equipes_rosaire.png),
@@ -7156,7 +8267,7 @@ def _render_espace_visiteur(esv):
             'Merci pour ces jours de prière ! La chaîne de l’Espace de Prière reste '
             'ouverte : confie une nouvelle intention et reviens chaque jour — '
             'une équipe t’y accueille toujours.</div>'
-            '<a href="?espace=1" target="_self" style="display:inline-block;'
+            '<a href="?espace=1" class="eqr-self" target="_self" style="display:inline-block;'
             ' background:#1A237E; color:#ffffff !important; padding:10px 24px;'
             ' border-radius:30px; border:1px solid #FFD700; font-weight:bold;'
             ' text-decoration:none; margin-top:12px;">'
@@ -7274,7 +8385,9 @@ def show_espace_membre(matloc_membre=None):
     # autre rubrique (Rosaire, Thème, Galerie, Archives, évènements…).
     # v7.13.11 — la page d'installation a pris sa retraite avec le
     # raccourci : plus aucune condition d'installation ici.
-    if not (st.session_state.get("diz_ouvert") or st.session_state.get("flt_ouvert")):
+    if not (st.session_state.get("diz_ouvert") or st.session_state.get("flt_ouvert")
+            or st.session_state.get("diz_focus")):
+        # v7.24.0 — le focus vit comme le livre ouvert : pas de carte vidéo.
         # v7.13.4 — la page visiteur (21 jours) reste épurée : pas de carte vidéo.
         _vis_q = st.query_params.get("vis")
         if isinstance(_vis_q, list):
@@ -7296,24 +8409,42 @@ def _corps_espace_membre(matloc_membre=None):
     # v7.8 — lien profond « Ouvrir le livret » (?flt=1&fa=&fm=) AVANT tout
     # affichage : il positionne la session et force un rerun propre.
     _traiter_lien_profond_livret()
+    # v7.24.0 — LE FOCUS DE LA DIZAINE (la suggestion 01 de la maison) vit
+    # comme un livre ouvert : l'entête, le pack « 📿 Ta dizaine du jour »,
+    # le pied de page — rien d'autre. Et il ne vit qu'à l'accueil : une
+    # navigation vers une autre rubrique le referme sans prévenir.
+    if st.session_state.get("diz_focus"):
+        try:
+            _rub_focus, _ = _lire_nav(RUBRIQUES_MEMBRE if matloc_membre
+                                      else RUBRIQUES_PUBLIC)
+            if _rub_focus != "🏠 Actualités":
+                st.session_state.pop("diz_focus", None)
+        except Exception:
+            pass
     livre_ouvert = (st.session_state.get("diz_ouvert", False)
-                    or st.session_state.get("flt_ouvert", False))
+                    or st.session_state.get("flt_ouvert", False)
+                    or bool(st.session_state.get("diz_focus")))
 
     _render_theme(compact=livre_ouvert)
 
     # QR signé ?p=ID — AVANCÉ en tête : le contexte paroissial doit être
     # connu AVANT le comptage des bandes et l'entête.
-    if "paroisse_origine" not in st.session_state:
-        p_raw = st.query_params.get("p")
-        if isinstance(p_raw, list):
-            p_raw = p_raw[0] if p_raw else None
-        if p_raw:
-            try:
-                p_int = int(p_raw)
-                if c.execute("SELECT id FROM paroisses WHERE id=?", (p_int,)).fetchone():
-                    st.session_state["paroisse_origine"] = p_int
-            except (ValueError, TypeError):
-                pass
+    # v7.21.3 — LE LIEN EST LA VÉRITÉ QUAND IL PARLE : un ?p= valide porté
+    # par l'adresse GAGNE toujours, même si une session déjà ouverte gardait
+    # une autre paroisse (avant : le premier contexte gagnait — deux QR de
+    # paroisses différentes testés à la suite ne montraient que le premier).
+    # Sans ?p=, rien n'est touché : les navigations internes qui voyagent
+    # sans p= ne perdent pas leur contexte.
+    p_raw = st.query_params.get("p")
+    if isinstance(p_raw, list):
+        p_raw = p_raw[0] if p_raw else None
+    if p_raw:
+        try:
+            p_int = int(p_raw)
+            if c.execute("SELECT id FROM paroisses WHERE id=?", (p_int,)).fetchone():
+                st.session_state["paroisse_origine"] = p_int
+        except (ValueError, TypeError):
+            pass
 
     # v7.15.1 — le dimensionnement VIT DANS LE CSS : l'entête est dans le
     # flux (sticky), le contenu commence juste dessous — plus aucun script
@@ -7406,6 +8537,11 @@ def _corps_espace_membre(matloc_membre=None):
         _render_header(masquer_bandes=livre_ouvert,
                        rubriques=(None if livre_ouvert else RUBRIQUES_PUBLIC),
                        rub_act=rub, sub_act=sub, pid=pid_pub)
+        # v7.24.0 — LE PONT DU VISITEUR : le livret embarqué des visiteurs
+        # annonce ses journées priées par la même porte que les membres
+        # (?jrnais=…&pont_jours=…) — la chaîne compte le jour du visiteur
+        # sans jamais le compter deux fois.
+        _pont_visiteur_hors_ligne()
         # Accueil personnalisé si arrivée par QR paroissial signé
         _origine = st.session_state.get("paroisse_origine")
         if _origine:
@@ -7461,6 +8597,9 @@ def _corps_espace_membre(matloc_membre=None):
             # v7.9.1 — souvenirs (photos) et témoignages (grâces reçues).
             _render_page_galerie(sub)
         else:
+            # v7.26.1 — LE DÉPLIANT REPREND SA PLACE : la rubrique Tutoriel
+            # est retirée — le fil re-rend le dépliant pliable d'antan,
+            # mot pour mot, à sa place d'origine.
             _depliant_mouvement(st.session_state.get("paroisse_origine"))
             # v7.9.3 — « 🙏 Vos intentions à une équipe » REMONTÉE : elle
             # précède désormais « 🕯️ Un jour, une dizaine » (et lui est
@@ -7484,18 +8623,83 @@ def _corps_espace_membre(matloc_membre=None):
     # ================= ÉTAT 2 : VUE MEMBRE =================
     matloc_membre = str(matloc_membre).upper().strip()
 
+    # v7.21.1 — LA PORTE PARLE COMME LA MAISON (la demande : « le matloc
+    # est généré par l'application » — un vrai MatLoc devait donc entrer).
+    # La porte du lien profond était la SEULE lecture STRICTE de la maison
+    # (`m.matloc=?`) : partout ailleurs, l'application lit ses MatLoc avec
+    # tolérance — « membre_nom_de_matloc » lit UPPER(TRIM(matloc)), le reçu
+    # public lit COALESCE(m.matloc, m.matricule), « _matloc_matricule »
+    # laisse le matricule répondre quand le matloc dort. Résultat du
+    # décalage : une majuscule qui dort en base, un espace de trop, ou un
+    # identifiant né avant le renommage matricule→matloc, et un lien
+    # personnel pourtant VALIDE tombait sur l'espace public.
+    # ① lecture tolérante du MatLoc (UPPER/TRIM — l'écriture de la maison) ;
+    # ② secours maison : le MATRICULE répond (l'identifiant du bureau
+    #    national, rempli à l'ajout lorsqu'il est connu — même convention
+    #    que le reçu public). Un seul et même fidèle, quel que soit
+    #    l'identifiant qui voyage dans le lien.
     membre = c.execute("""
         SELECT m.id, m.nom, m.prenom, m.matloc, m.whatsapp, m.date_adhesion, m.photo_path,
                m.numero_meditation, e.nom_equipe, p.nom, m.equipe_id, m.paroisse_id
         FROM membres m
         LEFT JOIN equipes e ON m.equipe_id = e.id
         LEFT JOIN paroisses p ON m.paroisse_id = p.id
-        WHERE m.matloc=? AND m.statut='actif'
+        WHERE UPPER(TRIM(m.matloc))=? AND m.statut='actif'
     """, (matloc_membre,)).fetchone()
+    if not membre or len(membre) < 12:
+        membre = c.execute("""
+            SELECT m.id, m.nom, m.prenom, m.matloc, m.whatsapp, m.date_adhesion, m.photo_path,
+                   m.numero_meditation, e.nom_equipe, p.nom, m.equipe_id, m.paroisse_id
+            FROM membres m
+            LEFT JOIN equipes e ON m.equipe_id = e.id
+            LEFT JOIN paroisses p ON m.paroisse_id = p.id
+            WHERE UPPER(TRIM(COALESCE(m.matricule,'')))=? AND m.statut='actif'
+        """, (matloc_membre,)).fetchone()
 
     if not membre or len(membre) < 12:
-        st.error("Identifiant inconnu ou membre inactif.")
-        st.info("💡 Vous pouvez consulter l'espace public ci-dessous.")
+        # v7.21.0 — LE MESSAGE QUI SAIT ORIENTER : le lien ouvert n'est pas
+        # un lien personnel valide ; on nomme le chemin de secours (lien
+        # WhatsApp reçu, espace public) — pensé pour l'atelier de tournage.
+        # v7.21.1 — LE DIAGNOSTIC QUI TRANCHE (&debug=1) : au lieu de répéter
+        # ce que l'app a reçue, il dit POURQUOI la porte n'a pas ouvert —
+        # ① le membre EXISTE dans la base connectée à CE déploiement mais
+        #    son statut n'est pas « actif » (archivé : le lien ne répond plus) ;
+        # ② AUCUN membre (ni MatLoc, ni matricule) ne porte cet identifiant
+        #    dans CETTE base — chaque déploiement lit la base de SES secrets.
+        # (③ l'autre écriture du même identifiant a déjà été ouverte par la
+        #    lecture tolérante ci-dessus.)
+        st.error("🔗 Ce lien n'est pas un lien personnel valide "
+                 "(MatLoc inconnu ou membre inactif).")
+        st.info("💡 L'Espace de Prière public reste ouvert ci-dessous. Pour "
+                "retrouver VOTRE espace : ouvrez le lien personnel reçu par "
+                "WhatsApp (il contient « matloc= »), ou demandez-le à votre "
+                "responsable d'équipe.")
+        if st.query_params.get("debug") == "1":
+            _diag = c.execute("""SELECT statut, matloc, matricule FROM membres
+                                 WHERE UPPER(TRIM(COALESCE(matloc,'')))=?
+                                    OR UPPER(TRIM(COALESCE(matricule,'')))=?
+                                 LIMIT 1""",
+                              (matloc_membre, matloc_membre)).fetchone()
+            if _diag:
+                _porte = ("MatLoc" if (_diag[1]
+                                       and str(_diag[1]).upper().strip() == matloc_membre)
+                          else "matricule")
+                st.warning("🛠️ Diagnostic : le membre porté par ce " + _porte
+                           + " (identifiant « " + str(matloc_membre) + " ») existe bien "
+                           "dans la base, mais son statut est « " + str(_diag[0])
+                           + " » : le lien personnel n'ouvre l'espace qu'aux membres "
+                           "« actif » — un membre archivé ne répond plus à son lien. "
+                           "Réactivez le membre (gestion des archives de l'équipe) "
+                           "ou recréez son lien après réactivation.")
+            else:
+                st.warning("🛠️ Diagnostic : l'identifiant « " + str(matloc_membre)
+                           + " » ne répond à AUCUN membre (ni MatLoc, ni matricule) dans la "
+                           "base à laquelle CE déploiement est connecté — chaque déploiement "
+                           "lit la base de SES secrets. Un MatLoc ressemble à « GBA-XXXXX » : "
+                           "copiez-le depuis « Ajouté ! MatLoc: … », depuis la fiche du membre "
+                           "(« 👤 Mes membres »), ou depuis le lien « matloc=… » expédié par "
+                           "WhatsApp — et vérifiez que le compte a bien été créé sur CE "
+                           "déploiement.")
         rub_pub, sub_pub = _lire_nav(RUBRIQUES_PUBLIC)
         _render_header(rubriques=RUBRIQUES_PUBLIC, rub_act=rub_pub, sub_act=sub_pub,
                        pid=st.session_state.get("paroisse_origine"))
@@ -7598,6 +8802,12 @@ def _corps_espace_membre(matloc_membre=None):
         # panneau lui survit. Le membre déclare (mode + « Reçu par »), la
         # trésorerie confirme dans « 💰 Versement ».
         _panneau_declaration_membre(membre)
+
+        # v7.23.0 — LA NOTIFICATION AU FIL (l'harmonisation demandée,
+        # observation 03) : la validation d'un paiement se dit aussi ICI,
+        # même titre, même fenêtre de trois jours que dans l'encart — le
+        # membre la voit sans ouvrir l'encart.
+        _cotis_regles_fil(membre)
 
     # v7.7.2 — le badge de bienvenue n'apparaît QUE sur l'accueil
     if rub == "🏠 Actualités":
@@ -7710,6 +8920,10 @@ def _corps_espace_membre(matloc_membre=None):
         # identiques pour les membres et les visiteurs.
         _render_page_galerie(sub)
 
+    # v7.26.1 — la rubrique « 🎓 Tutoriel » a pris sa retraite (retrait du
+    # tutoriel textuel) : plus aucune porte membre n'y mène — l'enseignement
+    # vit dans les vidéos du tutoriel de la maison.
+
     else:
         _render_dizaine_du_jour(numero_meditation=membre[7], est_membre=True,
                                 matloc=membre[3],
@@ -7720,6 +8934,17 @@ def _corps_espace_membre(matloc_membre=None):
         # v7.12.0 — la carte des rappels (calendrier + notification) sous la
         # dizaine du jour : le membre arme son téléphone une fois pour tout.
         _carte_rappels_dizaine(est_membre=True, matloc=membre[3])
+        # v7.23.0 — LE LIVRET HORS-LIGNE (l'observation 04 de la maison) :
+        # la dizaine vit aussi SANS internet — une page autonome gardée
+        # par le service worker, qui ne va plus chercher la base
+        # lointaine ; les journées priées remontent par le pont
+        # (?pont_jours=…), comme l'application du téléphone.
+        # v7.25.0 — LE RACCOURCI À LA RETRAITE (l'observation b de la
+        # maison) : le bouton « 📖 Le livret hors-ligne — prier sans
+        # internet » et son explication quittent la page — le livret prie
+        # désormais au cœur de l'Espace, derrière « 📿 Égrener la dizaine ».
+        # Le livret de poche reste dans les téléphones qui l'ont sauvé : le
+        # service worker garde sa page, la cache avance à chaque version.
         _lien_theme_m = ("?espace=1&matloc=" + str(matloc_membre)
                          + (f"&p={pid_m}" if pid_m else "") + "&nav=1&r=1")
         _render_fil_actualites(pid=pid_m, lien_theme=_lien_theme_m,

@@ -729,9 +729,16 @@ def _relance_groupe_aff(equipe_id, equipe_nom, lignes, annee_debut, reglages,
                         else "🔄 Réabonnement")
             _suffixe = (" délai de rigueur"
                         if _l["nature"] == "reabonnement" else "")
+            # v7.21.6 — LE VERSEMENT PARTIEL SE DIT : ce qui est déjà versé
+            # est honoré, le restant seul se demande.
+            _morceau_verse = ""
+            if int(_l.get("verse") or 0) > 0:
+                _morceau_verse = (f" · reste {cotis_relance_fcfa(_l['restant'])} FCFA "
+                                  f"(déjà versé {cotis_relance_fcfa(_l['verse'])} "
+                                  f"sur {cotis_relance_fcfa(_l['montant'])})")
             st.write(f"- **{_l['nom']} {_l['prenom']}** "
                      f"({_l['matloc'] or '—'}) — {_lbl_rel} · "
-                     f"{cotis_relance_fcfa(_l['montant'])} FCFA · "
+                     f"{cotis_relance_fcfa(_l['montant'])} FCFA{_morceau_verse} · "
                      f"au plus tard le {_l['echeance_aff']}{_suffixe}"
                      + cotis_relance_ligne_urgence(_l["jours"]))
             if str(_l.get("whatsapp") or "").strip():
@@ -748,6 +755,19 @@ def _relance_groupe_aff(equipe_id, equipe_nom, lignes, annee_debut, reglages,
         st.code(cotis_relance_message_collectif(
             equipe_nom, annee_debut, lignes, reglages,
             responsable_nom=_resp), language=None)
+
+
+def _lien_espace_public(paroisse_id=None):
+    """v7.21.2 — L'ADRESSE PUBLIQUE DE L'ESPACE DE PRIÈRE (la demande) :
+    avec une paroisse, l'adresse ouvre l'espace communautaire SUR cette
+    paroisse (?espace=1&p=…) — le même chemin que le « Lien signé de
+    votre Espace communautaire » que le diocèse expédie à la création
+    d'une paroisse ; sans paroisse (le diocèse), l'espace du diocèse
+    entier (?espace=1). L'espace public lit déjà ce ?p= : bienvenue
+    nominative, actualités, intentions et équipes de la communauté."""
+    if paroisse_id:
+        return URL_ESPACE_SPIRITUEL + "/?espace=1&p=" + str(int(paroisse_id))
+    return URL_ESPACE_SPIRITUEL + "/?espace=1"
 
 
 def afficher_whatsapp_tabs(equipe_id=None, paroisse_id=None):
@@ -950,10 +970,52 @@ def afficher_whatsapp_tabs(equipe_id=None, paroisse_id=None):
     else:
         base_url = URL_ESPACE_SPIRITUEL
 
+        # v7.21.2 — LE LIEN PUBLIC CONNAÎT SA MAISON (la demande) : depuis
+        # une équipe, le lien public, le message WhatsApp et le QR de
+        # l'Espace communautaire mènent à la PAROISSE de l'équipe ; depuis
+        # une paroisse, à la paroisse ; depuis le diocèse, à l'espace du
+        # diocèse entier. Le contexte voyage par ?p= — la porte que
+        # l'espace public lit déjà (bienvenue nominative, actualités,
+        # intentions et équipes de la communauté). (Le QR « page
+        # d'accueil », lui, reste la porte du gestionnaire pour les
+        # responsables : il ne bouge pas.)
+        _pid_public = paroisse_id
+        if not _pid_public and equipe_id:
+            try:
+                _row_pid = c.execute("SELECT paroisse_id FROM equipes WHERE id=?",
+                                     (equipe_id,)).fetchone()
+                _pid_public = _row_pid[0] if _row_pid else None
+            except Exception:
+                _pid_public = None
+        _nom_public = None
+        if _pid_public:
+            try:
+                _row_nom = c.execute("SELECT nom FROM paroisses WHERE id=?",
+                                     (_pid_public,)).fetchone()
+                _nom_public = _row_nom[0] if _row_nom else None
+            except Exception:
+                _nom_public = None
+        lien_public = _lien_espace_public(_pid_public)
+
         st.markdown("#### 🌐 Lien Public (Pour tout le monde)")
-        st.caption("Partagez ce lien dans vos groupes familiaux ou avec des personnes intéressées par la prière.")
-        lien_public = f"{base_url}/?espace=1"
-        message_public = f"Frères et sœurs, voici l'Espace de Prière et Méditation du Diocèse de Grand-Bassam :\n{lien_public}\n\nBon temps de ressourcement ! 🙏"
+        if _nom_public:
+            st.caption("Ce lien ouvre l'espace communautaire de la paroisse "
+                       + str(_nom_public) + " — partagez-le dans vos groupes "
+                       "familiaux ou avec des personnes intéressées par la "
+                       "prière.")
+        else:
+            st.caption("Partagez ce lien dans vos groupes familiaux ou avec "
+                       "des personnes intéressées par la prière.")
+        if _nom_public:
+            message_public = ("Frères et sœurs, voici l'Espace de Prière et "
+                              "Méditation de la communauté " + str(_nom_public)
+                              + " (Diocèse de Grand-Bassam) :\n" + lien_public
+                              + "\n\nBon temps de ressourcement ! 🙏")
+        else:
+            message_public = ("Frères et sœurs, voici l'Espace de Prière et "
+                              "Méditation du Diocèse de Grand-Bassam :\n"
+                              + lien_public
+                              + "\n\nBon temps de ressourcement ! 🙏")
         wa_public = f"https://wa.me/?text={urllib.parse.quote(message_public, safe=':/?=')}"
         st.markdown(f"""<a href="{wa_public}" target="_blank" class="whatsapp-link">📱 Partager l'espace public sur WhatsApp</a>""", unsafe_allow_html=True)
         st.code(lien_public)
@@ -1213,6 +1275,7 @@ def afficher_etat_presences_globales(equipe_id):
     taux_equipe['Taux global'] = round(df['Est_Engage'].mean() * 100, 1)
 
     df_affichage = pivot.copy()
+    df_affichage['N°'] = df_affichage['N°'].astype(str)   # v7.18.3 — « N° » uniforme : les entiers et le '' du bilan ne cohabitent plus (fin de l'alerte Arrow)
     for col in TYPES_EVENEMENTS + ['Taux global']: df_affichage[col] = df_affichage[col].apply(lambda x: f"{x:.1f}%")
 
     df_ligne_equipe = pd.DataFrame([taux_equipe])
@@ -1314,6 +1377,7 @@ def afficher_etat_presences_paroisse(paroisse_id):
     taux_paroisse['Taux global'] = round(df['Est_Engage'].mean() * 100, 1)
 
     df_affichage = pivot.copy()
+    df_affichage['N°'] = df_affichage['N°'].astype(str)   # v7.18.3 — « N° » uniforme : les entiers et le '' du bilan ne cohabitent plus (fin de l'alerte Arrow)
     for col in TYPES_EVENEMENTS + ['Taux global']: df_affichage[col] = df_affichage[col].apply(lambda x: f"{x:.1f}%")
 
     df_ligne_paroisse = pd.DataFrame([taux_paroisse])
@@ -1984,7 +2048,12 @@ def injecter_icone_pwa(espace=False, matloc=None):
     lit plus rien dans le localStorage.
     (Le paramètre matloc reste accepté pour la compatibilité des appels ;
      il n'est plus nécessaire à rien.)"""
-    _ver_pwa = "71611"
+    # v7.23.0 — la version PWA suit : le service worker porte désormais le
+    # livret hors-ligne (réseau d'abord, cache en repli) — les téléphones
+    # doivent re-télécharger la nouvelle feuille, pas garder l'ancienne.
+    # v7.24.0 — le livret vit aussi embarqué dans l'Espace de Prière : la
+    # feuille se re-télécharge, la mémoire du téléphone reste la même.
+    _ver_pwa = "72400"
 
     def _icon_data(nom_fichier):
         """v7.9.10 — l'icône lue sur le disque et INCORPORÉE en base64 :
@@ -2064,7 +2133,7 @@ def injecter_icone_pwa(espace=False, matloc=None):
         try { f = window.parent; } catch(e) { return; }
         if (!f || !f.navigator || !('serviceWorker' in f.navigator)) { return; }
         f.navigator.serviceWorker
-          .register('/app/static/sw.js?v=71611').catch(function(){ });
+          .register('/app/static/sw.js?v=72400').catch(function(){ });
       } catch(e) { }
     })();
     </script>
@@ -2181,8 +2250,10 @@ def bloc_chaine_seance(equipes, prefixe_cle="cs"):
        plusieurs : la principale + le surplus —, ou avertissement si
        l'emplacement est vide) ; les « présents spirituellement » (absents)
        sont notés à part, hors chaîne ;
-    2. l'enregistrement d'une NOUVELLE séance : date, ordre des N° méd.
-       (virgules ou flèches), présents spirituellement — puis, MAILLON PAR
+    2. l'enregistrement d'une NOUVELLE séance : date, l'ordre de la chaîne
+       SAISI en sélectionnant les présents DANS L'ORDRE (v7.21.6 — plus de
+       liste de N° tapée à la main), les présents spirituellement DÉDUITS
+       tout seuls par N° croissant — puis, MAILLON PAR
        MAILLON, la zone de saisie de l'intention de CELUI/CHELLE QUI EST
        PRIÉ(E) (elle rejoint directement la 📚 réserve à SON N° méd. — les
        intentions des membres ne passent jamais par la 🕯️ Zone du jour),
@@ -2400,24 +2471,25 @@ def bloc_chaine_seance(equipes, prefixe_cle="cs"):
         _d_nouvelle = st.date_input("Date de la séance", value=date.today(),
                                     min_value=date(2015, 1, 1), max_value=date.today(),
                                     key=f"{prefixe_cle}_ch_date")
-        _ordre_txt = st.text_input(
-            "Ordre de la chaîne — les N° méd. des membres présents physiquement, dans l'ordre",
-            placeholder="Ex : 10, 17, 09, 14, 03, 06 — ou avec des flèches : 10 ---> 17 ---> 09 …",
-            key=f"{prefixe_cle}_ch_ordre")
-        _abs_txt = st.text_input(
-            "Présents spirituellement (facultatif) — les N° méd. des membres absents",
-            placeholder="Ex : 11, 18",
-            key=f"{prefixe_cle}_ch_abs")
-        _nums_aper, _err_aper = _parser_ordre_chaine(_ordre_txt)
+        # v7.21.6 — LA SÉANCE SE SAIT À LA MAIN LEVÉE (la demande) : plus de
+        # liste de N° tapée à la main — les présents physiques se
+        # SÉLECTIONNENT dans l'ordre de la chaîne (l'ordre de la sélection
+        # est l'ordre de la chaîne), et les « présents spirituellement » se
+        # DÉDUISENT tout seuls : tous les membres actifs qui ne sont pas
+        # dans la chaîne, rangés par N° méd. croissant.
+        _lbl2num = {f"{n} — {_num2nom[n]}": n for n in sorted(_num2nom)}
+        _sel_lbls = st.multiselect(
+            "Ordre de la chaîne — sélectionnez les membres présents physiquement, DANS L'ORDRE",
+            options=list(_lbl2num.keys()), key=f"{prefixe_cle}_ch_membres")
+        _nums_aper = [_lbl2num[_l] for _l in _sel_lbls if _l in _lbl2num]
+        st.caption("💡 L'ordre de votre sélection est l'ordre de la chaîne. "
+                   "Pour replacer un maillon : retirez-le, puis re-sélectionnez-le "
+                   "à sa place — ou effacez tout et recommencez.")
         _chaine_valide = False
-        if str(_ordre_txt or "").strip():
-            if _err_aper:
-                st.warning("⚠️ " + _err_aper)
-            elif any(n not in _num2nom for n in _nums_aper):
-                _inconnus = [n for n in _nums_aper if n not in _num2nom]
-                st.warning("⚠️ Le(s) N° méd. " + ", ".join(str(n) for n in _inconnus)
-                           + " n'appartien(nen)t à aucun membre actif de cette équipe "
-                             "(vérifiez les N° dans « 👤 Mes membres »).")
+        if _nums_aper:
+            if len(_nums_aper) < 2:
+                st.warning("⚠️ Une chaîne relie au moins deux membres présents : "
+                           "sélectionnez encore un présent physique.")
             else:
                 _chaine_valide = True
                 _aper = "  →  ".join(
@@ -2426,6 +2498,17 @@ def bloc_chaine_seance(equipes, prefixe_cle="cs"):
                         + str(_nums_aper[0]) + " — "
                         + _num2nom.get(_nums_aper[0], "?")
                         + " : la chaîne se referme toute seule).")
+        # v7.21.6 — LES PRÉSENTS SPIRITUELLEMENT SE DÉDUISENT : les membres
+        # actifs de l'équipe qui ne sont pas dans la chaîne, par N° croissant.
+        _abs_final = sorted(_n for _n in _num2nom if _n not in _nums_aper)
+        if _nums_aper:
+            if _abs_final:
+                st.markdown("🪶 **Présents spirituellement (déduits automatiquement, "
+                            "par N° croissant)** : "
+                            + ", ".join(f"{n} — {_num2nom[n]}" for n in _abs_final))
+            else:
+                st.caption("🪶 Tous les membres actifs sont dans la chaîne — "
+                           "personne hors chaîne aujourd'hui.")
         # v7.11.0 — LES INTENTIONS SE POSENT MAILLON PAR MAILLON : sous chaque
         # maillon « X prie pour Y », la zone porte le NOM DE Y — c'est SON
         # intention qui rejoint la 📚 réserve à SON N° méd. (l'ancienne liste
@@ -2473,8 +2556,7 @@ def bloc_chaine_seance(equipes, prefixe_cle="cs"):
                 st.caption("⚠️ " + str(_sans_num) + " membre(s) actif(s) n'apparai(ssen)t "
                            "pas ci-dessus : leur N° méd. (1-20) n'est pas renseigné — "
                            "à compléter dans « 👤 Mes membres ».")
-            _abs_ap, _ = _parser_nombres_seul(_abs_txt)
-            _abs_ap = [n for n in _abs_ap if n in _num2nom and n not in _nums_aper]
+            _abs_ap = list(_abs_final)
             if _abs_ap:
                 st.markdown("🪶 **Les intentions des présents spirituellement** (hors "
                             "chaîne) — accueillies comme celles des visiteurs :")
@@ -2490,55 +2572,39 @@ def bloc_chaine_seance(equipes, prefixe_cle="cs"):
                                      "intention — laissez vide si rien"))
         if st.button("⛓️ Enregistrer cette chaîne", type="primary",
                      key=f"{prefixe_cle}_ch_save"):
-            if not str(_ordre_txt or "").strip():
-                st.error("Écrivez d'abord l'ordre de la chaîne (les N° méd. des membres "
-                         "présents, séparés par des virgules).")
-            elif _err_aper:
-                st.error("⚠️ " + _err_aper)
+            if len(_nums_aper) < 2:
+                st.error("Sélectionnez d'abord les membres présents physiquement "
+                         "dans l'ordre — au moins deux pour former la chaîne.")
             else:
-                _inconnus = [n for n in _nums_aper if n not in _num2nom]
-                if _inconnus:
-                    st.error("Le(s) N° méd. " + ", ".join(str(n) for n in _inconnus)
-                             + " n'appartien(nen)t à aucun membre actif de cette équipe "
-                             "(vérifiez les N° dans « 👤 Mes membres »).")
-                else:
-                    _abs_final, _ = _parser_nombres_seul(_abs_txt)
-                    _abs_bad = [n for n in _abs_final if n not in _num2nom]
-                    _abs_bad = [n for n in _abs_bad if n not in _nums_aper]
-                    if _abs_bad:
-                        st.error("Les « présents spirituellement » doivent être des "
-                                 "membres de l'équipe (N° méd. "
-                                 + ", ".join(str(n) for n in _abs_bad) + " inconnu(s)).")
-                    else:
-                        _ok, _msg = enregistrer_chaine_seance(
-                            _eid, _d_nouvelle.isoformat(), _nums_aper, _abs_final)
-                        if _ok:
-                            # v7.11.0 — chaque intention rejoint la réserve à la
-                            # hauteur du N° méd. de la personne PRIÉE (le prochain
-                            # du maillon), et celles des présents spirituellement
-                            # à la leur. JAMAIS par la 🕯️ Zone du jour.
-                            _nb_int = 0
-                            for _num_i, _cle_i in _cles_intentions.items():
-                                _txt_i = str(st.session_state.get(_cle_i, "") or "").strip()
-                                if not _txt_i:
-                                    continue
-                                _ok_i, _msg_i = ajouter_intention_reserve(
-                                    _num_i, _txt_i, auteur_nom=_num2nom.get(_num_i),
-                                    equipe_id=_eid, source="chaine")
-                                if _ok_i:
-                                    _nb_int += 1
-                                else:
-                                    st.warning(_msg_i)
-                            for _k in (f"{prefixe_cle}_ch_ordre", f"{prefixe_cle}_ch_abs",
-                                       *_cles_intentions.values()):
-                                st.session_state.pop(_k, None)
-                            st.session_state["flash_success"] = (
-                                _msg + (" 📚 " + str(_nb_int)
-                                        + " intention(s) ajoutée(s) à la réserve, "
-                                          "chacune sous le N° méd. de la personne priée."
-                                        if _nb_int else ""))
-                            st.rerun()
-                        st.error(_msg)
+                _ok, _msg = enregistrer_chaine_seance(
+                    _eid, _d_nouvelle.isoformat(), _nums_aper, _abs_final)
+                if _ok:
+                    # v7.11.0 — chaque intention rejoint la réserve à la
+                    # hauteur du N° méd. de la personne PRIÉE (le prochain
+                    # du maillon), et celles des présents spirituellement
+                    # à la leur. JAMAIS par la 🕯️ Zone du jour.
+                    _nb_int = 0
+                    for _num_i, _cle_i in _cles_intentions.items():
+                        _txt_i = str(st.session_state.get(_cle_i, "") or "").strip()
+                        if not _txt_i:
+                            continue
+                        _ok_i, _msg_i = ajouter_intention_reserve(
+                            _num_i, _txt_i, auteur_nom=_num2nom.get(_num_i),
+                            equipe_id=_eid, source="chaine")
+                        if _ok_i:
+                            _nb_int += 1
+                        else:
+                            st.warning(_msg_i)
+                    for _k in (f"{prefixe_cle}_ch_membres",
+                               *_cles_intentions.values()):
+                        st.session_state.pop(_k, None)
+                    st.session_state["flash_success"] = (
+                        _msg + (" 📚 " + str(_nb_int)
+                                + " intention(s) ajoutée(s) à la réserve, "
+                                  "chacune sous le N° méd. de la personne priée."
+                                if _nb_int else ""))
+                    st.rerun()
+                st.error(_msg)
 
     # ── 3. les séances précédentes ─────────────────────────────────────────
     _hist = historique_chaines_seance(_eid, limite=12)
@@ -2948,6 +3014,8 @@ def cotis_relance_message_collectif(equipe_nom, annee_debut, lignes,
         "💼 Montants :\n"
         f"• Adulte — {_ma_r} FCFA (réabonnement) · {_ma_a} FCFA (nouveau)\n"
         f"• Jeune — {_mj_r} FCFA (réabonnement) · {_mj_a} FCFA (nouveau Jeune)\n\n"
+        "💬 Un versement partiel compte déjà : le restant se règle à ta "
+        "prochaine rencontre avec ton responsable.\n\n"
         "💵 Paie auprès de ton responsable d'équipe — en espèces ou en "
         "mobile money (Wave, Orange Money) : il note ton paiement et "
         "t'édite ton reçu numéroté immédiatement.\n\n"
@@ -2969,6 +3037,16 @@ def cotis_relance_message_membre(ligne, annee_debut, reglages=None,
     _a, _b = int(annee_debut), int(annee_debut) + 1
     _qui = f"{ligne.get('prenom', '')} {ligne.get('nom', '')}".strip() or "Cher équipier"
     _montant = cotis_relance_fcfa(ligne.get("montant", 0))
+    # v7.21.6 — LE VERSEMENT PARTIEL DANS LA RELANCE : ce qui est déjà
+    # versé est honoré, le restant seul se demande.
+    _verse_l = int(ligne.get("verse") or 0)
+    _restant_l = int(ligne.get("restant") or 0)
+    if _verse_l > 0 and _restant_l > 0:
+        _montant_ligne = (f"{cotis_relance_fcfa(_restant_l)} FCFA restants "
+                          f"(déjà versé {cotis_relance_fcfa(_verse_l)} sur "
+                          f"{cotis_relance_fcfa(ligne.get('montant', 0))})")
+    else:
+        _montant_ligne = f"{_montant} FCFA"
     _ech = ligne.get("echeance_aff", "")
     _jours = ligne.get("jours")
     # v7.16.9 — LE REPORT D'ÉCHÉANCE DANS LA RELANCE : quand un report a
@@ -2976,14 +3054,14 @@ def cotis_relance_message_membre(ligne, annee_debut, reglages=None,
     # le dit (« Report accordé ») au lieu du délai de rigueur.
     _rep = bool(ligne.get("report"))
     if ligne.get("nature") == "abonnement":
-        _l_nature = f"📝 Abonnement (mention « Nouveau ») — {_montant} FCFA"
+        _l_nature = f"📝 Abonnement (mention « Nouveau ») — {_montant_ligne}"
         _l_ech = ((f"🗓️ Report accordé — à régler au plus tard le {_ech}")
                   if (_rep and not (_jours is not None and _jours < 0)) else
                   (f"⏰ Le {_ech} est passé — va voir ton responsable dès "
                    "aujourd'hui." if (_jours is not None and _jours < 0) else
                    f"🗓️ À régler au plus tard le {_ech}"))
     else:
-        _l_nature = f"🔄 Réabonnement — {_montant} FCFA"
+        _l_nature = f"🔄 Réabonnement — {_montant_ligne}"
         _l_ech = ((f"🗓️ Report accordé — à régler au plus tard le {_ech}")
                   if (_rep and not (_jours is not None and _jours < 0)) else
                   (f"⏰ Le délai de rigueur du {_ech} est passé — va voir ton "
@@ -3190,7 +3268,17 @@ def recu_cotisation_pdf(recu, porteur="Diocèse de Grand-Bassam",
     _bloc("Mode de paiement", f"{_mode}  —  payé le {_d_paiement}")
     # v7.14.3 — la situation se dit sobrement : « À jour » (l'échéance et
     # la règle des montants ne voyagent plus sur le papier).
-    _bloc("Situation d'abonnement", "À jour")
+    # v7.21.6 — LE VERSEMENT PARTIEL SE DIT AU PAPIER : le total versé à
+    # ce jour, l'attendu gelé au premier geste, le restant — le reçu reste
+    # authentique, la situation se lit sans détour.
+    _att_recu = recu.get("montant_attendu")
+    if (_att_recu is not None and _montant < int(_att_recu)):
+        _sit_txt = (f"Versement partiel — total versé à ce jour : {_montant:,} FCFA "
+                    f"(attendu : {int(_att_recu):,} FCFA — le restant se règle "
+                    "au prochain versement)").replace(",", " ")
+        _bloc("Situation d'abonnement", _sit_txt)
+    else:
+        _bloc("Situation d'abonnement", "À jour")
     _bloc("Reçu noté par", f"{_enregistré_par}"
           + ("  —  paiement en main propre noté par le responsable"
              if (recu.get("origine") or "caisse") == "caisse" else ""))
@@ -3238,7 +3326,8 @@ def recu_pdf_de_numero(numero_recu, porteur=None, echeance=None):
          "annee_debut": _info[4], "mode_paiement": _info[5],
          "nom": _info[6], "prenom": _info[7], "matloc": _info[8],
          "equipe": _info[9], "paroisse": _info[10],
-         "enregistre_par": _info[11], "origine": _info[12]},
+         "enregistre_par": _info[11], "origine": _info[12],
+         "montant_attendu": (_info[13] if len(_info) > 13 else None)},
         porteur=porteur or _reglages.get("cotis_porteur"),
         echeance_iso=echeance)
 
@@ -3273,7 +3362,9 @@ def maison_versement(dest_code, titre, annee, paroisse_id=None,
                           cotis_declaration_confirmer_mensuelle,
                           cotis_declaration_confirmer_abonnement,
                           cotis_declaration_retirer,
-                          cotis_destination_label, COTIS_DESTINATIONS)
+                          cotis_destination_label, COTIS_DESTINATIONS,
+                          cotis_ve_declarations_attente, cotis_ve_confirmer,
+                          cotis_ve_annuler, cotis_ve_reglees_recentes)
     _lbl_maison = cotis_destination_label(dest_code) or "Trésorerie"
     _modes_lbls = {"especes": "💵 Espèces", "wave": "🌊 Wave",
                    "orange_money": "📱 Orange Money", "mtn_momo": "🟡 MTN MoMo",
@@ -3296,11 +3387,19 @@ def maison_versement(dest_code, titre, annee, paroisse_id=None,
                "à l'autre maison se confirment dans leur caisse à elles.")
     # v7.16.8 — LA NOTE DE LA MAISON (omise jusqu'ici) : le chemin des fonds,
     # posé là où la confirmation se fait — chez le trésorier qui confirme.
+    # v7.19.0 — LES ADDITIFS DES TRÉSORERIES : la règle se déplie en trois
+    # gestes, celle des membres qui s'enchaîne (équipe → paroisse) et celle
+    # des équipes (le ✋ du responsable paroissial).
     st.info("💡 **La note de la maison** — un membre paie directement à la "
             "trésorerie de son équipe ; une équipe paie directement à la "
             "trésorerie de sa paroisse ; une paroisse paie directement à la "
-            "trésorerie de son diocèse. Un paiement au-delà de son entité "
-            "supérieure nécessite une autorisation de son responsable direct.")
+            "trésorerie de son diocèse. Un paiement au-delà de son supérieur "
+            "hiérarchique nécessite l'autorisation de ce dernier : "
+            "un membre qui verse à sa paroisse attend le ✋ de son "
+            "responsable d'équipe ; un membre qui verse à son diocèse attend "
+            "le ✋ de son responsable d'équipe puis celui du responsable de "
+            "sa paroisse ; une équipe qui verse à son diocèse attend le ✋ du "
+            "responsable de sa paroisse.")
 
     _lignes_decl = cotis_div_declarations_maison(dest_code,
                                                  paroisse_id=paroisse_id,
@@ -3308,6 +3407,14 @@ def maison_versement(dest_code, titre, annee, paroisse_id=None,
     _decls_ma = cotis_declarations_attente(dest=dest_code,
                                            paroisse_id=paroisse_id,
                                            annee_debut=annee)
+    # v7.19.0 — LES VERSEMENTS D'ÉQUIPES ADRESSÉS ICI (la règle 3 et le
+    # direct paroissial) : la maison qui reçoit ne les voit qu'après la
+    # chaîne d'autorisation complète.
+    _vers_eq = cotis_ve_declarations_attente(
+        dest=dest_code,
+        paroisse_id=(paroisse_id if dest_code == "paroisse" else None),
+        annee_debut=annee)
+    _vers_eq_regles = cotis_ve_reglees_recentes(dest_code)
 
     # ── LE REFUS EN DEUX TEMPS (ligne ou cible) ──────────────────────────
     if st.session_state.get(f'{key_prefix}_refus_id'):
@@ -3315,11 +3422,15 @@ def maison_versement(dest_code, titre, annee, paroisse_id=None,
                     if _l[0] == st.session_state[f'{key_prefix}_refus_id']),
                    None)
         if _dr:
+            # v7.22.0 — le montant déclaré voyage avec la ligne.
+            _decl_m_dr = ((int(_dr[13]) if (_dr[13] is not None)
+                           else int(_dr[1] or 0))
+                          if len(_dr) > 13 else int(_dr[1] or 0))
             st.warning(f"🕊️ Refuser la déclaration de {_dr[8]} {_dr[9]} "
                        f"({_dr[12] or '—'}) — "
                        f"{cotis_div_type_label(_dr[2]) or _dr[2]}"
                        + (f" — {_dr[4]}" if _dr[4] else "")
-                       + f" · {_fr(_dr[1])} FCFA) ? La ligne reprend son "
+                       + f" · {_fr(_decl_m_dr)} FCFA) ? La ligne reprend son "
                        "« ⏳ à régler » paisible — le membre peut déclarer "
                        "à nouveau.")
             _rc1, _rc2 = st.columns(2)
@@ -3377,6 +3488,12 @@ def maison_versement(dest_code, titre, annee, paroisse_id=None,
             _nom_r = f"{_l_r[8]} {_l_r[9]}"
             _cote_r = (f"{cotis_div_type_label(_l_r[2]) or _l_r[2]}"
                        + (f" — {_l_r[4]}" if _l_r[4] else ""))
+            # v7.22.0 — le montant déclaré se dit au mot juste (les
+            # déclarations vers cette maison restent TOTALES : le
+            # versement partiel ne concerne que la trésorerie de l'équipe).
+            _decl_m_r = ((int(_l_r[13]) if (_l_r[13] is not None)
+                          else int(_l_r[1] or 0))
+                         if len(_l_r) > 13 else int(_l_r[1] or 0))
             _modes_r = list(_modes_lbls.values())
             _dests_r = list(_dest_lbls.keys())
             _idx_mode_r = (list(_modes_lbls.values()).index(
@@ -3385,7 +3502,7 @@ def maison_versement(dest_code, titre, annee, paroisse_id=None,
             _idx_dest_r = (list(_dest_lbls.keys()).index(_lbl_maison_r)
                            if _lbl_maison_r in _dest_lbls else 0)
             st.info(f"🕊️ {_nom_r} ({_l_r[10] or '—'}) déclare avoir versé — "
-                    f"{_cote_r} · {_fr(_l_r[1])} FCFA du {_l_r[3] or '?'} "
+                    f"{_cote_r} · {_fr(_decl_m_r)} FCFA du {_l_r[3] or '?'} "
                     f"({_modes_lbls.get(_l_r[6] or '', _l_r[6] or '—')}). "
                     "Vérifie et confirme : le formulaire arrive prérempli "
                     "avec sa déclaration.")
@@ -3529,6 +3646,96 @@ def maison_versement(dest_code, titre, annee, paroisse_id=None,
         else:
             del st.session_state[f'{key_prefix}_declma_id']
 
+    # ── v7.19.0 — LE REFUS D'UN VERSEMENT D'ÉQUIPE (en deux temps) ───────
+    if st.session_state.get(f'{key_prefix}_ve_refus_id'):
+        _ve_r = next((_v for _v in _vers_eq
+                      if _v[0] == st.session_state[f'{key_prefix}_ve_refus_id']),
+                     None)
+        if _ve_r:
+            _lbl_ve_r = (f"{cotis_destination_label(_ve_r[6]) or _ve_r[6]}"
+                         if dest_code != (_ve_r[6] or "") else _lbl_maison)
+            st.warning(f"🕊️ Refuser le versement déclaré par l'équipe "
+                       f"**{_ve_r[9]}** — {_lbl_ve_r}"
+                       + (f" — {_ve_r[4]}" if _ve_r[4] else "")
+                       + f" · {_fr(_ve_r[3])} FCFA du {_ve_r[7] or '?'} ? "
+                       "La déclaration s'efface et l'équipe peut déclarer "
+                       "à nouveau.")
+            _rv1, _rv2 = st.columns(2)
+            with _rv1:
+                if st.button("✔️ Oui, refuser ce versement",
+                             key=f"{key_prefix}_ve_refus_ok"):
+                    cotis_ve_annuler(
+                        st.session_state[f'{key_prefix}_ve_refus_id'])
+                    del st.session_state[f'{key_prefix}_ve_refus_id']
+                    st.session_state[f'{key_prefix}_flash'] = (
+                        "🕊️ Versement d'équipe refusé — la déclaration "
+                        "s'efface, le trésorier peut déclarer à nouveau.")
+                    st.rerun()
+            with _rv2:
+                if st.button("✖ Annuler",
+                             key=f"{key_prefix}_ve_refus_non"):
+                    del st.session_state[f'{key_prefix}_ve_refus_id']
+                    st.rerun()
+        else:
+            del st.session_state[f'{key_prefix}_ve_refus_id']
+
+    # ── v7.19.0 — LA CONFIRMATION OUVERTE D'UN VERSEMENT D'ÉQUIPE ────────
+    if st.session_state.get(f'{key_prefix}_ve_id'):
+        _ve_c = next((_v for _v in _vers_eq
+                      if _v[0] == st.session_state[f'{key_prefix}_ve_id']),
+                     None)
+        if _ve_c:
+            _lbl_ve_c = cotis_destination_label(dest_code) or _lbl_maison
+            st.info(f"🕊️ L'équipe **{_ve_c[9]}** déclare avoir versé à "
+                    f"{_lbl_ve_c}"
+                    + (f" — {_ve_c[4]}" if _ve_c[4] else "")
+                    + f" · {_fr(_ve_c[3])} FCFA du {_ve_c[7] or '?'} "
+                    f"({_modes_lbls.get(_ve_c[5] or '', _ve_c[5] or '—')}). "
+                    "Vérifie et confirme : le formulaire arrive prérempli "
+                    "avec sa déclaration.")
+            with st.form(f"{key_prefix}_ve_form"):
+                _modes_ve = list(_modes_lbls.values())
+                _idx_mode_ve = (list(_modes_ve).index(
+                    _modes_lbls[_ve_c[5]]) if _ve_c[5] in _modes_lbls else 0)
+                _mode_ve = st.selectbox("Mode de paiement", _modes_ve,
+                                        index=_idx_mode_ve,
+                                        key=f"{key_prefix}_ve_mode")
+                _dests_ve = list(_dest_lbls.keys())
+                _lbl_maison_ve = (cotis_destination_label(dest_code)
+                                  or _lbl_maison)
+                _idx_dest_ve = (list(_dests_ve).index(_lbl_maison_ve)
+                                if _lbl_maison_ve in _dests_ve else 0)
+                _dest_ve = st.selectbox("Reçu par", _dests_ve,
+                                        index=_idx_dest_ve,
+                                        key=f"{key_prefix}_ve_dest",
+                                        help="Là où le versement a été reçu.")
+                if st.form_submit_button("💾 Noter le versement",
+                                         key=f"{key_prefix}_ve_go",
+                                         help="La déclaration de l'équipe "
+                                              "passe réglée — le trésorier "
+                                              "la voit aussitôt ✅."):
+                    _mode_code_ve = ({v: k for k, v in _modes_lbls.items()}
+                                     [_mode_ve])
+                    if cotis_ve_confirmer(
+                            st.session_state[f'{key_prefix}_ve_id'],
+                            _mode_code_ve,
+                            regle_par=st.session_state.get('username'),
+                            destination=_dest_lbls[_dest_ve]):
+                        st.session_state[f'{key_prefix}_flash'] = (
+                            f"Versement de l'équipe {_ve_c[9]} réglé — le "
+                            "trésorier la voit aussitôt ✅ à jour.")
+                    else:
+                        st.session_state[f'{key_prefix}_flash'] = (
+                            "Le règlement n'a pas pu être posé — réessaie.")
+                    del st.session_state[f'{key_prefix}_ve_id']
+                    st.rerun()
+            if st.button("✖ Ne rien régler pour l'instant",
+                         key=f"{key_prefix}_ve_ann"):
+                del st.session_state[f'{key_prefix}_ve_id']
+                st.rerun()
+        else:
+            del st.session_state[f'{key_prefix}_ve_id']
+
     # ── LE MOT DE LA MAISON (flash) ──────────────────────────────────────
     if st.session_state.get(f'{key_prefix}_flash'):
         st.success(st.session_state[f'{key_prefix}_flash'])
@@ -3597,6 +3804,62 @@ def maison_versement(dest_code, titre, annee, paroisse_id=None,
                                       "« ⏳ à régler » paisible."):
                         st.session_state[f'{key_prefix}_declma_refus_id'] = _d_ma[0]
                         st.rerun()
+
+    # ── v7.19.0 — LES VERSEMENTS DES ÉQUIPES ADRESSÉS ICI (la règle 3 et
+    #    le direct paroissial) : la déclaration du trésorier d'équipe
+    #    parvenue chez SA maison — confirmée ou refusée à son geste. ─────
+    st.markdown(f"#### 💼 Versements des équipes — {len(_vers_eq):02d} "
+                "déclaration(s)")
+    if not _vers_eq:
+        st.success("🎉 Rien en attente ici — aucun versement d'équipe "
+                   f"adressé à « {_lbl_maison} » pour cette année.")
+    for _v_eq in _vers_eq:
+        (_id_ve, _eqid_ve, _an_ve, _mont_ve, _prec_ve, _mode_ve, _dest_ve,
+         _decl_ve, _decl_par_ve, _nom_eq_ve, _pid_ve) = _v_eq
+        _seg_par_ve = ""
+        if dest_code == "diocese":
+            _par_ve_nom = c.execute("SELECT nom FROM paroisses WHERE id=?",
+                                    (_pid_ve,)).fetchone()
+            if _pid_ve:
+                _nom_par_ve = (_par_ve_nom[0] if (_par_ve_nom and _par_ve_nom[0])
+                               else "—")
+                _seg_par_ve = f" · paroisse {_nom_par_ve}"
+        _lcol_ve, _xcol_ve = st.columns([7, 1])
+        with _lcol_ve:
+            st.warning(f"🕊️ L'équipe **{_nom_eq_ve}** déclare avoir versé à "
+                       f"{cotis_destination_label(_dest_ve) or _dest_ve}"
+                       + (f" — {_prec_ve}" if _prec_ve else "")
+                       + f" · {_fr(_mont_ve)} FCFA du {_decl_ve or '?'} · "
+                       f"{_modes_lbls.get(_mode_ve or '', _mode_ve or '—')}"
+                       + _seg_par_ve)
+        with _xcol_ve:
+            _bv1, _bv2 = st.columns(2)
+            with _bv1:
+                if st.button("✅", key=f"{key_prefix}_ve_go_{_id_ve}",
+                             help="Confirmer ce versement — le formulaire "
+                                  "arrive prérempli avec la déclaration de "
+                                  "l'équipe."):
+                    st.session_state[f'{key_prefix}_ve_id'] = _id_ve
+                    st.rerun()
+            with _bv2:
+                if st.button("✖", key=f"{key_prefix}_ve_ref_{_id_ve}",
+                             help="Refuser ce versement (avec confirmation) "
+                                  "— la déclaration s'efface et l'équipe "
+                                  "peut déclarer à nouveau."):
+                    st.session_state[f'{key_prefix}_ve_refus_id'] = _id_ve
+                    st.rerun()
+    if _vers_eq_regles:
+        st.caption("🕊️ Versements d'équipes réglés ici ces dernières "
+                   "72 heures :")
+        for _vr_eq in _vers_eq_regles:
+            st.markdown(
+                f"<span style='font-size:0.8rem; color:#1b5e20;'>"
+                f"{str(_vr_eq[5] or '')[:16].replace('T', ' à ')} · équipe "
+                f"{_vr_eq[9]}"
+                + (f" — {_vr_eq[2]}" if _vr_eq[2] else "")
+                + f" · {_fr(_vr_eq[1])} FCFA · "
+                f"{_modes_lbls.get(_vr_eq[3] or '', _vr_eq[3] or '—')} ✅"
+                "</span>", unsafe_allow_html=True)
 
     # ── LES VERSEMENTS RÉGLÉS ICI (les dernières 24 heures — trois jours
     #    sous les yeux, la fenêtre reste de trois jours) ─────────────────

@@ -37,14 +37,18 @@ from database import (c, commit_and_sync, safe_migrate,
                       cotis_div_parametres_lire, cotis_div_parametres_ecrire,
                       # v7.16.7 — le suivi de près de la caisse (lecture pure)
                       cotis_div_declarations_maison, cotis_declarations_attente,
+                      # v7.19.0 — les versements d'équipes qui attendent la
+                      # maison (après le ✋ paroissial, la règle 3)
+                      cotis_ve_declarations_attente,
                       # v7.17.0 — LE LIVRE DES REPORTS DU DIOCÈSE (lecture pure)
                       cotis_reports_abo_livre, cotis_arrieres_annee)
 from services import (hash_password, generer_mot_de_passe, safe_date, afficher_situation,
                       exporter_excel_diocese, periode_affichage, get_periode_pastorale,
                       supprimer_photo, afficher_messages_flash, lien_whatsapp, URL_ESPACE_SPIRITUEL,
                       synchroniser_menu_session, lire_menu_session,
-                      urls_galerie, supprimer_photos_galerie, sauvegarder_illustration,
-                      sauvegarder_photo_locale)
+                      supprimer_photos_galerie)  # v7.27.0 — la saisie Galerie + vit
+                      # désormais dans view_communication.py (urls_galerie,
+                      # sauvegarder_illustration, sauvegarder_photo_locale y sont passés)
 from components import (ajouter_evenement_agenda, afficher_agenda_complet_universel,
                         afficher_whatsapp_tabs, afficher_historique_paroisse,
                         afficher_etat_presences_paroisse, _qrcode_png_bytes,
@@ -325,178 +329,6 @@ def _gestionnaire_theme_publie():
                                              prefixe_cle="dio_theme")
 
 
-def _galerie_plus_saisie():
-    """v7.9.2 — SAISIE / PUBLICATION de la Galerie + : l'onglet
-    « 🖼️ Galerie + » de « 📡 Communication » (le menu autonome du diocèse
-    disparaît ; la saisie rejoint le Service Communication, l'archive
-    après publication rejoint « 📋 Contenu existant »).
-    2 sous-rubriques : « 🏞️ Souvenirs » (photos des évènements) et
-    « 💬 Témoignages » (grâces reçues). Toute la communauté lit."""
-    st.caption("La rubrique « 🖼️ Galerie + » de l'Espace de Prière accueille 2 sous-rubriques : "
-               "**🏞️ Souvenirs** (les photos de notre marche ensemble — pèlerinages, prières "
-               "mensuelles, moments d'équipe) et **💬 Témoignages** (les grâces reçues, avec "
-               "l'accord de ceux qui les vivent). Vous publiez ici ; la communauté lit là.")
-    _vue_gal = st.radio("Sous-rubrique", ["🏞️ Souvenirs", "💬 Témoignages"],
-                        key="dio_galerie_vue", horizontal=True, label_visibility="collapsed")
-    _rub_gal = "souvenirs" if _vue_gal.startswith("🏞") else "temoignages"
-
-    with st.form("form_galerie_plus", clear_on_submit=False):
-        _g_gen = st.session_state.get("gal_gen", 0)
-        _t_gal = st.text_input("Titre *", key=f"gal_t_{_g_gen}",
-                               placeholder="Ex : Pèlerinage diocésain à Assinie"
-                               if _rub_gal == "souvenirs" else
-                               "Ex : Guérison de mon fils après 3 ans de prière")
-        _c_gal1, _c_gal2 = st.columns(2)
-        with _c_gal1:
-            _d_gal = st.date_input("Date de l'évènement (optionnelle)", value=None,
-                                   min_value=date(2015, 1, 1), max_value=date.today(),
-                                   key=f"gal_d_{_g_gen}")
-            _l_gal = st.text_input("Lieu (optionnel)", placeholder="Ex : Assinie-Mafia",
-                                   key=f"gal_l_{_g_gen}")
-        with _c_gal2:
-            _a_gal = st.text_input("Signé par (optionnel)",
-                                   placeholder="Ex : Équipe Sainte Marie" if _rub_gal == "souvenirs"
-                                   else "Ex : Marie, paroisse Saint-Joseph",
-                                   key=f"gal_a_{_g_gen}")
-            _i_gal = st.text_input("…ou collez un LIEN de photo (imgbb…)",
-                                   placeholder="https://i.ibb.co/…",
-                                   key=f"gal_i_{_g_gen}")
-            # v7.9.19 — LE « + » À CÔTÉ DU CHAMP LIEN : chaque clic ajoute un
-            # champ de lien supplémentaire, pour joindre d'autres photos déjà
-            # en ligne (imgbb…) à la même carte.
-            _n_liens = int(st.session_state.get("gal_nb_liens", 0) or 0)
-            _liens_sup = []
-            for _k_l in range(1, _n_liens + 1):
-                _liens_sup.append(st.text_input(
-                    "LIEN de photo " + str(_k_l + 1),
-                    placeholder="https://i.ibb.co/…",
-                    key=f"gal_lien_sup_{_k_l}"))
-            _bplus_gal, _bmoins_gal = st.columns(2)
-            with _bplus_gal:
-                _plus_gal = st.form_submit_button("➕ Ajouter un champ photo",
-                                                  width="stretch")
-            with _bmoins_gal:
-                _moins_gal = (st.form_submit_button("➖ Un champ de moins",
-                                                    width="stretch")
-                              if _n_liens else False)
-        # v7.9.18 — TÉLÉVERSEMENT DIRECT de plusieurs photos en un seul
-        # envoi (demande : Souvenirs / Témoignages). v7.9.19 — PLUS D'ÉCHEC
-        # QUI BLOQUE : si l'hébergement d'images (Cloudinary) n'est pas
-        # configuré ou indisponible, chaque photo est rangée DANS
-        # L'APPLICATION (static/galerie/…) et s'affiche exactement pareil ;
-        # le champ lien ci-dessus reste accepté pour une photo déjà en ligne.
-        _f_gal = st.file_uploader(
-            "📷 Téléverser une ou plusieurs photos (facultatif — JPG/PNG/WebP)",
-            accept_multiple_files=True, type=["jpg", "jpeg", "png", "webp"],
-            key=f"gal_upload_multi_{_g_gen}")
-        if _f_gal:
-            st.caption("📷 " + str(len(_f_gal)) + " photo(s) prête(s) : "
-                       + ", ".join(f.name for f in _f_gal[:6])
-                       + (" …" if len(_f_gal) > 6 else ""))
-        _x_gal = st.text_area("Texte" + (" *" if _rub_gal == "temoignages" else " (optionnel)"),
-                              height=110, key=f"gal_x_{_g_gen}",
-                              placeholder="Un mot qui raconte le moment…" if _rub_gal == "souvenirs"
-                              else "Racontez la grâce reçue, avec sobriété et reconnaissance…")
-        if _plus_gal:
-            st.session_state["gal_nb_liens"] = min(_n_liens + 1, 9)
-            st.rerun()
-        if _moins_gal:
-            st.session_state["gal_nb_liens"] = max(_n_liens - 1, 0)
-            st.rerun()
-        if st.form_submit_button("📢 Publier dans la Galerie +", type="primary", width="stretch"):
-            if not _t_gal.strip() or (_rub_gal == "temoignages" and not _x_gal.strip()):
-                st.error("Titre requis (et, pour un témoignage, le texte aussi).")
-            elif _i_gal.strip() and not _i_gal.strip().startswith("http"):
-                st.error("Le lien de la photo doit commencer par https://")
-            else:
-                # v7.9.18 — rassembler les photos : téléversées D'ABORD
-                # (l'ordre de l'album suit l'ordre des fichiers choisis),
-                # puis le(s) lien(s) collé(s) éventuel(s).
-                _urls_gal = []
-                if _f_gal:
-                    for _f in _f_gal:
-                        try:
-                            _u_env = sauvegarder_illustration(_f)
-                        except Exception:
-                            _u_env = None
-                        if not _u_env:
-                            # v7.9.19 — l'hébergeur est absent ou injoignable :
-                            # la photo est reçue quand même, rangée dans
-                            # l'application (static/galerie/…).
-                            try:
-                                _u_env = sauvegarder_photo_locale(_f)
-                            except Exception:
-                                _u_env = None
-                        if _u_env:
-                            _urls_gal.append(_u_env)
-                    if not _urls_gal:
-                        st.error("Aucune photo n'a pu être enregistrée (ni hébergement "
-                                 "d'images, ni rangement local). Vérifiez la connexion "
-                                 "et les droits du dossier « static » ; sinon utilisez "
-                                 "un lien imgbb dans le champ « LIEN de photo ».")
-                        st.stop()
-                    elif len(_urls_gal) < len(_f_gal):
-                        st.warning(str(len(_f_gal) - len(_urls_gal))
-                                   + " photo(s) n'ont pas pu être enregistrées ; "
-                                     "les autres sont publiées.")
-                if _i_gal.strip().startswith("http"):
-                    _urls_gal.append(_i_gal.strip())
-                for _ls in _liens_sup:
-                    if _ls and str(_ls).strip().startswith("http"):
-                        _urls_gal.append(str(_ls).strip())
-                _stock_gal = " | ".join(_urls_gal) if _urls_gal else None
-                c.execute("""INSERT INTO galerie_plus
-                             (rubrique, titre, texte, image_url, date_event, lieu,
-                              auteur_nom, date_publication)
-                             VALUES (?,?,?,?,?,?,?,?)""",
-                          (_rub_gal, _t_gal.strip(), _x_gal.strip() or None,
-                           _stock_gal,
-                           _d_gal.isoformat() if _d_gal else None,
-                           _l_gal.strip() or None, _a_gal.strip() or None,
-                           date.today().isoformat()))
-                commit_and_sync()
-                _n_photos = len(urls_galerie(_stock_gal or ""))
-                st.session_state["flash_success"] = (
-                    "✅ Publié dans « 🖼️ Galerie + → "
-                    + ("🏞️ Souvenirs" if _rub_gal == "souvenirs" else "💬 Témoignages")
-                    + " » (" + str(_n_photos) + " photo(s)) — visible immédiatement "
-                      "dans l'Espace de Prière.")
-                # les champs renaissent propres (génération suivante), y
-                # compris les champs de lien ajoutés par le +
-                st.session_state["gal_gen"] = _g_gen + 1
-                st.session_state.pop("gal_nb_liens", None)
-                st.rerun()
-
-    _publies = c.execute("""SELECT id, titre, image_url, date_event, lieu, auteur_nom, date_publication
-                            FROM galerie_plus WHERE rubrique=?
-                            ORDER BY COALESCE(date_event, date_publication) DESC, id DESC""",
-                         (_rub_gal,)).fetchall()
-    st.markdown("---")
-    _lbl_gal = "🏞️ Souvenirs publiés" if _rub_gal == "souvenirs" else "💬 Témoignages publiés"
-    st.markdown(f"#### {_lbl_gal} ({len(_publies)})")
-    if not _publies:
-        st.info("Aucun élément publié pour l'instant dans cette sous-rubrique.")
-    for (gid, gtitre, gimg, gdevt, glieu, gauteur, gdpub) in _publies:
-        _c_txt, _c_btn = st.columns([10, 2])
-        with _c_txt:
-            _d_aff = gdevt or gdpub
-            _n_gal = len(urls_galerie(gimg or ""))
-            st.write(f"📌 **{gtitre}** — {_d_aff or 'sans date'}"
-                     + (f" · 📍 {glieu}" if glieu else "")
-                     + (f" · ✍️ {gauteur}" if gauteur else ""))
-            if gimg:
-                # v7.9.18 — une entrée peut porter plusieurs photos
-                st.caption("🖼️ " + (str(_n_gal) + " photos"
-                                    if _n_gal > 1 else str(gimg)))
-        with _c_btn:
-            if st.button("🗑️", key=f"gal_del_{gid}"):
-                supprimer_photos_galerie(gimg)
-                c.execute("DELETE FROM galerie_plus WHERE id=?", (gid,))
-                commit_and_sync()
-                st.session_state["flash_success"] = "Élément retiré de la Galerie +. 🗑️"
-                st.rerun()
-
-
 def show_diocese():
     d_info = c.execute("SELECT nom, responsable, bureau FROM diocese WHERE id=?", (1,)).fetchone()
     nom_dio = d_info[0] if d_info else "Diocèse"
@@ -512,11 +344,17 @@ def show_diocese():
     except Exception:
         safe_migrate("ALTER TABLE diocese ADD COLUMN whatsapp_responsable TEXT")
 
+    # v7.20.0 — LA NOUVELLE NAVIGATION DIOCÈSE (la disposition demandée) :
+    # « 📌 Suivi » monte avant « 🕊️ Espace spirituel » et « 💼 Ressources » ;
+    # la rubrique « 🔍 Rechercher matricule » QUITTE le menu — la fiche
+    # éclair se mue en une section de « 📋 Gérer paroisses », juste avant
+    # « 📋 Consultation des paroisses ». La mémoire des sessions suit :
+    # l'ancienne rubrique ramène à la salle de contrôle.
     _rubriques_dio = [
         "🏛️ Voir diocèse", "🏘️ Créer paroisses", "📋 Gérer paroisses",
-        "💼 Ressources", "📌 Suivi", "🕊️ Espace spirituel", "💬 WhatsApp",
-        "🔍 Rechercher matricule", "🔐 Gérer les accès", "📊 Statistiques", "📥 Export Excel",
-        "📦 Archives", "🗑️ Réinitialiser"
+        "📌 Suivi", "🕊️ Espace spirituel", "💼 Ressources",
+        "🔐 Gérer les accès", "💬 WhatsApp", "📥 Export Excel",
+        "📊 Statistiques", "📦 Archives", "🗑️ Réinitialiser"
     ]
     # v7.16.7 — LES CAISSES HORS DES ENTITÉS + RESSOURCES : les maisons
     # « 💰 Versement » et « ✨ Cotisations diverses » QUITTENT cette vue
@@ -525,7 +363,8 @@ def show_diocese():
     # mue « 💼 Ressources » — la maison des contrôles du responsable
     # diocésain. La mémoire des sessions suit : l'ancien nom porte le
     # nouveau.
-    _nouveaux_noms_dio = {"📅 Abonnement - Réabonnement": "💼 Ressources"}
+    _nouveaux_noms_dio = {"📅 Abonnement - Réabonnement": "💼 Ressources",
+                          "🔍 Rechercher matricule": "📋 Gérer paroisses"}
     if st.session_state.get("nav_dio") in _nouveaux_noms_dio:
         st.session_state["nav_dio"] = _nouveaux_noms_dio[st.session_state["nav_dio"]]
     if "nav_dio" in st.session_state and st.session_state["nav_dio"] not in _rubriques_dio:
@@ -621,9 +460,42 @@ def show_diocese():
                     st.error("Tous les champs sont requis")
 
     elif menu == "📋 Gérer paroisses":
+        # v7.20.0 — LES TROIS COMPTES DE LA MAISON (la demande) : le titre
+        # porte désormais les équipes et les équipiers du diocèse entier —
+        # « N paroisse(s) — M équipe(s) — K équipier(s) ».
         _n_par = c.execute("SELECT COUNT(*) FROM paroisses").fetchone()[0]
+        _n_eq_t = c.execute("SELECT COUNT(*) FROM equipes").fetchone()[0]
+        _n_mbr_t = c.execute("SELECT COUNT(*) FROM membres WHERE statut='actif'").fetchone()[0]
+        # v7.20.0 — LA FICHE ÉCLAIR DEVIENT UNE SECTION : « le rôle
+        # "🔍 Rechercher matricule" se mue en une section juste avant
+        # "📋 Consultation des paroisses" ». Mêmes champs, mêmes réponses —
+        # une seule chose change : sa place, au sommet de la salle.
+        st.markdown('<h2 style="color:#1A237E;">🔍 Recherche par matricule</h2>', unsafe_allow_html=True)
+        matricule = st.text_input("Matricule (MatLoc ou Matricule)")
+        if matricule.strip():
+            m = c.execute('''SELECT m.matloc, m.matricule, m.nom, m.prenom, m.whatsapp, p.nom, e.nom_equipe, m.photo_path
+                             FROM membres m
+                             LEFT JOIN paroisses p ON m.paroisse_id = p.id
+                             LEFT JOIN equipes e ON m.equipe_id = e.id
+                             WHERE (m.matloc = ? OR m.matricule = ?) AND m.statut = 'actif' ''',
+                          (matricule.upper().strip(), matricule.upper().strip())).fetchone()
+            if m:
+                st.success("Membre trouvé")
+                col_rech1, col_rech2 = st.columns([2, 1])
+                with col_rech1:
+                    st.write(f"**{m[2]} {m[3]}** - MatLoc: {m[0]} | Matricule: {m[1] or '—'}")
+                    st.write(f"💬 WhatsApp: {m[4] or 'Non renseigné'}")
+                    st.markdown(f"🏘️ **Paroisse :** {m[5] or 'Non assignée'}  \n👥 **Équipe :** {m[6] or 'Non assignée'}")
+                with col_rech2:
+                    if m[7]:
+                        try: st.image(m[7], width=100)
+                        except Exception: pass
+            else:
+                st.error("Non trouvé ou membre archivé")
+        st.markdown("---")
         st.markdown('<h2 style="color:#1A237E;">📋 Consultation des paroisses — '
-                    + str(_n_par) + ' paroisse(s)</h2>', unsafe_allow_html=True)
+                    + str(_n_par) + ' paroisse(s) — ' + str(_n_eq_t) + ' équipe(s) — '
+                    + str(_n_mbr_t) + ' équipier(s)</h2>', unsafe_allow_html=True)
         afficher_messages_flash()
 
         for state in ['show_equipes', 'show_equipiers', 'show_membres_equipe']:
@@ -852,7 +724,9 @@ def show_diocese():
                         st.error("Les réglages du registre n'ont pas pu être posés — réessaie.")
 
         total_membres = c.execute("SELECT COUNT(*) FROM membres WHERE statut='actif'").fetchone()[0]
-        payes = c.execute("SELECT COUNT(*) FROM abonnements WHERE annee_debut=? AND statut='paye'", (annee_debut,)).fetchone()[0]
+        # v7.21.6 — « Cotisants » dit les paiements COMPLETS : un versement
+        # partiel reste en course (le total collecté, lui, porte tout).
+        payes = c.execute("SELECT COUNT(*) FROM abonnements WHERE annee_debut=? AND statut='paye' AND (montant_attendu IS NULL OR montant >= montant_attendu)", (annee_debut,)).fetchone()[0]
         total_collecte = c.execute("SELECT COALESCE(SUM(montant), 0) FROM abonnements WHERE annee_debut=? AND statut='paye'", (annee_debut,)).fetchone()[0]
 
         c1, c2, c3 = st.columns(3)
@@ -938,7 +812,7 @@ def show_diocese():
             # relances en deuxième feuille — le carnet du trésorier.
             _suivi = c.execute("""SELECT m.id, p.nom, e.nom_equipe, m.nom, m.prenom,
                                          m.matloc, a.type_abonnement, a.montant,
-                                         a.date_paiement, a.numero_recu
+                                         a.date_paiement, a.numero_recu, a.montant_attendu
                                   FROM membres m
                                   LEFT JOIN equipes e ON m.equipe_id=e.id
                                   LEFT JOIN paroisses p ON m.paroisse_id=p.id
@@ -950,11 +824,20 @@ def show_diocese():
             _rel_par_id = {_l["membre_id"]: _l for _l in _rel_dio}
             _rows_suivi = []
             for _s in _suivi:
-                (_mid, _par, _eq, _nom, _pre, _mat, _type, _mont, _dpay, _nrec) = _s
+                (_mid, _par, _eq, _nom, _pre, _mat, _type, _mont, _dpay, _nrec,
+                 _matt) = _s
                 if _type:
+                    # v7.21.6 — LE VERSEMENT PARTIEL SE DIT DANS L'EXPORT :
+                    # le restant voyage avec la situation du membre.
+                    _partiel_s = (_matt is not None
+                                  and int(_mont or 0) < int(_matt))
                     _rows_suivi.append({"Paroisse": _par or "—", "Équipe": _eq or "—",
                                         "Nom": _nom or "", "Prénom": _pre or "",
-                                        "MatLoc": _mat or "—", "Situation": "✅ À jour",
+                                        "MatLoc": _mat or "—",
+                                        "Situation": (("🟡 Partiel — reste "
+                                                       + str(int(_matt) - int(_mont or 0))
+                                                       + " FCFA") if _partiel_s
+                                                      else "✅ À jour"),
                                         "Nature": "Abonnement" if _type == "abonnement" else "Réabonnement",
                                         "Montant": int(_mont or 0), "Échéance": "—",
                                         "Date paiement": _dpay or "—", "N° reçu": _nrec or "—"})
@@ -1034,7 +917,7 @@ def show_diocese():
 
         for p in c.execute("SELECT id, nom FROM paroisses ORDER BY nom").fetchall():
             pid, nom_paroisse = p
-            stats = c.execute("""SELECT COUNT(m.id) as total, SUM(CASE WHEN a.annee_debut=? AND a.statut='paye' THEN 1 ELSE 0 END) as payes
+            stats = c.execute("""SELECT COUNT(m.id) as total, SUM(CASE WHEN a.annee_debut=? AND a.statut='paye' AND (a.montant_attendu IS NULL OR a.montant >= a.montant_attendu) THEN 1 ELSE 0 END) as payes
                                 FROM membres m LEFT JOIN abonnements a ON m.id=a.membre_id AND a.annee_debut=?
                                 WHERE m.paroisse_id=? AND m.statut='actif'""", (annee_debut, annee_debut, pid)).fetchone()
             total_par, payes_par = stats[0] or 0, stats[1] or 0
@@ -1055,7 +938,7 @@ def show_diocese():
                     st.markdown("---"); st.markdown(f"#### 👥 Équipes de {nom_paroisse}")
                     for eq in c.execute("SELECT id, nom_equipe FROM equipes WHERE paroisse_id=? ORDER BY nom_equipe", (pid,)).fetchall():
                         eid, eq_nom = eq
-                        stats_eq = c.execute("""SELECT COUNT(m.id) as total, SUM(CASE WHEN a.annee_debut=? AND a.statut='paye' THEN 1 ELSE 0 END) as payes
+                        stats_eq = c.execute("""SELECT COUNT(m.id) as total, SUM(CASE WHEN a.annee_debut=? AND a.statut='paye' AND (a.montant_attendu IS NULL OR a.montant >= a.montant_attendu) THEN 1 ELSE 0 END) as payes
                                               FROM membres m LEFT JOIN abonnements a ON m.id=a.membre_id AND a.annee_debut=?
                                               WHERE m.equipe_id=? AND m.statut='actif'""", (annee_debut, annee_debut, eid)).fetchone()
                         total_eq, payes_eq = stats_eq[0] or 0, stats_eq[1] or 0
@@ -1175,21 +1058,17 @@ def show_diocese():
                             key="dio_esprit_vue", horizontal=True, label_visibility="collapsed")
 
         if _vue_dio == "📡 Communication":
+            # v7.27.0 — LE SAS, ENTRÉE DIRECTE : la saisie de la Galerie +
+            # a rejoint le Service Communication (onglet « 🖼️ Galerie + »,
+            # AVANT « 🎵 Musique ») — la cellule prépare désormais aussi les
+            # Souvenirs 🏞️ et Témoignages 💬 ; VOUS seul validez ici et
+            # publiez. L'archive après publication vit dans
+            # « 📋 Contenu existant » (onglet « 🖼️ Galerie + »).
             st.caption("🕯️ Le SAS : la cellule Communication prépare et soumet — VOUS seul validez et publiez. "
-                       "Chaque contenu validé rejoint sa zone dédiée de l'Espace de Prière. "
-                       "v7.8.5 : le feuillet mensuel en Équipe est désormais géré par le "
-                       "Service Communication (onglet 🕯️ Thème pastoral).")
-            # v7.9.2 — la SAISIE de la Galerie + rejoint le Service
-            # Communication (le menu autonome du diocèse disparaît) ;
-            # l'archive après publication vit dans « 📋 Contenu existant ».
-            _vue_comm = st.radio("Onglet", ["🕊️ Soumissions (SAS)", "🖼️ Galerie +"],
-                                 key="dio_comm_vue", horizontal=True,
-                                 label_visibility="collapsed")
-            if _vue_comm == "🕊️ Soumissions (SAS)":
-                from views.view_communication_validation import show_validation_communication
-                show_validation_communication()
-            else:
-                _galerie_plus_saisie()
+                       "Chaque contenu validé rejoint sa zone dédiée de l'Espace de Prière — les Souvenirs "
+                       "🏞️ et Témoignages 💬 de la Galerie + désormais aussi (v7.27.0).")
+            from views.view_communication_validation import show_validation_communication
+            show_validation_communication()
 
         else:
             # v7.7 — libellés déclarés UNE SEULE FOIS : le radio et les
@@ -1324,30 +1203,6 @@ def show_diocese():
         st.markdown(f'<h2 style="color:#1A237E;">💬 Messages WhatsApp - {nom_dio}</h2>', unsafe_allow_html=True)
         afficher_whatsapp_tabs(equipe_id=None, paroisse_id=None)
 
-    elif menu == "🔍 Rechercher matricule":
-        st.markdown('<h2 style="color:#1A237E;">🔍 Recherche par matricule</h2>', unsafe_allow_html=True)
-        matricule = st.text_input("Matricule (MatLoc ou Matricule)")
-        if matricule.strip():
-            m = c.execute('''SELECT m.matloc, m.matricule, m.nom, m.prenom, m.whatsapp, p.nom, e.nom_equipe, m.photo_path
-                             FROM membres m
-                             LEFT JOIN paroisses p ON m.paroisse_id = p.id
-                             LEFT JOIN equipes e ON m.equipe_id = e.id
-                             WHERE (m.matloc = ? OR m.matricule = ?) AND m.statut = 'actif' ''',
-                          (matricule.upper().strip(), matricule.upper().strip())).fetchone()
-            if m:
-                st.success("Membre trouvé")
-                col1, col2 = st.columns([2, 1])
-                with col1:
-                    st.write(f"**{m[2]} {m[3]}** - MatLoc: {m[0]} | Matricule: {m[1] or '—'}")
-                    st.write(f"💬 WhatsApp: {m[4] or 'Non renseigné'}")
-                    st.markdown(f"🏘️ **Paroisse :** {m[5] or 'Non assignée'}  \n👥 **Équipe :** {m[6] or 'Non assignée'}")
-                with col2:
-                    if m[7]:
-                        try: st.image(m[7], width=100)
-                        except Exception: pass
-            else:
-                st.error("Non trouvé ou membre archivé")
-
     elif menu == "🔐 Gérer les accès":
         st.markdown('<h2 style="color:#1A237E;">🔐 Gestion des accès</h2>', unsafe_allow_html=True)
         afficher_messages_flash()
@@ -1419,7 +1274,10 @@ def show_diocese():
                                                         annee_debut=_annee_dio_ca)
         _att_dio_cibles = cotis_declarations_attente(dest="diocese",
                                                      annee_debut=_annee_dio_ca)
-        _n_dio_att = len(_att_dio_lignes) + len(_att_dio_cibles)
+        # v7.19.0 — les versements des équipes parvenus après le ✋ paroissial
+        _att_dio_ve = cotis_ve_declarations_attente(dest="diocese",
+                                                    annee_debut=_annee_dio_ca)
+        _n_dio_att = len(_att_dio_lignes) + len(_att_dio_cibles) + len(_att_dio_ve)
         _n_dio_recus = c.execute("""SELECT
                 (SELECT COUNT(*) FROM cotisations_diverses d
                  JOIN membres m ON d.membre_id=m.id
