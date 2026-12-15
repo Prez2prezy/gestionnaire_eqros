@@ -13,12 +13,20 @@ from database import (c, commit_and_sync, verifier_reparer_intentions, jours_dep
                       _assurer_table_reserve, reserve_compteur, reserve_lignes,
                       retirer_intention_reserve, publier_reserve_due,
                       OBJECTIF_RESERVE,
+                      # v7.27.3 — la réserve des N° méd. (le tiroir où puiser,
+                      # dans l'ordre de la chaîne paroissiale)
+                      reserve_numeros_equipe, reserve_paroisse_usage,
+                      reserve_ordre_paroisse, reserve_etiquette,
+                      reserve_choix_valeur, num_med_propre,
                       mission_creer, missions_equipe,
                       mission_rapport_enregistrer, mission_supprimer,
                       mission_prochaine_seance, derniere_chaine_seance,
                       # v7.14.0 — la caisse de la cotisation
                       cotis_parametres_lire, cotis_categorie_membre,
                       cotis_montant_suggere, cotis_enregistrer_paiement,
+                      # v7.21.6 — le registre des versements (paiement
+                      # partiel ou total : le restant se suit tout seul)
+                      cotis_versements_membre, cotis_solde_membre,
                       # v7.14.2 — la mention « NOUVEAU » (champ « Statut »)
                       cotis_membre_nouveau, cotis_nature_membre,
                       # v7.14.3 — le numéro manquant se remplit tout seul
@@ -90,7 +98,10 @@ from services import (sauvegarder_photo, supprimer_photo, archiver_membre, safe_
                       afficher_situation, enregistrer_abonnement, verifier_abonnement, 
                       periode_affichage, generer_matricule_unique, get_periode_pastorale,
                       get_max_membres, synchroniser_menu_session, lire_menu_session,
-                      afficher_messages_flash)
+                      afficher_messages_flash,
+                      # v7.20.0 — LA DÉSIGNATION DU TRÉSORIER VIT DÉSORMAIS ICI :
+                      # le compte trésorier se crée dans « 👥 Mon équipe ».
+                      hash_password, generer_mot_de_passe)
 from components import (ajouter_evenement_agenda, afficher_agenda_complet_universel, 
                         afficher_historique_suivi, afficher_whatsapp_tabs, widget_type_abonnement, 
                         enregistrer_presence_equipe, afficher_etat_presences_globales,
@@ -1305,7 +1316,10 @@ def show_equipe():
         # autres tâches qui lui sont dévolues concernant les finances. »
         # La maison des finances de l'équipe garde tout son contenu — le
         # 💼 Trésorier, lui, garde SA maison (« 💼 Trésorerie »).
-        _rubriques_eq = ["👥 Mon équipe", "👤 Mes membres", "💼 Ressources", "📌 Suivi", "💬 WhatsApp", "📦 Archives"]
+        # v7.20.0 — LA NOUVELLE NAVIGATION ÉQUIPE (la disposition demandée) :
+        # « 📌 Suivi » monte avant « 💼 Ressources » ; la maison de l'équipe
+        # garde ses six rubriques — l'ordre suit la vie de la maison.
+        _rubriques_eq = ["👥 Mon équipe", "👤 Mes membres", "📌 Suivi", "💼 Ressources", "💬 WhatsApp", "📦 Archives"]
     # v7.16.7 — la mémoire des sessions suit : l'ancien nom porte le nouveau.
     if st.session_state.get("nav_eq") == "📅 Abonnement - Réabonnement":
         st.session_state["nav_eq"] = "💼 Ressources"
@@ -1343,16 +1357,54 @@ def show_equipe():
                     else: st.error("Le nom du responsable est obligatoire.")
 
             # v7.16.3 — LE 💼 TRÉSORIER DE LA CAISSE (dossier c) : le
-            # responsable voit QUI tient la trésorerie de son équipe ; le
-            # compte se désigne chez la paroisse (« 👥 Mes équipes »), à la
-            # manière du compte de la cellule communication.
+            # responsable voit QUI tient la trésorerie de son équipe.
+            # v7.20.0 — LA DÉSIGNATION DÉMÉNAGE CHEZ L'ÉQUIPE (la demande) :
+            # « déplacer "💼 Désigner un trésorier" dans "👥 Mon équipe",
+            # en lieu et place de la carte "pas encore désigné" ». Le
+            # responsable désigne lui-même la personne qui tiendra la caisse ;
+            # la paroisse garde la vue du compte et le retrait de l'accès.
             _tres_eq = c.execute("SELECT username FROM utilisateurs WHERE equipe_id=? AND role='tresorier'", (eid,)).fetchone()
             if _tres_eq:
                 st.info(f"💼 Trésorier de la caisse : **{_tres_eq[0]}** — cette personne "
                         "ouvre la trésorerie de l'équipe avec son propre accès (la caisse, rien d'autre).")
             else:
-                st.info("💼 Trésorier de la caisse : pas encore désigné — la demande se fait "
-                        "auprès de la paroisse (« 👥 Mes équipes »), qui ouvre l'accès à la trésorerie.")
+                st.info("💼 Trésorier de la caisse : pas encore désigné — désigne ici la personne "
+                        "qui tiendra la trésorerie de l'équipe (son propre accès, la caisse rien d'autre).")
+                if st.session_state.get('form_tres_eq'):
+                    _pid_eq = c.execute("SELECT paroisse_id FROM equipes WHERE id=?", (eid,)).fetchone()
+                    _pid_eq = _pid_eq[0] if _pid_eq else None
+                    with st.form("form_tresorier_eq"):
+                        _nom_tres = st.text_input("Identifiant du trésorier",
+                                                  value=f"{st.session_state.get('username', 'equipe')}-tres",
+                                                  key="tres_user_eq")
+                        _mdp_tres = st.text_input("Mot de passe (laisser vide → généré automatiquement)",
+                                                  type="password", key="tres_pwd_eq")
+                        _ft1, _ft2 = st.columns(2)
+                        if _ft1.form_submit_button("💼 Créer le compte Trésorier", use_container_width=True):
+                            _ident_t = (_nom_tres or "").strip()
+                            if not _ident_t:
+                                st.error("❌ L'identifiant du trésorier est obligatoire.")
+                            elif c.execute("SELECT id FROM utilisateurs WHERE username=?", (_ident_t,)).fetchone():
+                                st.error("❌ Cet identifiant existe déjà.")
+                            else:
+                                _mdp_final_t = (_mdp_tres or "").strip() or generer_mot_de_passe()
+                                c.execute("INSERT INTO utilisateurs (username, password, role, paroisse_id, equipe_id) VALUES (?,?,?,?,?)",
+                                          (_ident_t, hash_password(_mdp_final_t), "tresorier", _pid_eq, eid))
+                                commit_and_sync()
+                                st.session_state['pwd_tres_eq'] = _mdp_final_t
+                                st.session_state['form_tres_eq'] = False
+                                st.rerun()
+                        if _ft2.form_submit_button("✖ Renoncer", use_container_width=True):
+                            st.session_state['form_tres_eq'] = False
+                            st.rerun()
+                elif st.button("💼 Désigner un trésorier",
+                               help="Ouvre un second accès pour l'équipe : la trésorerie seulement, sans le reste du Gestionnaire."):
+                    st.session_state['form_tres_eq'] = True
+                    st.rerun()
+            if st.session_state.get('pwd_tres_eq'):
+                st.markdown(f"<div style='background:#e8f5e9;padding:15px;border-radius:10px;border:1px solid #c8e6c9;'>🔑 Nouveau mot de passe du trésorier : <code style='color:#d84315;font-size:1.2rem;'>{st.session_state['pwd_tres_eq']}</code></div>", unsafe_allow_html=True)
+                if st.button("OK, j'ai noté le mot de passe"):
+                    del st.session_state['pwd_tres_eq']; st.rerun()
 
     elif menu == "👤 Mes membres":
         st.markdown(f'<h2 style="color:#1A237E;">👤 Membres - {nom_equipe}</h2>', unsafe_allow_html=True)
@@ -1370,11 +1422,32 @@ def show_equipe():
             if st.session_state.get('open_form_eq') == "ajout":
                 with st.container():
                     st.markdown("---\n#### ➕ Nouveau membre")
+                    # v7.27.3 — LA RÉSERVE D'AVANT LA FORME : l'ordre du
+                    # puisage se calcule une fois, hors du form — d'abord les
+                    # numéros que la PAROISSE entière ne porte pas encore (de
+                    # 01 à 20), puis les moins usités ; le « — » attend.
+                    _occ_aj, _lib_aj, _hc_aj = reserve_numeros_equipe(eid)
+                    _usage_par, _libres_par, _chaines_par, _prochain_par = reserve_paroisse_usage(pid)
+                    _etiquettes_aj = [reserve_etiquette(_n, _usage_par) for _n in
+                                      reserve_ordre_paroisse(_usage_par, _libres_par)]
+                    if _etiquettes_aj:
+                        _etiquettes_aj[0] += "  ★ premier choix"
+                    _choix_aj = ["— (pas encore attribué)"] + _etiquettes_aj
                     with st.form("form_ajout_eq"):
                         c1, c2 = st.columns(2)
                         with c1: nom, prenom = st.text_input("Nom"), st.text_input("Prénom")
                         naissance = st.date_input("Date de naissance", min_value=date(1950,1,1), max_value=date.today())
-                        with c2: whatsapp, numero_meditation = st.text_input("WhatsApp"), st.text_input("N° méditation", max_chars=2)
+                        with c2:
+                            whatsapp = st.text_input("WhatsApp")
+                            numero_meditation = st.selectbox(
+                                "N° méditation (dans la réserve)", _choix_aj,
+                                help="L'ordre du puisage sur la PAROISSE : d'abord les "
+                                     "numéros qu'aucune équipe ne porte encore (de 01 à 20), "
+                                     "puis les moins usités — à compte égal, on repart de 01 "
+                                     "à 20. L'esprit : que la paroisse tisse ses chaînes des "
+                                     "vingt mystères. Voir « 🔢 Réserve des N° méd. » en bas "
+                                     "de page. Le N° méd. porte la dizaine du jour qui "
+                                     "revient à la prière du membre.")
                         photo = st.file_uploader("Photo", type=['jpg','png','jpeg','webp'])
                         # COHABITATION : lien imgbb prioritaire, sinon fichier
                         photo_lien = st.text_input("…ou lien de photo (https://... — ex. imgbb : i.ibb.co/…)")
@@ -1406,7 +1479,12 @@ def show_equipe():
                                     st.error("Le lien de photo doit commencer par https://")
                                 else:
                                     matloc = generer_matricule_unique()
-                                    c.execute("""INSERT INTO membres (matloc, nom, prenom, date_naissance, whatsapp, date_adhesion, paroisse_id, equipe_id, statut, numero_meditation, matricule, mention_nouveau, mention_annee) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""", (matloc, nom, prenom, naissance.isoformat(), whatsapp, date_adhesion.isoformat(), pid, eid, 'actif', numero_meditation, matricule_nat, ('Nouveau' if statut_mention == "Nouveau" else None), (get_periode_pastorale()[0] if statut_mention == "Nouveau" else None)))
+                                    # v7.27.3 — le « — » de la réserve ne pose pas
+                                    # encore de numéro (None, pas une chaîne) ;
+                                    # l'étiquette « N° 16 — … » pose 16 — la même
+                                    # porte propre pour tous les choix.
+                                    _num_med_val = reserve_choix_valeur(numero_meditation)
+                                    c.execute("""INSERT INTO membres (matloc, nom, prenom, date_naissance, whatsapp, date_adhesion, paroisse_id, equipe_id, statut, numero_meditation, matricule, mention_nouveau, mention_annee) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""", (matloc, nom, prenom, naissance.isoformat(), whatsapp, date_adhesion.isoformat(), pid, eid, 'actif', _num_med_val, matricule_nat, ('Nouveau' if statut_mention == "Nouveau" else None), (get_periode_pastorale()[0] if statut_mention == "Nouveau" else None)))
                                     mid = c.lastrowid
                                     # COHABITATION : lien imgbb prioritaire, sinon upload Cloudinary/local
                                     photo_finale = photo_lien.strip() if photo_lien.strip() else (sauvegarder_photo(photo, matloc) if photo else None)
@@ -1440,6 +1518,25 @@ def show_equipe():
                     # v7.14.2 — et la mention « Nouveau » avec elle.
                     m_data = c.execute("SELECT nom, prenom, date_naissance, whatsapp, photo_path, numero_meditation, date_adhesion, matricule, mention_nouveau, mention_annee FROM membres WHERE id=?", (id_m,)).fetchone()
                     if m_data:
+                        # v7.27.3 — LA RÉSERVE DANS LA CORRECTION : le numéro
+                        # actuel du membre reste posé (même si un confrère le
+                        # porte — le conflit se voit dans la réserve et se
+                        # corrige ici, en connaissance) ; les autres choix
+                        # suivent l'ordre du puisage paroissial. Une valeur
+                        # hors 1–20 se garde telle quelle tant qu'elle n'est
+                        # pas corrigée.
+                        _occ_mod, _lib_mod, _hc_mod = reserve_numeros_equipe(eid)
+                        _usage_pm, _libres_pm, _chaines_pm, _prochain_pm = reserve_paroisse_usage(pid)
+                        _brut_med = str(m_data[5] or "").strip()
+                        _n_actuel = num_med_propre(_brut_med)
+                        _choix_mod = ([_brut_med] if _brut_med
+                                      else ["— (pas encore attribué)"])
+                        # v7.27.3 — les autres choix suivent l'ordre du puisage
+                        # paroissial (libres d'abord, moins usités ensuite) ; le
+                        # numéro actuel ne se répète pas deux fois au tiroir.
+                        _choix_mod += [reserve_etiquette(_n, _usage_pm) for _n in
+                                       reserve_ordre_paroisse(_usage_pm, _libres_pm)
+                                       if _n != _n_actuel]
                         with st.form(f"form_mod_eq_{id_m}"):
                             st.text_input("MatLoc", value=matloc, disabled=True)
                             new_nom, new_prenom = st.text_input("Nom", value=m_data[0]), st.text_input("Prénom", value=m_data[1])
@@ -1448,7 +1545,12 @@ def show_equipe():
                             dn_initiale = safe_date(m_data[2]) if m_data[2] else date.today()
                             da_initiale = safe_date(m_data[6]) if m_data[6] else date.today()
                             
-                            new_whatsapp, new_num_med = st.text_input("WhatsApp", value=m_data[3]), st.text_input("N° méditation", value=m_data[5] or "", max_chars=2)
+                            new_whatsapp = st.text_input("WhatsApp", value=m_data[3])
+                            _num_med_sel = st.selectbox(
+                                "N° méditation (dans la réserve)", _choix_mod,
+                                help="Le numéro actuel reste posé ; les autres choix "
+                                     "suivent l'ordre du puisage paroissial : libres "
+                                     "d'abord, puis les moins usités (1–20).")
                             
                             # 3. ON AJOUTE LES CASES DATES COMME DANS LE FORMULAIRE D'AJOUT
                             col_date, col_mle = st.columns(2)
@@ -1490,8 +1592,12 @@ def show_equipe():
                                         _lien_ok = False
                                     # 4. ON MET À JOUR LA BASE DE DONNÉES AVEC LES DATES
                                     # v7.14.2 — et la mention « Nouveau » (une année).
+                                    # v7.27.3 — le « — » de la réserve ne pose pas
+                                    # encore de numéro ; l'étiquette pose son N° —
+                                    # la même porte propre qu'à l'ajout.
+                                    _num_med_sauv = reserve_choix_valeur(_num_med_sel)
                                     c.execute("UPDATE membres SET nom=?, prenom=?, date_naissance=?, whatsapp=?, numero_meditation=?, date_adhesion=?, matricule=?, mention_nouveau=?, mention_annee=? WHERE id=?", 
-                                              (new_nom, new_prenom, new_date_naissance.isoformat(), new_whatsapp, new_num_med, new_date_adhesion.isoformat(), new_matricule, ('Nouveau' if statut_mention == "Nouveau" else None), (_annee_mnt if statut_mention == "Nouveau" else None), id_m))
+                                              (new_nom, new_prenom, new_date_naissance.isoformat(), new_whatsapp, _num_med_sauv, new_date_adhesion.isoformat(), new_matricule, ('Nouveau' if statut_mention == "Nouveau" else None), (_annee_mnt if statut_mention == "Nouveau" else None), id_m))
                                     # COHABITATION : lien imgbb prioritaire, sinon fichier
                                     photo_finale = None
                                     if new_photo_lien.strip() and _lien_ok:
@@ -1556,6 +1662,47 @@ def show_equipe():
                         del st.session_state['delete_membre_id']; st.success("Membre supprimé"); st.rerun()
                 with col2:
                     if st.button("❌ Annuler"): del st.session_state['delete_membre_id']; st.rerun()
+        
+        # v7.27.3 — LA RÉSERVE DES N° MÉD. (demande du diocèse) : le point
+        # des numéros attribués, la liste des libres — le tiroir d'où l'on
+        # puise avant d'ajouter ou de corriger un membre. Posé AVANT
+        # « 📥 Export des données », et même si la liste est vide : une
+        # réserve neuve se voit aussi.
+        _occ, _lib, _hc = reserve_numeros_equipe(eid)
+        st.markdown("---\n### 🔢 Réserve des N° méd.")
+        st.caption("La dizaine du jour se partage en vingt numéros : le N° méd. "
+                   "dit quelle dizaine revient à la prière du membre. Les numéros "
+                   "✨ sont libres — tu y puises à l'ajout comme à la correction ; "
+                   "les 🔒 portent déjà leur fidèle.")
+        _cases_res = []
+        for _n in range(1, 21):
+            if _n in _occ:
+                _qui = _occ[_n][0] if len(_occ[_n]) == 1 else "⚠️ " + " & ".join(_occ[_n])
+                _cases_res.append(f"🔒 **{_n}** — {_qui}")
+            else:
+                _cases_res.append(f"✨ **{_n}**")
+        _colA, _colB = st.columns(2)
+        with _colA:
+            st.markdown("  \n".join(_cases_res[:10]))
+        with _colB:
+            st.markdown("  \n".join(_cases_res[10:]))
+        st.markdown(f"**{len(_occ)} numéro(s) attribué(s) — {len(_lib)} libre(s)**"
+                    + (f" : {', '.join(str(_n) for _n in _lib)}" if _lib else ""))
+        # v7.27.3 — L'ESPRIT DES CHAÎNES : le tiroir de l'équipe reprend le
+        # point de la paroisse — le premier choix, puis les moins usités.
+        _usage_par, _libres_par, _chaines_par, _prochain_par = reserve_paroisse_usage(pid)
+        st.caption(f"Chaîne de la paroisse : {_chaines_par} chaîne(s) complète(s) — "
+                   f"libres paroissialement : "
+                   f"{', '.join(str(_n) for _n in _libres_par) or 'aucun'} — "
+                   f"premier choix pour un nouveau membre : N° {_prochain_par} "
+                   "(puis les moins usités, en repartant de 01 à 20).")
+        if any(len(_p) > 1 for _p in _occ.values()):
+            st.warning("⚠️ Un numéro porte plusieurs membres actifs — corrige "
+                       "dans la fiche du membre ; la réserve tiendra le compte.")
+        if _hc:
+            st.warning("⚠️ Valeurs hors réserve (1–20) : "
+                       + ", ".join(f"{_nomc} (valeur « {_v} »)" for (_nomc, _v) in _hc)
+                       + " — à rectifier dans la fiche du membre.")
         
         if membres:
             st.markdown("---\n### 📥 Export des données")
@@ -1897,19 +2044,38 @@ def _section_abonnement_equipe(eid, annee, membres_eq):
     # v7.14.3 — LE COMPTEUR COMPTE CE QU'IL DIT : les membres dont le
     # paiement est posé (l'ancienne jointure comptait tout le monde,
     # payé ou non — d'où un « 9/9 » immuable).
-    _totaux = c.execute("""SELECT COUNT(DISTINCT a.membre_id), COALESCE(SUM(a.montant), 0)
+    # v7.21.6 — LES VERSEMENTS PARTIELS NE COMPTENT PAS « COTISANTS » :
+    # le compteur dit les paiements COMPLETS (montant >= montant_attendu ;
+    # les rangées d'antan, sans montant_attendu, restent complètes) ; le
+    # total collecté, lui, porte TOUS les versements posés.
+    _totaux = c.execute("""SELECT SUM(CASE WHEN (a.montant_attendu IS NULL
+                                                OR a.montant >= a.montant_attendu)
+                                           THEN 1 ELSE 0 END),
+                                  COALESCE(SUM(a.montant), 0)
                            FROM abonnements a
                            JOIN membres m ON a.membre_id=m.id
                            WHERE m.equipe_id=? AND m.statut='actif'
                                 AND a.annee_debut=? AND a.statut='paye'""", (eid, annee)).fetchone()
     _cotisants = _totaux[0] or 0
     _total_fcfa = int(_totaux[1] or 0)
+    _nb_partiels = c.execute("""SELECT COUNT(*) FROM abonnements a
+                                JOIN membres m ON a.membre_id=m.id
+                                WHERE m.equipe_id=? AND m.statut='actif'
+                                     AND a.annee_debut=? AND a.statut='paye'
+                                     AND a.montant_attendu IS NOT NULL
+                                     AND a.montant < a.montant_attendu""",
+                             (eid, annee)).fetchone()[0]
     _mc1, _mc2, _mc3 = st.columns(3)
     # v7.14.3 — « Membres 09/09 » remplace « ✅ Cotisants 9/9 » (zéros
     # devant, demande du diocèse)
     _mc1.metric("Membres", f"{_cotisants:02d}/{_nb_membres:02d}")
     _mc2.metric("💰 Total collecté", f"{_fr(_total_fcfa)} FCFA")
     _mc3.metric("⏳ Reste à régler", f"{max(_nb_membres - _cotisants, 0)}")
+    # v7.21.6 — LES VERSEMENTS PARTIELS SE DENT sous le compteur : ils
+    # sont en course, leur restant se règle à la prochaine rencontre.
+    if _nb_partiels:
+        st.caption(f"🟡 dont {_nb_partiels} versement(s) partiel(s) en course — "
+                   "le restant se règle dans la carte du membre.")
 
     # v7.15.0 — LA RELANCE A DÉMÉNAGÉ : la section « 📣 Relances — NN
     # en attente » (v7.14.4) a quitté la caisse pour devenir l'onglet
@@ -1943,8 +2109,14 @@ def _section_abonnement_equipe(eid, annee, membres_eq):
             # d'avant la caisse, chemin « ✏️ ») reçoit son numéro en
             # douceur dès que la caisse le relit — une seule fois.
             cotis_recu_numero_attribuer(m[0], annee)
-            abo_info = c.execute("SELECT type_abonnement, montant, numero_recu, mode_paiement, destination FROM abonnements WHERE membre_id=? AND annee_debut=?", (m[0], annee)).fetchone()
+            # v7.21.6 — LE SOLDE SE RELIT SUR LA LIGNE : le total versé,
+            # l'attendu gelé au premier versement, le restant qui répond.
+            abo_info = c.execute("SELECT type_abonnement, montant, numero_recu, mode_paiement, destination, montant_attendu FROM abonnements WHERE membre_id=? AND annee_debut=?", (m[0], annee)).fetchone()
             type_affiche = "Abonnement" if abo_info[0] == "abonnement" else "Réabonnement"
+            _att_abo = int(abo_info[5]) if (len(abo_info) > 5 and abo_info[5] is not None) else None
+            _vers_abo = int(abo_info[1] or 0)
+            _restant_abo = (max(0, _att_abo - _vers_abo)
+                            if _att_abo is not None else None)
             col_info, col_btn = st.columns([4, 1])
             with col_info:
                 _l_mode = {"especes": "Espèces", "wave": "Wave",
@@ -1955,14 +2127,77 @@ def _section_abonnement_equipe(eid, annee, membres_eq):
                 # avec la ligne (les paiements d'antan se montent sans lui)
                 _l_dest = cotis_destination_label(abo_info[4]) if len(abo_info) > 4 else None
                 # v7.14.2 — le montant se montre en entier (5000, pas 5000.0)
-                st.info(f"{m[1]} {m[2]} ({m[3] or '—'}) – ✅ {type_affiche} ({int(abo_info[1] or 0)} FCFA · {_l_mode})"
-                        + (f" · {_l_dest}" if _l_dest else "") + _l_num)
+                # v7.21.6 — LE VERSEMENT PARTIEL SE DIT 🟡 : déjà versé /
+                # attendu / restant — et le reste se reçoit plus bas.
+                if _restant_abo:
+                    st.warning(f"{m[1]} {m[2]} ({m[3] or '—'}) – 🟡 {type_affiche} partiel — "
+                               f"déjà versé {_fr(_vers_abo)} sur {_fr(_att_abo)} FCFA · "
+                               f"reste {_fr(_restant_abo)} FCFA"
+                               + (f" · {_l_mode}" if abo_info[3] else "")
+                               + (f" · {_l_dest}" if _l_dest else "") + _l_num)
+                else:
+                    st.info(f"{m[1]} {m[2]} ({m[3] or '—'}) – ✅ {type_affiche} ({_fr(_vers_abo)} FCFA · {_l_mode})"
+                            + (f" · {_l_dest}" if _l_dest else "") + _l_num)
             with col_btn:
                 if abo_info[2] and st.button("🧾", key=f"recu_voir_{m[0]}_{annee}", help="Revoir / retélécharger le reçu"):
                     st.session_state['cotis_recu_panel'] = {
                         "numero": abo_info[2], "titre": f"{m[1]} {m[2]}"}
                     st.rerun()
                 if st.button("✏️", key=f"mod_abo_{m[0]}_{annee}"): st.session_state['modif_abo_id'] = m[0]; st.rerun()
+            # v7.21.6 — LE RESTANT SE REÇOIT ICI : le même geste que la
+            # caisse, ouvert tant que le solde n'est pas nul ; le reçu
+            # garde son numéro, le versement s'ajoute au total versé.
+            if _restant_abo:
+                with st.expander(f"💼 Recevoir le restant de {m[1]} {m[2]} "
+                                 f"(reste {_fr(_restant_abo)} FCFA)"):
+                    _mode_p = st.selectbox("Mode de paiement",
+                                           ["💵 Espèces", "🌊 Wave", "📱 Orange Money",
+                                            "🟡 MTN MoMo", "💳 Autre"],
+                                           key=f"cotis_modep_{m[0]}_{annee}")
+                    _dest_p = st.selectbox("Reçu par",
+                                           [lbl for _c, lbl in COTIS_DESTINATIONS],
+                                           key=f"cotis_destp_{m[0]}_{annee}")
+                    _verse_p = st.number_input("Montant versé aujourd'hui (FCFA)",
+                                               min_value=0,
+                                               value=int(_restant_abo), step=500,
+                                               key=f"cotis_versp_{m[0]}_{annee}",
+                                               help="Laissez le restant pour solder ; "
+                                                    "tapez moins pour un nouveau "
+                                                    "versement partiel.")
+                    _note_p = st.text_input("Note (facultative)",
+                                            key=f"cotis_notep_{m[0]}_{annee}")
+                    if _verse_p > _restant_abo:
+                        st.caption("⚠️ Ce montant dépasse le restant — le surplus "
+                                   "sera compté dans l'abonnement.")
+                    _h_vs = cotis_versements_membre(m[0], annee)
+                    if _h_vs:
+                        st.caption("🧾 Versements déjà notés : " + " · ".join(
+                            f"{_fr(_v[0])} FCFA le {str(_v[6] or '')[:10]}"
+                            for _v in _h_vs))
+                    if st.button("✅ Enregistrer le versement + éditer le reçu",
+                                 key=f"cotis_gop_{m[0]}_{annee}",
+                                 type="primary"):
+                        if int(_verse_p) <= 0:
+                            st.error("Tapez d'abord le montant versé aujourd'hui.")
+                        else:
+                            _mode_code_p = {"💵 Espèces": "especes", "🌊 Wave": "wave",
+                                            "📱 Orange Money": "orange_money",
+                                            "🟡 MTN MoMo": "mtn_momo",
+                                            "💳 Autre": "autre"}[_mode_p]
+                            _dest_code_p = {lbl: code for code, lbl in COTIS_DESTINATIONS}[_dest_p]
+                            cotis_enregistrer_paiement(
+                                m[0], annee, int(_verse_p), abo_info[0],
+                                _mode_code_p,
+                                enregistre_par=st.session_state.get('username'),
+                                note=_note_p or None, destination=_dest_code_p)
+                            _reste_apres = max(0, _att_abo - (_vers_abo + int(_verse_p)))
+                            st.session_state['cotis_recu_panel'] = {
+                                "numero": abo_info[2],
+                                "titre": (f"{m[1]} {m[2]} — versement noté"
+                                          + (f" · reste {_fr(_reste_apres)} FCFA"
+                                             if _reste_apres else
+                                             " — abonnement complet 🎉"))}
+                            st.rerun()
         else:
             # v7.14.3 — LA NATURE N'EST PLUS UN CHOIX : le champ
             # « Statut » de « 👤 Mon profil » la pose (mention
@@ -2029,8 +2264,24 @@ def _section_abonnement_equipe(eid, annee, membres_eq):
                                "accordé ci-dessous.")
                 # v7.14.3 — le montant se montre, ne se discute plus :
                 # il suit la nature lue selon « 👤 Mon profil ».
-                _montant = st.number_input("Montant (FCFA)", value=int(_sug), disabled=True,
+                # v7.21.6 — LE VERSEMENT PARTIEL OU TOTAL (la demande de la
+                # maison) : le tarif reste celui du diocèse (verrouillé) ;
+                # le « versé aujourd'hui » se tape — le tarif entier pour un
+                # paiement complet, moins pour un versement partiel, dont le
+                # restant se suit tout seul (relance, carte, listes).
+                _montant = st.number_input("Montant attendu (FCFA)", value=int(_sug), disabled=True,
                                            key=f"cotis_mont_{m[0]}_{annee}_{_nature}")
+                _verse_jour = st.number_input("Montant versé aujourd'hui (FCFA)",
+                                              min_value=0, value=int(_sug), step=500,
+                                              key=f"cotis_vers_{m[0]}_{annee}",
+                                              help="Tarif entier = paiement complet ; "
+                                                   "moins = versement partiel — le "
+                                                   "restant reste suivi et la relance le dit.")
+                st.caption("💡 Paiement total ou partiel : le restant se suit "
+                           "tout seul et la relance le porte jusqu'au complet.")
+                if _verse_jour > int(_sug):
+                    st.caption("⚠️ Ce montant dépasse le tarif attendu — le surplus "
+                               "sera compté dans l'abonnement.")
                 _mode_lbl = st.selectbox("Mode de paiement", ["💵 Espèces", "🌊 Wave", "📱 Orange Money", "🟡 MTN MoMo", "💳 Autre"], key=f"cotis_mode_{m[0]}_{annee}")
                 # v7.16.4 — LE « REÇU PAR » (la Note de la maison) : là où le
                 # versement a été reçu — l'équipe, la paroisse avec l'accord
@@ -2040,18 +2291,26 @@ def _section_abonnement_equipe(eid, annee, membres_eq):
                 _dest_lbl = st.selectbox("Reçu par", [lbl for _c, lbl in COTIS_DESTINATIONS],
                                          key=f"cotis_dest_{m[0]}_{annee}")
                 _note = st.text_input("Note (facultative)", key=f"cotis_note_{m[0]}_{annee}")
-                if st.button("✅ Enregistrer le paiement + éditer le reçu", key=f"cotis_go_{m[0]}_{annee}"):
-                    _mode_code = {"💵 Espèces": "especes", "🌊 Wave": "wave",
-                                  "📱 Orange Money": "orange_money",
-                                  "🟡 MTN MoMo": "mtn_momo", "💳 Autre": "autre"}[_mode_lbl]
-                    _dest_code = {lbl: code for code, lbl in COTIS_DESTINATIONS}[_dest_lbl]
-                    _id_abo, _num = cotis_enregistrer_paiement(
-                        m[0], annee, int(_montant), _nature, _mode_code,
-                        enregistre_par=st.session_state.get('username'),
-                        note=_note or None, destination=_dest_code)
-                    st.session_state['cotis_recu_panel'] = {
-                        "numero": _num, "titre": f"{m[1]} {m[2]} — paiement noté"}
-                    st.rerun()
+                if st.button("✅ Enregistrer le versement + éditer le reçu", key=f"cotis_go_{m[0]}_{annee}"):
+                    if int(_verse_jour) <= 0:
+                        st.error("Tapez d'abord le montant versé aujourd'hui.")
+                    else:
+                        _mode_code = {"💵 Espèces": "especes", "🌊 Wave": "wave",
+                                      "📱 Orange Money": "orange_money",
+                                      "🟡 MTN MoMo": "mtn_momo", "💳 Autre": "autre"}[_mode_lbl]
+                        _dest_code = {lbl: code for code, lbl in COTIS_DESTINATIONS}[_dest_lbl]
+                        _id_abo, _num = cotis_enregistrer_paiement(
+                            m[0], annee, int(_verse_jour), _nature, _mode_code,
+                            enregistre_par=st.session_state.get('username'),
+                            note=_note or None, destination=_dest_code)
+                        _reste_ap = max(0, int(_sug) - int(_verse_jour))
+                        st.session_state['cotis_recu_panel'] = {
+                            "numero": _num,
+                            "titre": (f"{m[1]} {m[2]} — versement noté"
+                                      + (f" · reste {_fr(_reste_ap)} FCFA"
+                                         if _reste_ap else
+                                         " — abonnement complet 🎉"))}
+                        st.rerun()
                 # v7.16.9 — LE GESTE DU REPORT : une nouvelle date, un mot,
                 # une signature. Posé au-delà du délai de rigueur (ou du
                 # report vivant), il devient l'échéance qui répond pour le
@@ -2138,23 +2397,31 @@ def _section_abonnement_equipe(eid, annee, membres_eq):
                     if st.form_submit_button("❌ Annuler", width="stretch"): del st.session_state['modif_abo_id']; st.rerun()
 
     st.markdown("---")
+    # v7.21.6 — LE MONTANT DES LISTES DIT LE RESTANT quand un versement
+    # partiel est en course (le tarif attendu voyage dans la ligne).
+    def _cell_montant_liste(_row):
+        _m_v, _m_a = int(_row[4] or 0), _row[7]
+        if _m_a is not None and _m_v < int(_m_a):
+            return f"{_m_v} FCFA · reste {int(_m_a) - _m_v} FCFA"
+        return f"{_m_v} FCFA"
+
     tab_liste = st.tabs(["📝 Abonnés", "🔄 Réabonnés", "❌ Non enregistrés"])
     with tab_liste[0]:
-        abonnes = c.execute('''SELECT m.matloc, m.nom, m.prenom, a.date_paiement, a.montant, a.numero_recu, a.destination FROM membres m JOIN abonnements a ON m.id=a.membre_id WHERE m.equipe_id=? AND a.annee_debut=? AND a.type_abonnement='abonnement' AND a.statut='paye' ORDER BY m.nom''', (eid, annee)).fetchall()
+        abonnes = c.execute('''SELECT m.matloc, m.nom, m.prenom, a.date_paiement, a.montant, a.numero_recu, a.destination, a.montant_attendu FROM membres m JOIN abonnements a ON m.id=a.membre_id WHERE m.equipe_id=? AND a.annee_debut=? AND a.type_abonnement='abonnement' AND a.statut='paye' ORDER BY m.nom''', (eid, annee)).fetchall()
         if abonnes:
             # v7.14.0 — le numéro du reçu voyage avec la ligne
             # v7.14.3 — l'identifiant de la maison : le MatLoc
             # v7.16.4 — le « Reçu par » voyage aussi
-            data = [{"MatLoc": a[0], "Nom": a[1], "Prénom": a[2], "Date paiement": a[3], "Montant": f"{a[4]} FCFA", "N° reçu": a[5] or "—", "Reçu par": cotis_destination_label(a[6]) or "—"} for a in abonnes]
+            data = [{"MatLoc": a[0], "Nom": a[1], "Prénom": a[2], "Date paiement": a[3], "Montant": _cell_montant_liste(a), "N° reçu": a[5] or "—", "Reçu par": cotis_destination_label(a[6]) or "—"} for a in abonnes]
             df = pd.DataFrame(data); df.index = df.index + 1; st.dataframe(df, width="stretch")
         else: st.info("Aucun abonné.")
     with tab_liste[1]:
-        reabonnes = c.execute('''SELECT m.matloc, m.nom, m.prenom, a.date_paiement, a.montant, a.numero_recu, a.destination FROM membres m JOIN abonnements a ON m.id=a.membre_id WHERE m.equipe_id=? AND a.annee_debut=? AND a.type_abonnement='reabonnement' AND a.statut='paye' ORDER BY m.nom''', (eid, annee)).fetchall()
+        reabonnes = c.execute('''SELECT m.matloc, m.nom, m.prenom, a.date_paiement, a.montant, a.numero_recu, a.destination, a.montant_attendu FROM membres m JOIN abonnements a ON m.id=a.membre_id WHERE m.equipe_id=? AND a.annee_debut=? AND a.type_abonnement='reabonnement' AND a.statut='paye' ORDER BY m.nom''', (eid, annee)).fetchall()
         if reabonnes:
             # v7.14.0 — le numéro du reçu voyage avec la ligne
             # v7.14.3 — l'identifiant de la maison : le MatLoc
             # v7.16.4 — le « Reçu par » voyage aussi
-            data = [{"MatLoc": r[0], "Nom": r[1], "Prénom": r[2], "Date paiement": r[3], "Montant": f"{r[4]} FCFA", "N° reçu": r[5] or "—", "Reçu par": cotis_destination_label(r[6]) or "—"} for r in reabonnes]
+            data = [{"MatLoc": r[0], "Nom": r[1], "Prénom": r[2], "Date paiement": r[3], "Montant": _cell_montant_liste(r), "N° reçu": r[5] or "—", "Reçu par": cotis_destination_label(r[6]) or "—"} for r in reabonnes]
             df = pd.DataFrame(data); df.index = df.index + 1; st.dataframe(df, width="stretch")
         else: st.info("Aucun réabonné.")
     with tab_liste[2]:
@@ -2242,9 +2509,14 @@ def _section_versements_equipe(eid, annee):
     # si la vérité dit autre chose, et confirme ; le règlement efface la
     # déclaration, le registre ne porte que la vérité de la trésorerie.
     if st.session_state.get('cotis_regl_id'):
+        # v7.22.0 — la ligne porte son versement cumulé et son montant
+        # déclaré : le formulaire dit la vérité du registre, geste par
+        # geste, et note le versement reçu — partiel ou total.
         _l_r = c.execute("""SELECT d.montant, d.type_cotisation, d.date_versement,
                                    d.precision, m.nom, m.prenom,
-                                   d.declare_le, d.declare_mode, d.declare_dest
+                                   d.declare_le, d.declare_mode, d.declare_dest,
+                                   COALESCE(d.montant_verse, 0),
+                                   d.declare_montant
                             FROM cotisations_diverses d
                             JOIN membres m ON d.membre_id=m.id
                             WHERE d.id=? AND d.regle_le IS NULL""",
@@ -2253,6 +2525,13 @@ def _section_versements_equipe(eid, annee):
             _nom_r = f"{_l_r[4]} {_l_r[5]}"
             _cote_r = (f"{cotis_div_type_label(_l_r[1]) or _l_r[1]}"
                        + (f" — {_l_r[3]}" if _l_r[3] else ""))
+            _verse_r = int(_l_r[9] or 0)
+            _restant_r = max(0, int(_l_r[0] or 0) - _verse_r)
+            _mont_decl_r = (int(_l_r[10]) if _l_r[10] is not None
+                            else int(_l_r[0] or 0))
+            _seg_verse_r = (f" · déjà versé {_fr(_verse_r)} sur "
+                            f"{_fr(_l_r[0] or 0)} · restant {_fr(_restant_r)} "
+                            "FCFA" if _verse_r > 0 else "")
             _modes_r = list(_modes_lbls.values())
             _dests_r = list(_dest_lbls.keys())
             _idx_mode_r = (_modes_r.index(_modes_lbls.get(_l_r[7] or "", _modes_r[0]))
@@ -2264,16 +2543,28 @@ def _section_versements_equipe(eid, annee):
                     _idx_dest_r = _dests_r.index(_lbl_decl_r)
             if _l_r[6]:
                 st.info(f"🕊️ {_nom_r} déclare avoir versé — {_cote_r} · "
-                        f"{_fr(_l_r[0])} FCFA du {_l_r[2] or '?'} "
+                        f"{_fr(_mont_decl_r)} FCFA du {_l_r[2] or '?'} "
                         f"({_modes_lbls.get(_l_r[7] or '', _l_r[7] or '—')} · "
-                        f"{cotis_destination_label(_l_r[8]) or '—'}). "
+                        f"{cotis_destination_label(_l_r[8]) or '—'})"
+                        f"{_seg_verse_r}. "
                         "Vérifie et confirme : le formulaire arrive "
                         "prérempli avec sa déclaration.")
             else:
                 st.success(f"✅ Le versement de {_nom_r} est reçu — "
-                           f"{_cote_r} · {_fr(_l_r[0])} FCFA du "
-                           f"{_l_r[2] or '?'} : note-le pour régler la ligne.")
+                           f"{_cote_r} · {_fr(_restant_r)} FCFA restants du "
+                           f"{_l_r[2] or '?'}{_seg_verse_r} : note-le pour "
+                           "régler la ligne.")
             with st.form("cotis_regl_form"):
+                _mont_form_r = st.number_input(
+                    "Montant du versement reçu (FCFA)",
+                    min_value=0, max_value=max(1, _restant_r),
+                    value=(min(_mont_decl_r, _restant_r)
+                           if _mont_decl_r else _restant_r),
+                    step=500, key="cotis_regl_mont",
+                    help="Le versement reçu du membre — partiel ou total. "
+                         "0 ou le restant entier = la ligne se règle tout "
+                         "d'un coup ; moins = versement partiel, la ligne "
+                         "garde son restant et l'histoire se note.")
                 _mode_r = st.selectbox("Mode de paiement", _modes_r,
                                        index=_idx_mode_r,
                                        key="cotis_regl_mode")
@@ -2285,19 +2576,36 @@ def _section_versements_equipe(eid, annee):
                                             "l'accord du responsable "
                                             "d'équipe) ou le diocèse (avec "
                                             "l'accord du responsable "
-                                            "paroissial).")
+                                            "paroissial). Le versement "
+                                            "partiel ne concerne que la "
+                                            "trésorerie de l'équipe.")
                 if st.form_submit_button("💾 Noter le versement",
                                          key="cotis_regl_go",
-                                         help="La ligne passe réglée, la "
+                                         help="Le versement se note, la "
                                               "dette du membre baisse "
-                                              "aussitôt."):
+                                              "aussitôt — réglée si le "
+                                              "versement complète la ligne."):
                     _mode_code_r = {v: k for k, v in _modes_lbls.items()}[_mode_r]
-                    if cotis_div_regler(st.session_state['cotis_regl_id'],
-                                        _mode_code_r,
-                                        regle_par=st.session_state.get('username'),
-                                        destination=_dest_lbls[_dest_r]):
-                        st.success("Ligne réglée — le membre la voit aussitôt "
-                                   "✅ à jour dans son registre.")
+                    _geste_r = int(_mont_form_r or 0)
+                    _dest_code_r = _dest_lbls[_dest_r]
+                    if (_dest_code_r != "equipe" and _geste_r
+                            and _geste_r < _restant_r):
+                        st.error("Le versement partiel ne concerne que la "
+                                 "trésorerie de l'équipe — vers la paroisse "
+                                 "ou le diocèse, la ligne se règle en totalité.")
+                    elif cotis_div_regler(st.session_state['cotis_regl_id'],
+                                          _mode_code_r,
+                                          regle_par=st.session_state.get('username'),
+                                          destination=_dest_code_r,
+                                          montant=_geste_r):
+                        if _geste_r and _geste_r < _restant_r:
+                            st.success("Versement partiel noté — la ligne "
+                                       f"garde {_fr(_restant_r - _geste_r)} "
+                                       "FCFA à régler ; le membre le voit "
+                                       "aussitôt dans son registre.")
+                        else:
+                            st.success("Ligne réglée — le membre la voit "
+                                       "aussitôt ✅ à jour dans son registre.")
                     else:
                         st.error("Le règlement n'a pas pu être posé — réessaie.")
                     del st.session_state['cotis_regl_id']
@@ -2442,21 +2750,33 @@ def _section_versements_equipe(eid, annee):
                     del st.session_state['cotis_declma_id']
                     st.rerun()
             else:
+                # v7.22.0 — LE VERSEMENT PARTIEL SE DIT : la déclaration du
+                # membre porte son montant (partiel ou total) ; le solde de
+                # l'abonnement éclaire la confirmation.
+                _solde_ab_d = cotis_solde_membre(_mid_d, _an_d)
+                _seg_solde_d = ""
+                if _solde_ab_d["a_ligne"] and not _solde_ab_d["complet"]:
+                    _seg_solde_d = (f" · déjà versé {_fr(_solde_ab_d['verse'])} "
+                                    f"sur {_fr(_solde_ab_d['attendu'])} · restant "
+                                    f"{_fr(_solde_ab_d['restant'])} FCFA")
                 st.info(f"🕊️ {_nom_d} {_pre_d} ({_mat_d or '—'}) déclare "
                         f"avoir versé — 📅 "
                         + ("Abonnement" if _cib_d == "abonnement" else _cib_d)
                         + f" · {_fr(_mont_d)} FCFA "
                         f"({_modes_lbls.get(_mode_d or '', _mode_d or '—')} · "
-                        f"{cotis_destination_label(_dest_d) or '—'}). "
+                        f"{cotis_destination_label(_dest_d) or '—'})"
+                        + _seg_solde_d + ". "
                         "Vérifie le montant et confirme : le reçu numéroté "
                         "naît à ta confirmation.")
                 with st.form("cotis_declma_abo_form"):
                     _mont_ab_d = st.number_input(
-                        "Montant (FCFA)", min_value=0,
+                        "Montant du versement reçu (FCFA)", min_value=0,
                         value=int(_mont_d or 0), step=500,
                         key="cotis_declma_abo_mont",
                         help="Le montant déclaré — ajustable si la vérité "
-                             "dit autre chose.")
+                             "dit autre chose. Partiel ou total : un "
+                             "versement partiel s'accumule, l'abonnement "
+                             "reste en course avec son restant.")
                     _mode_ad = st.selectbox("Mode de paiement",
                                             list(_modes_lbls.values()),
                                             index=_idx_mode_d,
@@ -2478,9 +2798,10 @@ def _section_versements_equipe(eid, annee):
                         del st.session_state['cotis_declma_id']
                         if _res_ab_d:
                             st.session_state['cotis_div_flash'] = (
-                                f"🕊️ Abonnement de {_nom_d} {_pre_d} réglé — "
-                                f"reçu {_res_ab_d[1]} posé, le membre le "
-                                "voit dans son état.")
+                                f"🕊️ Versement d'abonnement de {_nom_d} "
+                                f"{_pre_d} noté — reçu {_res_ab_d[1]} posé, "
+                                "le membre le voit dans son état (complet "
+                                "ou partiel, le restant se suit tout seul).")
                         else:
                             st.session_state['cotis_div_flash'] = (
                                 "La confirmation n'a pas pu être posée — "
@@ -2539,7 +2860,9 @@ def _section_versements_equipe(eid, annee):
                                    d.date_versement, d.precision, d.enregistre_par,
                                    m.nom, m.prenom, m.matloc,
                                    d.declare_le, d.declare_mode, d.declare_dest,
-                                   d.autorisation_etat, d.autorisation2_etat
+                                   d.autorisation_etat, d.autorisation2_etat,
+                                   COALESCE(d.montant_verse, 0),
+                                   d.declare_montant
                             FROM cotisations_diverses d
                             JOIN membres m ON d.membre_id=m.id
                             WHERE m.equipe_id=? AND m.statut='actif'
@@ -2612,6 +2935,15 @@ def _section_versements_equipe(eid, annee):
     for _a in _attente:
         _d_a = safe_date(_a[3])
         _d_txt_a = _d_a.strftime("%d/%m/%Y") if _d_a else (_a[3] or "—")
+        # v7.22.0 — LE RESTANT PARLE : la ligne partiellement versée dit
+        # ce qui reste ; la déclaration porte son montant à elle.
+        _verse_a = int(_a[14] or 0) if len(_a) > 14 else 0
+        _restant_a = max(0, int(_a[1] or 0) - _verse_a)
+        _decl_mont_a = ((int(_a[15]) if _a[15] is not None else int(_a[1] or 0))
+                        if len(_a) > 15 else int(_a[1] or 0))
+        _seg_verse_a = (f" · déjà versé {_fr(_verse_a)} · restant "
+                        f"{_fr(_restant_a)} FCFA"
+                        if _verse_a > 0 else "")
         _lcol_a, _xcol_a = st.columns([7, 1])
         with _lcol_a:
             if _a[9]:
@@ -2619,18 +2951,24 @@ def _section_versements_equipe(eid, annee):
                 # son mode et son « Reçu par » ; la trésorerie confirme au
                 # même geste que d'habitude — le formulaire arrive
                 # prérempli — ou refuse en deux temps.
+                # v7.22.0 — le montant déclaré se dit (le versement
+                # partiel de la maison).
                 st.warning(f"🕊️ {_a[6]} {_a[7]} ({_a[8] or '—'}) déclare "
                            "avoir versé — "
                            f"{cotis_div_type_label(_a[2]) or _a[2]}"
                            + (f" — {_a[4]}" if _a[4] else "")
-                           + f" · {_fr(_a[1])} FCFA du {_d_txt_a} · "
+                           + f" · {_fr(_decl_mont_a)} FCFA du {_d_txt_a} · "
                            f"{_modes_lbls.get(_a[10] or '', _a[10] or '—')} · "
-                           f"{cotis_destination_label(_a[11]) or '—'}")
+                           f"{cotis_destination_label(_a[11]) or '—'}"
+                           + (f" (sur {_fr(_a[1] or 0)})"
+                              if _decl_mont_a < int(_a[1] or 0) else "")
+                           + _seg_verse_a)
             else:
                 st.success(f"⏳ à régler — {_a[6]} {_a[7]} ({_a[8] or '—'}) · "
                            f"{cotis_div_type_label(_a[2]) or _a[2]}"
                            + (f" — {_a[4]}" if _a[4] else "")
-                           + f" · {_fr(_a[1])} FCFA du {_d_txt_a}"
+                           + f" · {_fr(_restant_a)} FCFA du {_d_txt_a}"
+                           + _seg_verse_a
                            + (f" · noté par {_a[5]}" if _a[5] else ""))
         with _xcol_a:
             _bcol1, _bcol2 = st.columns(2)

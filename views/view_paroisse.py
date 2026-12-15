@@ -12,6 +12,10 @@ from database import (c, commit_and_sync, verifier_reparer_intentions,
                       _assurer_dizaines_journal, _assurer_table_reserve,
                       reserve_compteur, reserve_lignes, publier_reserve_due,
                       OBJECTIF_RESERVE,
+                      # v7.27.3 — le point des N° méd. de la paroisse,
+                      # et l'esprit des chaînes (le premier choix, les
+                      # moins usités)
+                      reserve_numeros_paroisse, reserve_paroisse_usage,
                       # v7.9.10 — LE SAS DES INTENTIONS (la zone du jour
                       # déménage du diocèse vers la paroisse)
                       intentions_du_jour_attente, intentions_du_jour_compte,
@@ -390,7 +394,7 @@ def _tableau_de_bord_paroisse(pid, nom_p):
     # ---- Effectifs & abonnements
     nb_eq = len(ids_eq)
     nb_mbr = c.execute("SELECT COUNT(*) FROM membres WHERE paroisse_id=? AND statut='actif'", (pid,)).fetchone()[0]
-    stats_abo = c.execute("""SELECT COUNT(m.id), SUM(CASE WHEN a.annee_debut=? AND a.statut='paye' THEN 1 ELSE 0 END)
+    stats_abo = c.execute("""SELECT COUNT(m.id), SUM(CASE WHEN a.annee_debut=? AND a.statut='paye' AND (a.montant_attendu IS NULL OR a.montant >= a.montant_attendu) THEN 1 ELSE 0 END)
                              FROM membres m LEFT JOIN abonnements a ON m.id = a.membre_id AND a.annee_debut=?
                              WHERE m.paroisse_id=? AND m.statut='actif'""", (annee_cours, annee_cours, pid)).fetchone()
     total_abo = int(stats_abo[0]) if stats_abo and stats_abo[0] else 0
@@ -491,7 +495,8 @@ def _tableau_de_bord_paroisse(pid, nom_p):
         _m = c.execute("SELECT COUNT(*) FROM membres WHERE equipe_id=? AND statut='actif'", (eid,)).fetchone()[0]
         _p = c.execute("""SELECT COUNT(*) FROM membres m LEFT JOIN abonnements a
                           ON m.id = a.membre_id AND a.annee_debut=?
-                          WHERE m.equipe_id=? AND m.statut='actif' AND a.statut='paye'""",
+                          WHERE m.equipe_id=? AND m.statut='actif' AND a.statut='paye'
+                                AND (a.montant_attendu IS NULL OR a.montant >= a.montant_attendu)""",
                        (annee_cours, eid)).fetchone()[0]
         try:
             _i = c.execute("SELECT COUNT(*) FROM intentions_equipes WHERE equipe_id=? AND statut='en_priere'", (eid,)).fetchone()[0]
@@ -569,8 +574,15 @@ def show_paroisse():
         return
     nom_p = p_info[0]
     
-    _rubriques_par = ["🏘️ Ma paroisse", "👥 Mes équipes", "👤 Membres", "📊 Statistiques",
-                      "💼 Ressources", "📌 Suivi", "💬 WhatsApp", "📥 Export Excel", "📦 Archives"]
+    # v7.20.0 — LA NOUVELLE NAVIGATION PAROISSE (la disposition demandée) :
+    # « 👤 Membres » quitte le menu (les listes se lisent dans « 👥 Mes
+    # équipes », la saisie des membres reste dans la maison d'équipe,
+    # « 👤 Mes membres ») ; « 📌 Suivi » monte avant « 💼 Ressources » ;
+    # « 📊 Statistiques » glisse derrière « 📥 Export Excel », juste avant
+    # « 📦 Archives ». La mémoire des sessions suit : l'ancienne rubrique
+    # ramène à la salle des équipes.
+    _rubriques_par = ["🏘️ Ma paroisse", "👥 Mes équipes", "📌 Suivi", "💼 Ressources",
+                      "💬 WhatsApp", "📥 Export Excel", "📊 Statistiques", "📦 Archives"]
     # v7.16.7 — LES CAISSES HORS DES ENTITÉS + RESSOURCES : la rubrique
     # « 💼 Caisse de la paroisse » QUITTE le menu (les trésoreries
     # existent en-dehors des entités, à la manière de la cellule de
@@ -580,7 +592,8 @@ def show_paroisse():
     # suit : l'ancien nom porte le nouveau, l'ancienne caisse ramène à
     # l'accueil de la paroisse.
     _nouveaux_noms_par = {"📅 Abonnements": "💼 Ressources",
-                          "💼 Caisse de la paroisse": "🏘️ Ma paroisse"}
+                          "💼 Caisse de la paroisse": "🏘️ Ma paroisse",
+                          "👤 Membres": "👥 Mes équipes"}
     if st.session_state.get("nav_par") in _nouveaux_noms_par:
         st.session_state["nav_par"] = _nouveaux_noms_par[st.session_state["nav_par"]]
     if "nav_par" in st.session_state and st.session_state["nav_par"] not in _rubriques_par:
@@ -745,11 +758,13 @@ def show_paroisse():
         gestion_maintenance_site()
 
     elif menu == "👥 Mes équipes":
-        # v7.9.9 — le titre ne compte que les équipes (à la demande) :
-        # « 👥 Équipes de {paroisse} — N équipe(s) » (les membres se lisent
-        # paroisse par paroisse, équipe par équipe, dans les listes).
+        # v7.9.9 — le titre compte les équipes ; v7.20.0 — il porte aussi
+        # l'effectif de la paroisse (la demande) : « 👥 Équipes de {paroisse}
+        # — N équipe(s) — M équipier(s) ». Les membres se lisent toujours
+        # paroisse par paroisse, équipe par équipe, dans les listes.
         _n_eq = c.execute("SELECT COUNT(*) FROM equipes WHERE paroisse_id=?", (pid,)).fetchone()[0]
-        st.markdown(f'<h2 style="color:#1A237E;">👥 Équipes de {nom_p} — {_n_eq} équipe(s)</h2>',
+        _n_mbr_par = c.execute("SELECT COUNT(*) FROM membres WHERE paroisse_id=? AND statut='actif'", (pid,)).fetchone()[0]
+        st.markdown(f'<h2 style="color:#1A237E;">👥 Équipes de {nom_p} — {_n_eq} équipe(s) — {_n_mbr_par} équipier(s)</h2>',
                     unsafe_allow_html=True)
         if st.button("➕ Créer une équipe"): st.session_state['show_eq_form'] = True
         if st.session_state.get('show_eq_form'):
@@ -777,6 +792,45 @@ def show_paroisse():
             if st.button("OK"): del st.session_state['new_equipe_info']; st.rerun()
 
         st.markdown("---")
+        # v7.27.3 — LE POINT DES N° MÉD. DE LA PAROISSE (demande du diocèse) :
+        # où les numéros sont pris, où ils attendent — posé dans « 👥 Mes
+        # équipes », la page qui précède « 📥 Export Excel » du menu. Chaque
+        # équipe porte SES vingt numéros : le point additionne les réserves,
+        # il ne les mélange pas. Les responsables puisent ensuite, équipe
+        # par équipe, dans « 👤 Mes membres ».
+        _lignes_res = reserve_numeros_paroisse(pid)
+        st.markdown("### 🔢 La réserve des N° méd. de la paroisse")
+        st.caption("Chaque équipe porte la dizaine du jour sur vingt numéros : "
+                   "les attribués portent leur fidèle, les libres attendent "
+                   "leur porteur. Le responsable puise dans SA réserve, dans "
+                   "« 👤 Mes membres » → « 🔢 Réserve des N° méd. ».")
+        if not _lignes_res:
+            st.info("Aucune équipe encore — la réserve naîtra avec la première.")
+        else:
+            _df_res = pd.DataFrame(
+                [(_eq_nom, f"{_nb}/20",
+                  ", ".join(str(_n) for _n in _lib) if _lib else "— (20/20)",
+                  _conf, len(_hc))
+                 for (_eq_id, _eq_nom, _nb, _lib, _conf, _hc) in _lignes_res],
+                columns=["Équipe", "Attribués", "N° libres", "⚠️ Conflits",
+                         "À rectifier"])
+            st.dataframe(_df_res, width="stretch")
+            _t_att = sum(_l[2] for _l in _lignes_res)
+            _t_lib = sum(len(_l[3]) for _l in _lignes_res)
+            st.markdown(f"**La paroisse entière : {_t_att} numéro(s) attribué(s) "
+                        f"— {_t_lib} libre(s)**")
+            # v7.27.3 — L'ESPRIT DES CHAÎNES : « sur la paroisse qu'il y ait
+            # tel nombre de chaînes du Rosaire. » Les libres de la paroisse
+            # sont le premier choix de tout nouveau membre, puis les moins
+            # usités — ainsi chaque chaîne des vingt mystères se complète.
+            _usage_pr, _libres_pr, _chaines_pr, _prochain_pr = reserve_paroisse_usage(pid)
+            st.caption(f"L'esprit des chaînes : la paroisse prie le Rosaire "
+                       f"complet quand les vingt numéros portent chacun leur "
+                       f"fidèle. Chaînes complètes : {_chaines_pr} — libres "
+                       f"paroissialement : "
+                       f"{', '.join(str(_n) for _n in _libres_pr) or 'aucun'} — "
+                       f"premier choix pour un nouveau membre : N° {_prochain_pr} "
+                       "(puis les moins usités, en repartant de 01 à 20).")
         for eq in c.execute("SELECT id, nom_equipe, responsable, bureau FROM equipes WHERE paroisse_id=? ORDER BY nom_equipe", (pid,)).fetchall():
             eq_id, eq_nom, eq_resp, eq_bur = eq
             nb_m = c.execute("SELECT COUNT(*) FROM membres WHERE equipe_id=? AND statut='actif'", (eq_id,)).fetchone()[0]
@@ -824,15 +878,17 @@ def show_paroisse():
                     # v7.16.3 — LE 💼 TRÉSORIER DE LA CAISSE (dossier c, le GO) :
                     # un second accès pour l'équipe, qui n'ouvre QUE la
                     # trésorerie — la caisse sans le reste du Gestionnaire,
-                    # à la manière du compte de la cellule communication. La
-                    # paroisse désigne, réinitialise ou retire ; l'équipe voit
-                    # qui tient sa caisse ; le fidèle ne change de rien.
+                    # à la manière du compte de la cellule communication.
+                    # v7.20.0 — LA DÉSIGNATION DÉMÉNAGE : le geste « 💼 Désigner
+                    # un trésorier » vit désormais dans « 👥 Mon équipe » du rôle
+                    # équipe, en lieu et place de la carte « pas encore désigné ».
+                    # La paroisse garde la vue du compte et le retrait de l'accès.
                     _tres_par = c.execute("SELECT id, username FROM utilisateurs WHERE equipe_id=? AND role='tresorier'", (eq_id,)).fetchone()
                     if _tres_par:
                         st.code(f"💼 Trésorerie : {_tres_par[1]}")
                         if st.session_state.get(f'confirm_tres_{eq_id}'):
                             st.caption("⚠️ Le titulaire de cet accès perdra l'entrée à la trésorerie. "
-                                       "Le compte se rouvre en un geste, si la paroisse le souhaite.")
+                                       "Le compte se rouvre en un geste, si l'équipe le souhaite.")
                             _ct1, _ct2 = st.columns(2)
                             if _ct1.button("🗑️ Oui, retirer l'accès", key=f"del_tres_go_{eq_id}", type="primary"):
                                 c.execute("DELETE FROM utilisateurs WHERE id=?", (_tres_par[0],))
@@ -856,37 +912,7 @@ def show_paroisse():
                             commit_and_sync()
                             st.session_state[f'pwd_tres_{eq_id}'] = _np
                             st.rerun()
-                    elif st.session_state.get(f'form_tres_{eq_id}'):
-                        _user_eq = user_info[0] if user_info else f"tresorier_{eq_id}"
-                        with st.form(f"form_tresorier_{eq_id}"):
-                            _nom_tres = st.text_input("Identifiant du trésorier", value=f"{_user_eq}-tres", key=f"tres_user_{eq_id}")
-                            _mdp_tres = st.text_input("Mot de passe (laisser vide → généré automatiquement)", type="password", key=f"tres_pwd_{eq_id}")
-                            _ft1, _ft2 = st.columns(2)
-                            if _ft1.form_submit_button("💼 Créer le compte Trésorier", use_container_width=True,
-                                                       key=f"tres_go_{eq_id}"):
-                                _ident_t = (_nom_tres or "").strip()
-                                if not _ident_t:
-                                    st.error("❌ L'identifiant du trésorier est obligatoire.")
-                                elif c.execute("SELECT id FROM utilisateurs WHERE username=?", (_ident_t,)).fetchone():
-                                    st.error("❌ Cet identifiant existe déjà.")
-                                else:
-                                    _mdp_final_t = (_mdp_tres or "").strip() or generer_mot_de_passe()
-                                    c.execute("INSERT INTO utilisateurs (username, password, role, paroisse_id, equipe_id) VALUES (?,?,?,?,?)",
-                                              (_ident_t, hash_password(_mdp_final_t), "tresorier", pid, eq_id))
-                                    commit_and_sync()
-                                    st.session_state[f'pwd_tres_{eq_id}'] = _mdp_final_t
-                                    st.session_state[f'form_tres_{eq_id}'] = False
-                                    st.rerun()
-                            if _ft2.form_submit_button("✖ Renoncer", use_container_width=True,
-                                                       key=f"tres_no_{eq_id}"):
-                                st.session_state[f'form_tres_{eq_id}'] = False
-                                st.rerun()
-                    else:
-                        if st.button("💼 Désigner un trésorier", key=f"add_tres_{eq_id}",
-                                     help="Ouvre un second accès pour l'équipe : la trésorerie seulement, sans le reste du Gestionnaire."):
-                            st.session_state[f'form_tres_{eq_id}'] = True
-                            st.rerun()
-                
+
                 # NOUVEAU : Bouton de suppression d'équipe
                 st.markdown("---")
                 if nb_m == 0:
@@ -908,100 +934,6 @@ def show_paroisse():
                     if mbrs:
                         df = pd.DataFrame(mbrs, columns=["MatLoc", "Matricule", "Nom", "Prénom", "WhatsApp", "N° méditation", "Date adhésion"]); df.index=df.index+1
                         st.dataframe(df, width="stretch")
-
-    elif menu == "👤 Membres":
-        st.markdown(f'<h2 style="color:#1A237E;">👤 Membres - {nom_p}</h2>', unsafe_allow_html=True)        
-        equipes = c.execute("SELECT id, nom_equipe FROM equipes WHERE paroisse_id=?", (pid,)).fetchall()
-        if not equipes: st.warning("Créez d'abord une équipe.")
-        else:
-            eq_dict = {e[1]: e[0] for e in equipes}
-            choix = st.selectbox("Équipe", list(eq_dict.keys()))
-            eid = eq_dict[choix]
-            max_m = get_max_membres(eid)
-            nb = c.execute("SELECT COUNT(*) FROM membres WHERE equipe_id=? AND statut='actif'", (eid,)).fetchone()[0]
-            st.info(f"{nb}/{max_m} membres")
-            
-            if nb < max_m and st.button("➕ Ajouter un membre"): st.session_state['form_mbr_par'] = "ajout"
-            if st.session_state.get('form_mbr_par') == "ajout":
-                with st.form("aj_mbr"):
-                    c1, c2 = st.columns(2)
-                    with c1: n, p = st.text_input("Nom"), st.text_input("Prénom")
-                    dn = st.date_input("Naissance", min_value=date(1950, 1, 1), max_value=date.today())
-                    with c2: w, nm = st.text_input("WhatsApp"), st.text_input("N° méd.", max_chars=2)
-                    ph = st.file_uploader("Photo", ['jpg','png','webp'])
-                    # COHABITATION : lien imgbb prioritaire, sinon fichier
-                    ph_lien = st.text_input("…ou lien de photo (https://... — ex. imgbb : i.ibb.co/…)")
-                    da = st.date_input("Date d'adhésion", min_value=date(1950, 1, 1), max_value=date.today(), value=date.today())
-                    # v7.14.2 — le champ « Statut » aussi ici : la paroisse
-                    # enregistre des nouveaux à part, puis les intègre — la
-                    # mention « Nouveau » porte une année pastorale.
-                    st_m = st.selectbox("Statut", ["Ancien", "Nouveau"],
-                                        help="« Nouveau » : première année pastorale dans la base — "
-                                             "il s'abonne (abonnement). La mention porte une année, "
-                                             "puis retombe d'elle-même.")
-
-                    if st.form_submit_button("✅ Ajouter"):
-                        if not (n and p):
-                            st.error("Le nom et le prénom sont requis.")
-                        elif ph_lien.strip() and not ph_lien.strip().startswith("http"):
-                            st.error("Le lien de photo doit commencer par https://")
-                        else:
-                            mat = generer_matricule_unique()
-                            c.execute("""INSERT INTO membres (matloc, nom, prenom, date_naissance, whatsapp, date_adhesion, paroisse_id, equipe_id, statut, numero_meditation, matricule, mention_nouveau, mention_annee) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""", (mat, n, p, dn.isoformat(), w, da.isoformat(), pid, eid, 'actif', nm, mat, ('Nouveau' if st_m == "Nouveau" else None), (get_periode_pastorale()[0] if st_m == "Nouveau" else None)))
-                            mid = c.lastrowid
-                            # COHABITATION : lien imgbb prioritaire, sinon upload Cloudinary/local
-                            photo_finale = ph_lien.strip() if ph_lien.strip() else (sauvegarder_photo(ph, mat) if ph else None)
-                            if photo_finale:
-                                c.execute("UPDATE membres SET photo_path=? WHERE id=?", (photo_finale, mid))
-                            commit_and_sync(); del st.session_state['form_mbr_par']; st.success(f"Ajouté ! {mat}"); st.rerun()
-            for m in c.execute("SELECT id, matloc, nom, prenom, whatsapp, photo_path, date_adhesion, numero_meditation, matricule FROM membres WHERE equipe_id=? AND statut='actif'", (eid,)).fetchall():
-                with st.expander(f"{m[2]} {m[3]} - {m[1]}"):
-                    c1, c2 = st.columns([3,1])
-                    c1.write(f"👥 **Équipe :** {choix}\n💬 {m[4]} | 📅 {m[6]} | Matricule: {m[8] or '-'}")
-                    if m[5]: c1.image(m[5], width=80)
-                    with c2:
-                        if st.button("📦 Archiver", key=f"btn_arch_p_{m[0]}"): st.session_state[f'form_arch_p_{m[0]}'] = True
-                    
-                    if st.session_state.get(f'form_arch_p_{m[0]}'):
-                        with st.form(f"fa_arch_{m[0]}"):
-                            sit = st.radio("Situation", ["Transféré", "Déplacé", "Radié", "Défunt"])
-                            ac1, ac2 = st.columns(2)
-                            with ac1: ad = st.number_input("Année début", 2000, date.today().year, date.today().year)
-                            with ac2: af = st.number_input("Année fin", 2000, date.today().year+5, date.today().year+1)
-                            com = st.text_area("Commentaire")
-                            
-                            equipe_destination = None
-                            if sit == "Transféré":
-                                equipes_dispo = c.execute("SELECT id, nom_equipe FROM equipes WHERE paroisse_id=? AND id != ?", (pid, eid)).fetchall()
-                                if equipes_dispo:
-                                    dest_dict = {e[1]: e[0] for e in equipes_dispo}
-                                    dest_nom = st.selectbox("Équipe d'accueil", list(dest_dict.keys()))
-                                    equipe_destination = dest_dict[dest_nom]
-                                    nb_dest = c.execute("SELECT COUNT(*) FROM membres WHERE equipe_id=? AND statut='actif'", (equipe_destination,)).fetchone()[0]
-                                    if nb_dest >= get_max_membres(equipe_destination): st.error(f"Impossible : l'équipe {dest_nom} est pleine.")
-                                else: st.warning("Aucune autre équipe.")
-
-                            col1, col2 = st.columns(2)
-                            with col1:
-                                if st.form_submit_button("❌ Annuler"): del st.session_state[f'form_arch_p_{m[0]}']; st.rerun()
-                            with col2:
-                                if st.form_submit_button("✅ Confirmer"):
-                                    if af <= ad: st.error("Année invalide.")
-                                    elif sit == "Transféré" and not equipe_destination: st.error("Sélectionnez une équipe.")
-                                    elif sit == "Transféré":
-                                        if c.execute("SELECT COUNT(*) FROM membres WHERE equipe_id=? AND statut='actif'", (equipe_destination,)).fetchone()[0] >= get_max_membres(equipe_destination):
-                                            st.error("Impossible : l'équipe d'accueil est pleine.")
-                                        else:
-                                            c.execute("UPDATE membres SET statut='archive' WHERE id=?", (m[0],))
-                                            c.execute('''INSERT INTO archives (membre_id, situation, date_debut, date_fin, commentaire, auteur_id, auteur_nom, auteur_role, paroisse_id, equipe_id) VALUES (?, 'Transféré', ?, ?, ?, ?, ?, ?, ?, ?)''', (m[0], date(ad, 9, 1).isoformat(), date(af, 9, 1).isoformat(), f"Transféré vers {dest_nom}", st.session_state['user_id'], st.session_state['username'], 'paroisse', pid, eid))
-                                            c.execute("UPDATE membres SET equipe_id=?, statut='actif' WHERE id=?", (equipe_destination, m[0]))
-                                            commit_and_sync()
-                                            del st.session_state[f'form_arch_p_{m[0]}']
-                                            st.success(f"Membre transféré vers {dest_nom} !")
-                                            st.rerun()
-                                    else:
-                                        archiver_membre(m[0], sit, ad, af, com, st.session_state['user_id'], st.session_state['username'], 'paroisse', pid, eid)
-                                        del st.session_state[f'form_arch_p_{m[0]}']; st.success("Archivé !"); st.rerun()
 
     elif menu == "📊 Statistiques":
         st.markdown(f'<h2 style="color:#1A237E;">📊 Statistiques - {nom_p}</h2>', unsafe_allow_html=True)
@@ -1029,7 +961,7 @@ def show_paroisse():
         annee = st.number_input("Année de début de période", min_value=2020, max_value=annee_pastorale_en_cours, value=annee_pastorale_en_cours, step=1)
         st.write(f"**Période observée :** {periode_affichage(annee)}")
         
-        stats_p = c.execute('''SELECT COUNT(m.id), SUM(CASE WHEN a.annee_debut=? AND a.statut='paye' THEN 1 ELSE 0 END) FROM membres m LEFT JOIN abonnements a ON m.id = a.membre_id AND a.annee_debut=? WHERE m.paroisse_id=? AND m.statut='actif' ''', (annee, annee, pid)).fetchone()
+        stats_p = c.execute('''SELECT COUNT(m.id), SUM(CASE WHEN a.annee_debut=? AND a.statut='paye' AND (a.montant_attendu IS NULL OR a.montant >= a.montant_attendu) THEN 1 ELSE 0 END) FROM membres m LEFT JOIN abonnements a ON m.id = a.membre_id AND a.annee_debut=? WHERE m.paroisse_id=? AND m.statut='actif' ''', (annee, annee, pid)).fetchone()
         # v-pb1 — blindage : Turso peut renvoyer les agrégats en TEXTE
         total_p = int(stats_p[0]) if stats_p and stats_p[0] else 0
         payes_p = int(stats_p[1]) if stats_p and stats_p[1] else 0
@@ -1047,7 +979,7 @@ def show_paroisse():
         st.markdown("---")
         
         for eq in c.execute("SELECT id, nom_equipe, responsable FROM equipes WHERE paroisse_id=? ORDER BY nom_equipe", (pid,)).fetchall():
-            stats_eq = c.execute('''SELECT COUNT(m.id) as total, SUM(CASE WHEN a.annee_debut=? AND a.statut='paye' THEN 1 ELSE 0 END) as payes FROM membres m LEFT JOIN abonnements a ON m.id = a.membre_id AND a.annee_debut=? WHERE m.equipe_id=? AND m.statut='actif' GROUP BY m.equipe_id''', (annee, annee, eq[0])).fetchone()
+            stats_eq = c.execute('''SELECT COUNT(m.id) as total, SUM(CASE WHEN a.annee_debut=? AND a.statut='paye' AND (a.montant_attendu IS NULL OR a.montant >= a.montant_attendu) THEN 1 ELSE 0 END) as payes FROM membres m LEFT JOIN abonnements a ON m.id = a.membre_id AND a.annee_debut=? WHERE m.equipe_id=? AND m.statut='actif' GROUP BY m.equipe_id''', (annee, annee, eq[0])).fetchone()
             
             if stats_eq:
                 # v-pb1 — blindage identique
@@ -1060,7 +992,7 @@ def show_paroisse():
                     pourcent_eq_str = "0%"
                 
                 with st.expander(f"📌 {eq[1]} - {payes_eq}/{total_eq} à jour ({pourcent_eq_str})"):
-                    non_payes = c.execute('''SELECT m.nom, m.prenom, m.matricule FROM membres m WHERE m.equipe_id=? AND m.statut='actif' AND m.id NOT IN (SELECT membre_id FROM abonnements WHERE annee_debut=? AND statut='paye') ORDER BY m.nom''', (eq[0], annee)).fetchall()
+                    non_payes = c.execute('''SELECT m.nom, m.prenom, m.matricule FROM membres m WHERE m.equipe_id=? AND m.statut='actif' AND m.id NOT IN (SELECT membre_id FROM abonnements WHERE annee_debut=? AND statut='paye' AND (montant_attendu IS NULL OR montant >= montant_attendu)) ORDER BY m.nom''', (eq[0], annee)).fetchall()
                     
                     if non_payes:
                         st.write("❌ **En attente :**")
