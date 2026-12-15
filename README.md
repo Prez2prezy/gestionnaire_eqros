@@ -2764,6 +2764,74 @@ l'abonnement déclarables. »
   base de production n'est jamais touchée.
 - `_VERSION_APPLI = "v7.16.6"`.
 
+### 99. v7.27.3 — La réserve des N° méd. : le point de la paroisse, le tiroir de l'équipe
+
+DEMANDE DU DIOCÈSE : « Réserve N° méd — faire le point des N° méd. attribués aux membres
+de la paroisse. Créer une réserve des N° méd. non attribués — moins les attribués. À
+afficher "👥 Mes équipes" au niveau paroisse et dans "👤 Mes membres" au niveau des
+équipes avant "📥 Export des données". Les responsables pourront y puiser pour les membres. »
+
+- **LA SOURCE UNIQUE (database)** — `num_med_propre` (la lecture propre du numéro stocké en
+  TEXT : « 5 », « 05 », « 7.0 », « 7 » comptent pour leur entier ; le vide, le bruit et le
+  hors 1–20 ne comptent jamais), `reserve_numeros_equipe` (occupés / libres / hors champ —
+  un numéro porté deux fois se voit, il ne se cache pas), `reserve_numeros_paroisse`
+  (une ligne par équipe : chaque équipe porte SES vingt numéros, le point additionne les
+  réserves sans les mélanger).
+- **LA PAROISSE (« 👥 Mes équipes »)** — « 🔢 La réserve des N° méd. de la paroisse » :
+  le tableau Équipe / Attribués / N° libres / ⚠️ Conflits / À rectifier + le total de la
+  paroisse entière. Posé en tête de page, la page qui précède « 📥 Export Excel » du menu.
+- **L'ÉQUIPE (« 👤 Mes membres »)** — « 🔢 Réserve des N° méd. » : les vingt numéros en
+  deux colonnes — 🔒 le numéro et son fidèle, ✨ le libre — et le résumé « X attribué(s) —
+  Y libre(s) : … ». Posé AVANT « 📥 Export des données », même si la liste est vide (une
+  réserve neuve se voit aussi). Conflits et valeurs hors 1–20 se confessent en ⚠️.
+- **Y PUISER (les deux formulaires branchés au tiroir)** — l'ajout et la correction ne
+  saisissent plus le numéro à la main : le « N° méditation (dans la réserve) » n'offre que
+  les libres ; en correction, le numéro actuel reste posé même si un confrère le porte (le
+  conflit se corrige en connaissance) et une valeur hors 1–20 se garde telle quelle tant
+  qu'elle n'est pas rectifiée ; le « — » pose None (pas une chaîne vide).
+- **LE BANC (fonctionnel, base de laboratoire)** — `scripts/test_v7273.py` : la lecture
+  propre par ses bordures, la réserve vraie (conflit, hors champ, l'inactif qui ne porte
+  plus), le point paroisse et ses totaux, l'ordre des encarts (la Réserve avant l'Export,
+  le point avant la liste), les deux formulaires branchés ; bancs v7.27.0/71/72 repassés
+  (versions actualisées). La base de production n'est jamais touchée.
+- `_VERSION_APPLI = "v7.27.3"`.
+
+### 98. v7.27.2 — L'autopsie de la règle du cloud, et les accents qui ont deux visages
+
+MOT DU USER : « Ceci ne fonctionnait pas … J'ai dû faire cette modification ainsi » — et la
+main de resserrer la garde : `elif "thérèse" in nom_paroisse or "therese" in nom_paroisse
+and "Avila" in nom_paroisse and "Port-bouet" in commune:`.
+
+- **L'AUTOPSIE (le banc éclaire, il ne juge pas)** — la garde ajoutée ne participe JAMAIS :
+  ① LES MAJUSCULES DANS LES MINUSCULES (le §97 revient) : nom et commune sont rabotés en
+  minuscules juste au-dessus, donc `"Avila"` et `"Port-bouet"` à majuscules n'y existent plus ;
+  ② LA PRIORITÉ DES OPÉRATEURS : Python entend `A or B and C and D` comme
+  `A or (B and C and D)` — « and » est servi avant « or ». Aiguilles mortes + priorité → la
+  règle du cloud devient exactement `« thérèse » in nom` — la première moitié de la règle
+  v7.27.1. Donc si elle « marche », c'est que la v7.27.1 matchait aussi : le blocage venait du
+  fichier qui tournait dans le cloud, pas de la règle (le patch livré est identique octet par
+  octet au dépôt, aiguille NFC vérifiée par le banc).
+- **LA BASE A PARLÉ** — paroisse [3] : nom « Sainte-Thérèse » (NFC), commune « Petit Paris »
+  (NFC). Aucune « avila » dans le nom : une garde resserrée sur « avila » y serait morte et
+  ces équipes seraient retombées à 12. La garde tolérante reste la seule juste dans tous les
+  mondes connus (nom avec ou sans « d'Avila », accenté ou non, NFC ou décomposé).
+- **LE GESTE (durcir sans resserrer)** — dans `get_max_membres`, nom et commune passent
+  d'abord par `unicodedata.normalize('NFC', …)` avant le `lower()` : les accents ont deux
+  visages (é collé U+00E9, ou e + accent décomposé U+0301/U+0300) — une aiguille NFC ne
+  rencontre jamais un foin décomposé (le piège du texte collé depuis certains documents ou
+  claviers). La règle reste inchangée : `elif "thérèse" in nom_paroisse or "therese" in
+  nom_paroisse: return 20`.
+- **LA LEÇON POUR LA MAIN (deux commandements de plus, gravés au docstring)** — ④ LES
+  PARENTHÈSES COMMANDENT : pour resserrer un jour, `(A or B) and C` — sans elles, « and »
+  mange le « or » ; ⑤ LES AIGUILLES SE CITENT EN MINUSCULES, TOUJOURS — et même rabotées,
+  « bouet » ne rencontre pas « bouët » : le ë aussi a son mot.
+- **LE BANC (fonctionnel, base de laboratoire)** — `scripts/test_v7272.py` : la base réelle
+  recopiée paroisse par paroisse (dont la torture NFD : « Sainte-Thérèse » aux accents
+  décomposés → 20, impossible avant v7.27.2), l'autopsie prouvée par batterie de vérité sur
+  sept mondes, les régressions NDA et v7.27.0 ; bancs v7.27.0 et v7.27.1 repassés (versions
+  actualisées). La base de production n'est jamais touchée.
+- `_VERSION_APPLI = "v7.27.2"`.
+
 ### 97. v7.27.1 — L'exception « Ste Thérèse d'Avila » écrite à la règle de la maison
 
 MOT DU USER : « Je voulais m'essayer au codage et je me suis entremêlé les pinceaux. Je

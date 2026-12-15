@@ -2201,6 +2201,69 @@ def _numero_med_normale(jour):
     return _n if 1 <= _n <= 20 else None
 
 
+# ── LA RÉSERVE DES N° MÉD. (v7.27.3, demande du diocèse) ─────────────
+# « Faire le point des N° méd. attribués aux membres de la paroisse,
+# créer une réserve des non attribués — moins les attribués. » Le N°
+# méd. porte la dizaine du jour (1–20) ; le numéro est stocké en TEXT
+# et la base d'antan a plusieurs visages (« 5 », « 05 », « 5 ») : le
+# point passe par une lecture propre avant de compter.
+
+def num_med_propre(valeur):
+    """N° méd. stocké en TEXT → int 1..20, ou None (vide, hors champ,
+    illisible). La seule lecture autorisée pour compter la réserve."""
+    if valeur is None:
+        return None
+    _s = str(valeur).strip()
+    if not _s:
+        return None
+    try:
+        _n = int(float(_s))
+    except ValueError:
+        return None
+    return _n if 1 <= _n <= 20 else None
+
+
+def reserve_numeros_equipe(equipe_id):
+    """Le point des N° méd. D'UNE ÉQUIPE — le tiroir où le responsable
+    puise (v7.27.3). Retourne (occupes, libres, hors_champ) :
+      • occupes    : {numéro: [(nom complet), …]} — un même numéro peut
+        porter deux noms si la base d'antan a doublé : le conflit se voit ;
+      • libres     : les numéros 1..20 qu'aucun membre ACTIF ne porte ;
+      • hors_champ : [(nom, prénom, valeur)] — du bruit hors 1..20, à
+        rectifier dans la fiche du membre, jamais compté."""
+    _rows = c.execute("""SELECT nom, prenom, numero_meditation FROM membres
+                         WHERE equipe_id=? AND statut='actif'""",
+                      (equipe_id,)).fetchall()
+    occupes, hors_champ = {}, []
+    for _nom, _prenom, _nm in _rows:
+        _n = num_med_propre(_nm)
+        if _n is None:
+            if _nm is not None and str(_nm).strip():
+                hors_champ.append(
+                    ((str(_nom or "") + " " + str(_prenom or "")).strip(),
+                     str(_nm).strip()))
+            continue
+        occupes.setdefault(_n, []).append(
+            (str(_nom or "") + " " + str(_prenom or "")).strip())
+    libres = [n for n in range(1, 21) if n not in occupes]
+    return occupes, libres, hors_champ
+
+
+def reserve_numeros_paroisse(paroisse_id):
+    """Le point de TOUTE LA PAROISSE (v7.27.3) — une ligne par équipe,
+    dans l'ordre des noms. Chaque équipe porte SES vingt numéros : le
+    point de la paroisse additionne les réserves, il ne les mélange pas.
+    Retourne [(id, nom_equipe, nb_attribues, libres, nb_conflits, hors_champ)]."""
+    _lignes = []
+    for _id, _nom in c.execute("""SELECT id, nom_equipe FROM equipes
+                                  WHERE paroisse_id=? ORDER BY nom_equipe""",
+                               (paroisse_id,)).fetchall():
+        _occ, _lib, _hc = reserve_numeros_equipe(_id)
+        _conf = sum(1 for _p in _occ.values() if len(_p) > 1)
+        _lignes.append((_id, _nom, len(_occ), _lib, _conf, _hc))
+    return _lignes
+
+
 def ajouter_intention_reserve(numero_med, texte, auteur_nom=None,
                               equipe_id=None, paroisse_id=None,
                               jour_naissance=None, qui=None, source=None):
