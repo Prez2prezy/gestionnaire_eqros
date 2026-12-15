@@ -12,8 +12,10 @@ from database import (c, commit_and_sync, verifier_reparer_intentions,
                       _assurer_dizaines_journal, _assurer_table_reserve,
                       reserve_compteur, reserve_lignes, publier_reserve_due,
                       OBJECTIF_RESERVE,
-                      # v7.27.3 — le point des N° méd. de la paroisse
-                      reserve_numeros_paroisse,
+                      # v7.27.3 — le point des N° méd. de la paroisse,
+                      # et l'esprit des chaînes (le premier choix, les
+                      # moins usités)
+                      reserve_numeros_paroisse, reserve_paroisse_usage,
                       # v7.9.10 — LE SAS DES INTENTIONS (la zone du jour
                       # déménage du diocèse vers la paroisse)
                       intentions_du_jour_attente, intentions_du_jour_compte,
@@ -817,6 +819,18 @@ def show_paroisse():
             _t_lib = sum(len(_l[3]) for _l in _lignes_res)
             st.markdown(f"**La paroisse entière : {_t_att} numéro(s) attribué(s) "
                         f"— {_t_lib} libre(s)**")
+            # v7.27.3 — L'ESPRIT DES CHAÎNES : « sur la paroisse qu'il y ait
+            # tel nombre de chaînes du Rosaire. » Les libres de la paroisse
+            # sont le premier choix de tout nouveau membre, puis les moins
+            # usités — ainsi chaque chaîne des vingt mystères se complète.
+            _usage_pr, _libres_pr, _chaines_pr, _prochain_pr = reserve_paroisse_usage(pid)
+            st.caption(f"L'esprit des chaînes : la paroisse prie le Rosaire "
+                       f"complet quand les vingt numéros portent chacun leur "
+                       f"fidèle. Chaînes complètes : {_chaines_pr} — libres "
+                       f"paroissialement : "
+                       f"{', '.join(str(_n) for _n in _libres_pr) or 'aucun'} — "
+                       f"premier choix pour un nouveau membre : N° {_prochain_pr} "
+                       "(puis les moins usités, en repartant de 01 à 20).")
         for eq in c.execute("SELECT id, nom_equipe, responsable, bureau FROM equipes WHERE paroisse_id=? ORDER BY nom_equipe", (pid,)).fetchall():
             eq_id, eq_nom, eq_resp, eq_bur = eq
             nb_m = c.execute("SELECT COUNT(*) FROM membres WHERE equipe_id=? AND statut='actif'", (eq_id,)).fetchone()[0]
