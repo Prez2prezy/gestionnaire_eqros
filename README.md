@@ -54,11 +54,17 @@ renseignez ce dont vous disposez :
 ## ☁️ Déployer sur Streamlit Cloud
 
 1. Poussez ce dossier dans un dépôt GitHub.
-2. Sur https://share.streamlit.io → **New app** → sélectionnez le dépôt,
+2. Le circuit du kit : versez les fichiers sur la branche **« gestapp »**
+   (elle a remplacé la « formation », supprimée pour les imbroglios
+   qu'elle causait), laissez l'app miroir branchée dessus éprouver le
+   kit, puis fusionnez vers **« main »** — la production redéploie
+   (ré-attribuer ensuite le sous-domaine dans Settings ; Python 3.12
+   dans « Advanced settings »).
+3. Sur https://share.streamlit.io → **New app** → sélectionnez le dépôt,
    fichier principal : `app.py`.
-3. Menu de l'app → **Settings → Secrets** → collez le contenu de votre
+4. Menu de l'app → **Settings → Secrets** → collez le contenu de votre
    `secrets.toml` (au minimum les clés Turso en production).
-4. Le fichier `requirements.txt` installe automatiquement les dépendances.
+5. Le fichier `requirements.txt` installe automatiquement les dépendances.
 
 ## 👥 Rôles et comptes
 
@@ -2758,6 +2764,1015 @@ l'abonnement déclarables. »
   base de production n'est jamais touchée.
 - `_VERSION_APPLI = "v7.16.6"`.
 
+### 99. v7.27.3 — La réserve des N° méd. : le point de la paroisse, le tiroir de l'équipe
+
+DEMANDE DU DIOCÈSE : « Réserve N° méd — faire le point des N° méd. attribués aux membres
+de la paroisse. Créer une réserve des N° méd. non attribués — moins les attribués. À
+afficher "👥 Mes équipes" au niveau paroisse et dans "👤 Mes membres" au niveau des
+équipes avant "📥 Export des données". Les responsables pourront y puiser pour les membres. »
+
+- **LA SOURCE UNIQUE (database)** — `num_med_propre` (la lecture propre du numéro stocké en
+  TEXT : « 5 », « 05 », « 7.0 », « 7 » comptent pour leur entier ; le vide, le bruit et le
+  hors 1–20 ne comptent jamais), `reserve_numeros_equipe` (occupés / libres / hors champ —
+  un numéro porté deux fois se voit, il ne se cache pas), `reserve_numeros_paroisse`
+  (une ligne par équipe : chaque équipe porte SES vingt numéros, le point additionne les
+  réserves sans les mélanger), et l'ESPRIT DES CHAÎNES : `reserve_paroisse_usage` (l'usage
+  paroissial des vingt numéros, toutes équipes mêlées), `reserve_ordre_paroisse` (l'ordre
+  du puisage), `reserve_etiquette` / `reserve_choix_valeur` (l'étiquette du tiroir et la
+  valeur propre qu'elle pose).
+- **LA PAROISSE (« 👥 Mes équipes »)** — « 🔢 La réserve des N° méd. de la paroisse » :
+  le tableau Équipe / Attribués / N° libres / ⚠️ Conflits / À rectifier + le total de la
+  paroisse entière, puis la ligne de l'ESPRIT DES CHAÎNES : « la paroisse prie le Rosaire
+  complet quand les vingt numéros portent chacun leur fidèle. Chaînes complètes : X —
+  libres paroissialement : … — premier choix pour un nouveau membre : N° … ». Posé en tête
+  de page, la page qui précède « 📥 Export Excel » du menu.
+- **L'ÉQUIPE (« 👤 Mes membres »)** — « 🔢 Réserve des N° méd. » : les vingt numéros en
+  deux colonnes — 🔒 le numéro et son fidèle, ✨ le libre — le résumé « X attribué(s) —
+  Y libre(s) : … », puis la ligne qui reprend le point de la paroisse (chaînes complètes,
+  libres paroissialement, premier choix). Posé AVANT « 📥 Export des données », même si la
+  liste est vide (une réserve neuve se voit aussi). Conflits et valeurs hors 1–20 se
+  confessent en ⚠️.
+- **Y PUISER (les deux formulaires branchés au tiroir paroissial)** — l'ajout et la
+  correction ne saisissent plus le numéro à la main : le « N° méditation (dans la
+  réserve) » suit L'ORDRE DU PUISAGE SUR LA PAROISSE — d'abord les numéros qu'aucune équipe
+  ne porte encore (de 01 à 20, l'étoile ★ marque le premier choix), puis les moins usités
+  (« N° 3 — porté 2 fois sur la paroisse »), à compte égal en repartant de 01 à 20. En
+  correction, le numéro actuel reste posé en tête même si un confrère le porte (le conflit
+  se corrige en connaissance) et une valeur hors 1–20 se garde telle quelle tant qu'elle
+  n'est pas rectifiée ; le « — » pose None (pas une chaîne vide). L'ESPRIT (exemple du
+  diocèse) : portés de 01 à 15 sur la paroisse → premier choix 16–20 ; les cinq prochains
+  nouveaux membres comblent la première chaîne des vingt mystères ; puis les suivants
+  prennent dans les moins usités, toujours en repartant de 01 à 20 — « sur la paroisse
+  qu'il y ait tel nombre de chaînes du Rosaire ».
+- **LE BANC (fonctionnel, base de laboratoire)** — `scripts/test_v7273.py` : la lecture
+  propre par ses bordures, la réserve vraie (conflit, hors champ, l'inactif qui ne porte
+  plus), le point paroisse et ses totaux, LA CHAÎNE PAROISSIALE en chair (l'exemple du
+  diocèse : portés de 01 à 15 → premier choix 16, première chaîne comblée par les cinq
+  prochains, retour aux moins usités), l'ordre des encarts (la Réserve avant l'Export, le
+  point avant la liste), les deux formulaires branchés au tiroir paroissial. La maison
+  entière repassée au banc : v7.23.0 et v7.25.4/7260/7262/7263/7264 rajeunis (versions et
+  libellés — « les bancs vieillissent en vert »), v7.27.0/71/72 repassés. La base de
+  production n'est jamais touchée.
+- `_VERSION_APPLI = "v7.27.3"`.
+
+### 98. v7.27.2 — L'autopsie de la règle du cloud, et les accents qui ont deux visages
+
+MOT DU USER : « Ceci ne fonctionnait pas … J'ai dû faire cette modification ainsi » — et la
+main de resserrer la garde : `elif "thérèse" in nom_paroisse or "therese" in nom_paroisse
+and "Avila" in nom_paroisse and "Port-bouet" in commune:`.
+
+- **L'AUTOPSIE (le banc éclaire, il ne juge pas)** — la garde ajoutée ne participe JAMAIS :
+  ① LES MAJUSCULES DANS LES MINUSCULES (le §97 revient) : nom et commune sont rabotés en
+  minuscules juste au-dessus, donc `"Avila"` et `"Port-bouet"` à majuscules n'y existent plus ;
+  ② LA PRIORITÉ DES OPÉRATEURS : Python entend `A or B and C and D` comme
+  `A or (B and C and D)` — « and » est servi avant « or ». Aiguilles mortes + priorité → la
+  règle du cloud devient exactement `« thérèse » in nom` — la première moitié de la règle
+  v7.27.1. Donc si elle « marche », c'est que la v7.27.1 matchait aussi : le blocage venait du
+  fichier qui tournait dans le cloud, pas de la règle (le patch livré est identique octet par
+  octet au dépôt, aiguille NFC vérifiée par le banc).
+- **LA BASE A PARLÉ** — paroisse [3] : nom « Sainte-Thérèse » (NFC), commune « Petit Paris »
+  (NFC). Aucune « avila » dans le nom : une garde resserrée sur « avila » y serait morte et
+  ces équipes seraient retombées à 12. La garde tolérante reste la seule juste dans tous les
+  mondes connus (nom avec ou sans « d'Avila », accenté ou non, NFC ou décomposé).
+- **LE GESTE (durcir sans resserrer)** — dans `get_max_membres`, nom et commune passent
+  d'abord par `unicodedata.normalize('NFC', …)` avant le `lower()` : les accents ont deux
+  visages (é collé U+00E9, ou e + accent décomposé U+0301/U+0300) — une aiguille NFC ne
+  rencontre jamais un foin décomposé (le piège du texte collé depuis certains documents ou
+  claviers). La règle reste inchangée : `elif "thérèse" in nom_paroisse or "therese" in
+  nom_paroisse: return 20`.
+- **LA LEÇON POUR LA MAIN (deux commandements de plus, gravés au docstring)** — ④ LES
+  PARENTHÈSES COMMANDENT : pour resserrer un jour, `(A or B) and C` — sans elles, « and »
+  mange le « or » ; ⑤ LES AIGUILLES SE CITENT EN MINUSCULES, TOUJOURS — et même rabotées,
+  « bouet » ne rencontre pas « bouët » : le ë aussi a son mot.
+- **LE BANC (fonctionnel, base de laboratoire)** — `scripts/test_v7272.py` : la base réelle
+  recopiée paroisse par paroisse (dont la torture NFD : « Sainte-Thérèse » aux accents
+  décomposés → 20, impossible avant v7.27.2), l'autopsie prouvée par batterie de vérité sur
+  sept mondes, les régressions NDA et v7.27.0 ; bancs v7.27.0 et v7.27.1 repassés (versions
+  actualisées). La base de production n'est jamais touchée.
+- `_VERSION_APPLI = "v7.27.2"`.
+
+### 97. v7.27.1 — L'exception « Ste Thérèse d'Avila » écrite à la règle de la maison
+
+MOT DU USER : « Je voulais m'essayer au codage et je me suis entremêlé les pinceaux. Je
+voulais faire une exception sur le maximum des membres des équipes de la paroisse "Ste
+Thérèse d'Avila" comme pour Notre Dame de l'Assomption. J'ai agi dans le main
+directement. » — et le cloud de buter : `SyntaxError: expected ':'` sur `services.py`.
+
+- **LE DIAGNOSTIC (deux écueils du codage à la main, aucun dans la maison)** — ① LE
+  « ELSE » QUI PORTE : l'exception s'écrivait `else "Ste" in nom_paroisse and … :` —
+  Python refuse : `else` ne porte JAMAIS de condition, c'est `elif` qui porte (un
+  `else` nu conclut sans condition). ② LA MAJUSCULE DANS LES MINUSCULES : `nom_paroisse`
+  est raboté en minuscules deux lignes plus haut, donc `"Ste"` n'y existe plus — et la
+  syllabe `ste` n'existe même pas dans « sainte-thérèse » : la condamnation à ne jamais
+  trouver. (Le banc a prouvé les deux : `services.py` de la maison compile sans un pli,
+  et « Thérèse d'Avila » n'existe dans aucun fichier livré.)
+- **LE GESTE (une branche, écrite `elif` et en minuscules)** — `get_max_membres` reste
+  la SOURCE UNIQUE et gagne l'exception jumelle de NDA Koumassi :
+  `elif "thérèse" in nom_paroisse or "therese" in nom_paroisse: return 20`. Tolérant aux
+  orthographes (« Sainte-Thérèse », « Ste Thérèse d'Avila », « Sainte Therese » sans
+  accent) comme la maison l'a décidé — et si une seconde paroisse « Thérèse » naît un
+  jour dans le diocèse, resserrer à la façon NDA (nom + commune). Les équipes des autres
+  paroisses restent à 12.
+- **LE BANC (fonctionnel, base de laboratoire)** — `scripts/test_v7271.py` : les sept
+  paroisses du monde réel éprouvées une à une (Saint-Joseph 12, ND de la Paix 12,
+  Sainte-Thérèse 20, « Ste Thérèse d'Avila » 20, « Sainte Therese » 20, NDA Koumassi 20,
+  équipe sans paroisse 12) ; le banc v7.27.0 actualisé et repassé. La base de
+  production n'est jamais touchée.
+- **LA LEÇON POUR LA MAIN (elle restera dans la pierre)** — trois gardes avant de
+  pousser dans le main : lire le code autour (les minuscules sont posées avant), éprouver
+  (`python3 scripts/test_v7271.py`), et remplacer un fichier ENTIER par la livraison de
+  la maison plutôt que fusionner à la main — les patches changent des fichiers au
+  complet, jamais des moitiés.
+- `_VERSION_APPLI = "v7.27.1"`.
+
+### 96. v7.27.0 — La Galerie + rejoint le Service Communication, et l'Évangile se prépare en avance
+
+MOT DU USER : « Dans la Scène 3. de "Capsule M3 — Mes évènements, la Galerie + et les
+Archives", j'ai lu ceci : "La Galerie + ensuite, deux compartiments : les Souvenirs — les
+photos des moments vécus, posées par le Service Communication..." À la vérification, la
+rubrique ne se trouve pas là où tu l'as décrit mais plutôt à l'"🕊️ Espace spirituel" du
+diocèse. La faire migrer dans un onglet du "Service Communication" avant l'onglet "Musique"
+et sera soumise au sas pour validation. Ce retour a permis que je découvre dans "📡 Service
+Communication — Diocèse de Grand-Bassam / 🙏 Prière / Méditation", j'ai testé le bouton
+"✨ Évangile du jour (AELF)", le résultat m'a bluffé 👍🏽. Seulement voilà, je veux pouvoir
+continuer à programmer les textes sur de longues périodes. Je souhaite que le bouton puisse
+m'afficher les textes du lendemain et programmer, du surlendemain et programmer, ... des
+jours suivants et programmer sans que la date ne reviennent en arrière ou même à la date du
+jour. Je signale que sur aelf.org, les boutons "Hier" et "Demain" le font déjà. »
+
+- **LA GALERIE + AU SERVICE COMMUNICATION (le script devient vrai)** — l'onglet
+  « 🖼️ Galerie + » s'insère dans le canal 📡 ENTRE « 🕯️ Thème pastoral » et
+  « 🎵 Musique » (7 onglets désormais) : la cellule y pose les Souvenirs 🏞️ (photos
+  des évènements) et les Témoignages 💬 (grâces reçues, avec l'accord de ceux qui les
+  vivent), le diocèse valide au SAS, puis la rubrique « 🖼️ Galerie + » de l'Espace de
+  Prière les montre à toute la communauté. Conventions de soumission : les types
+  portent les valeurs EXACTES de galerie_plus.rubrique (« souvenirs » /
+  « temoignages ») ; image_url porte les photos jointes par « | » (téléversées
+  d'abord — Cloudinary muet : rangement local static/galerie/…, régression v7.9.19
+  intacte — puis le lien imgbb et les champs « + ») ; fichier_url porte la signature
+  (« Signé par » → auteur_nom sur la carte). Côté diocèse, « 🕊️ Espace spirituel →
+  📡 Communication » devient le SAS en ENTRÉE DIRECTE (le sous-onglet de saisie
+  s'efface, `_galerie_plus_saisie` quitte la maison ; l'archive après publication
+  reste dans « 📋 Contenu existant »). Le SAS sait tout : relire la carte comme elle
+  paraîtra (date, lieu, signature, TOUTES les photos une à une), reconnaître le
+  doublon (titre + photos font foi — des photos nouvelles du même moment restent une
+  NOUVELLE carte, règle v7.9.18), publier dans galerie_plus (« ✅ Publier », « 📤
+  Republier », « ▶️ Publier maintenant »), et le programmer comme le reste.
+- **L'ÉVANGILE EN AVANCE (le curseur qui n'a pas de mémoire courte)** — l'onglet
+  « 🙏 Prière / Méditation » gagne un curseur de date à la manière d'aelf.org :
+  « ⬅️ Hier · Demain ➡️ · 🏠 Revenir à aujourd'hui » et le sélecteur de date ; le
+  bouton ✨ dit ce qu'il va chercher (« ✨ Évangile du jour (AELF) », ou « ✨ Évangile
+  du mardi 15 décembre 2026 (AELF) » dès que le curseur a avancé). L'API AELF répond
+  pour les dates futures (éprouvé : demain, surlendemain, +7 jours). ET LA CHAÎNE :
+  chaque méditation Évangile soumise pose la demande d'avance — au run suivant la
+  date passe au lendemain d'elle-même (« 🗓️ La date avance au mercredi 16 décembre
+  2026… ») : le lendemain, le surlendemain, les jours suivants se programment sans
+  que la date ne revienne JAMAIS en arrière ni à aujourd'hui sans le demander (une
+  prière saisie à la main ne bouge pas le curseur). LA RÈGLE STREAMLIT APPRISE :
+  session_state d'un widget s'écrit AVANT sa naissance — le curseur avance par
+  RAPPELS (on_click) et la soumission pose une demande différée ; sinon
+  `StreamlitWidgetAlreadyInstantiatedError` frappe. La date de l'Évangile voyage
+  avec la soumission (date_evenement) : au SAS, « 🗓️ Programmer la publication »
+  propose d'elle-même le jour du texte (« 💡 Méditation Évangile du 15/12/2026 — la
+  date proposée reprend celle du texte », jamais une date passée) — publication à
+  00h00 par le réveil, comme chaque matin.
+- **Banc d'épreuve** — `scripts/test_v7270.py` (66 ✅ : les 7 onglets et l'ordre
+  Galerie + avant Musique, le curseur et ses rappels, la chaîne d'avance différée,
+  les conventions de soumission, le SAS vivant — publier_soumission sur base
+  sqlite de laboratoire : carte souvenir photos jointes + signature, carte
+  témoignage sans signature signée « Service Communication », doublon reconnu et
+  photos nouvelles acceptées, Évangile du lendemain sur aelf.org, régressions
+  v7.26.3/26.1/26.2/26.4, compile ×7). Bancs anciens repassés et actualisés
+  (version) : v7.26.4, v7.26.3, v7.26.2, v7.26.0, v7.25.4. La base de production
+  n'est jamais touchée.
+- **La mesure à l'œil vrai** — `scripts/verif_v7270_navigateur.py` : streamlit
+  lancé sur une COPIE de la base, 11 rendez-vous tenus — les 7 onglets dans l'ordre,
+  « Demain ➡️ » relabel le bouton au lendemain et le clic va VRAIMENT chercher
+  l'Évangile du mardi 15 décembre 2026 sur aelf.org, l'onglet Galerie + avec ses deux
+  sous-rubriques et sa soumission SAS, le SAS du diocèse en entrée directe avec le mot
+  de la nouvelle chaîne, l'archive « 🖼️ Galerie + » intacte dans « 📋 Contenu
+  existant ».
+- `_VERSION_APPLI = "v7.27.0"`.
+
+### 95. v7.26.4 — La carte « 🔔 Me rappeler ma dizaine » vit au grand jour
+
+MOT DU USER (avant le tournage des sous-tutoriels) : « De plus, il faut revoir le
+fonctionnement de "🔔 Me rappeler ma dizaine sur mon téléphone". Il m'est avis qu'il
+n'est pas opérationnel. Il vaut mieux traiter avant de filmer! » — et la question du
+patch : « Est-il nécessaire de poser le patch_v7.26.3 puisque la disparition de la
+rubrique était due à l'absence de "& p=" dans le lien? », et la proposition :
+« Ne serait-il pas opportun de demander un compte Telegram aux utilisateurs afin de
+pouvoir automatiser leur rappel, le WhatsApp exigeant une intervention humaine? ».
+
+- **LE DIAGNOSTIC (la chaîne vivait dans le noir, à trois étages)** — ① LE OUI SANS
+  PREUVE : le téléphone qui disait « oui » aux rappels n'était PAS remboursé d'un
+  signe — la première notification ne venait qu'à la prochaine ronde (06h00 · 12h00 ·
+  18h00 · 21h00), SI la ronde frappait ; ② LES RONDES EN VRAC : la ronde est un « lazy
+  cron » — elle ne part qu'au chargement d'une page ; une journée sans visite = des
+  rondes en retard (et seul le dernier créneau atteint est servi) ; ③ LE MOT QUI
+  MENTAIT : tant que le token Telegram n'est pas branché sur la maison, la carte
+  disait « Le rappel Telegram arrive dans un instant » — faux : il ne pouvait pas
+  partir. (Le rappel WhatsApp, lui, exige un tap humain — WhatsApp n'offre pas
+  d'automatisation gratuite et stable sans passer par l'API officielle payante de
+  Meta ; c'est exactement pourquoi Telegram est le canal automatique de la maison.)
+- **LE GESTE (trois grains + un grelon)** — ① LA PREUVE IMMÉDIATE : au moment du oui,
+  `app.py` intercepte `?push_abo=…`, note l'abonnement puis appelle
+  `services.push_bienvenue()` (nouvelle lecture `database.push_abonnement_row_de_cle`)
+  — le téléphone reçoit TOUT DE SUIT « 🔔 C'est noté — la chaîne te réveillera! » ;
+  un canal blessé rend False sans casser la page ; ② LA CHAÎNE EN DIRECT : la carte
+  affiche `services.rondes_etat_texte()` — « La chaîne vit — ronde de 12h00 servie
+  (N rappels partis) · prochaine ronde à 18h00 », ou « Dernière ronde servie :
+  21h00 le 12/12 », ou « la chaîne attend son premier passage » — le fidèle voit la
+  chaîne respirer, il ne devine plus ; ③ LA VÉRITÉ SUR TELEGRAM : « ✈️ Le rappel
+  Telegram n'est pas encore branché sur cette maison » tant que le secret
+  TELEGRAM_BOT_TOKEN n'est pas posé ; ④ LE GRELON `scripts/rondes_cron.py` : une
+  passe visite les trois maisons (publications programmées, rondes des dizaines,
+  oreille Telegram), à poser en crontab (`*/10 * * * *`) — les rondes frappent à
+  l'heure MÊME quand personne ne visite l'application (la réclamation en base
+  interdit tout double envoi). NOTE TELEGRAM : le compte Telegram des membres n'est
+  PAS à recueillir à la main — le membre touche « ✈️ Recevoir le rappel par
+  Telegram », presse « Démarrer », et le bot appaire son chat_id à son MatLoc tout
+  seul (`telegram_liaisons`); il ne recevra que son rappel de dizaine, jamais les
+  publications.
+- **Banc d'épreuve** — `scripts/test_v7264.py` (47 ✅ : la ligne complète de
+  l'abonnement, la preuve immédiate — titre « C'est noté », les 4 rondes, le MatLoc
+  dans le lien, sans abonnement ni canal blessé sans exception, la chaîne en direct
+  — vide, du jour avec comptages, la dernière servie hors jour, la réclamation sans
+  double réservation, Telegram sans token au silence vrai, le grelon qui visite les
+  trois maisons et tient quand une maison dort, les régressions v7.26.3/v7.26.1/
+  v7.26.2, compile ×6). Bancs anciens repassés et actualisés (version) : v7.26.3
+  (37 ✅), v7.26.2 (27 ✅), v7.26.1 (✅), v7.26.0 (✅), v7.25.4 (83 ✅). La base de
+  production n'est jamais touchée.
+- **La mesure à l'œil vrai** — `scripts/verif_v7264_navigateur.py` : streamlit lancé
+  sur une COPIE de base, l'Accueil visiteur montre la carte avec son état de chaîne,
+  la carte des intentions reste à l'œil.
+- `_VERSION_APPLI = "v7.26.4"`.
+
+### 94. v7.26.3 — La rubrique « 🙏 Vos intentions à une équipe » ne s'efface plus
+
+MOT DU USER (la capture à l'appui, l'Accueil public au niveau diocèse) : « Voir capture,
+"Vos intentions à une équipe" n'est toujours pas disponible » — le dépliant était bien
+plié (le geste v7.26.2), mais la carte dorée ne venait toujours pas entre lui et
+« 🕯️ Un jour, une dizaine ».
+
+- **LE DIAGNOSTIC (le silence qui se cachait sous le silence)** — la cause vraie n'était
+  pas l'aplatissement (réglé en v7.26.2) mais un EFFACEMENT SILENCIEUX plus ancien :
+  `_render_intentions_equipes` ouvrait par `if not pid: return` et par `if not equipes:
+  return`. Or un visiteur arrivé au niveau DIOCÈSE (sans QR de paroisse — ni `?p=`,
+  ni `paroisse_origine`) a `pid=None`, et une paroisse sans équipe a une liste vide —
+  dans les deux cas la carte se taisait : la rubrique « semblait disparue » bien
+  qu'elle fût dans le code. Elle ne s'affichait qu'aux seuls visiteurs arrivés par le
+  QR d'une paroisse qui compte au moins une équipe.
+- **LE GESTE (la carte à l'œil de TOUT visiteur)** — ① paroisse du contexte d'abord
+  (entrée par QR paroissial : ses équipes à elle, le nom seul, sans étiquette) ;
+  ② sinon — ou si cette paroisse n'a encore aucune équipe — TOUTES les équipes du
+  diocèse sont proposées, CHACUNE ÉTIQUETÉE DE SA PAROISSE (« Équipe Jean-Paul II —
+  Saint-Joseph »), au sélecteur comme dans le titre du choix et dans le message de
+  succès ; l'intention part toujours chez l'équipe choisie — son responsable la reçoit
+  dans « 📌 Suivi et Agenda → 🙏 », et la Zone du jour de SA paroisse la recueille
+  (le sas paroissial lit l'équipe, jamais le lieu du visiteur) ; ③ si la base ne
+  compte AUCUNE équipe du tout, la carte reste à l'œil avec sa bannière d'or et un mot
+  d'attente (« 🕊️ Aucune équipe n'est encore ouverte aux intentions — revenez bientôt,
+  la chaîne de prière vous attend ») — elle ne s'efface plus jamais en silence.
+  Aucun autre pixel ne bouge : la règle v7.8.15 (intentions réservées à l'Espace
+  communautaire) et la règle du livre ouvert sont intactes.
+- **Banc d'épreuve** — `scripts/test_v7263.py` (37 ✅ : la garde retirée, la liste
+  diocésaine jointe aux paroisses, l'étiquette, le mot d'attente, la version — ET LA
+  VRAIE FONCTION appelée quatre fois sur une base sqlite de laboratoire avec le faux
+  streamlit enregistreur : pid=None → 4 équipes étiquetées ; ?p=1 → ses équipes sans
+  étiquette ; ?p=3 → le repli diocésain étiqueté ; base vide → la bannière + le mot
+  d'attente, aucun sélecteur vide ; régressions v7.26.2/v7.26.1 ; compile ×6). Les
+  bancs anciens actualisés et repassés : v7.26.2 (27 ✅), v7.26.1 (27 ✅), v7.26.0
+  (75 ✅), v7.25.4 (✅). La base de production n'est jamais touchée.
+- **La mesure à l'œil vrai** — `scripts/verif_v7263_navigateur.py` : streamlit lancé
+  sur une COPIE de la base (aucune base de la maison touchée), dix rendez-vous tenus
+  sur trois entrées — diocèse (la carte rendue, 4 équipes étiquetées), ?p=1 (les 3
+  équipes de la paroisse, nom seul), ?p=3 (le repli diocésain) — ET UN ENVOI RÉEL :
+  le message de succès porte l'étiquette (« confiée à Équipe Saint Michel — Notre-Dame
+  de la Paix ») et la ligne dort dans la base de laboratoire (auteur, contact, jour 17,
+  statut « recue »).
+- `_VERSION_APPLI = "v7.26.3"`.
+
+### 93. v7.26.2 — La rubrique « 🙏 Vos intentions à une équipe » reprend sa place à l'œil
+
+MOT DU USER (le retour de la maison, après la retraite du tutoriel textuel) : « La
+rubrique "🙏 Vos intentions à une équipe" a disparu sinon a été aplatie. » — et la
+bénédiction pour la voix : « Super! la voix en français! ».
+
+- **LE DIAGNOSTIC (la mesure à la règle)** — en v7.26.1 le dépliant « 📿 Découvrez
+  les Équipes du Rosaire ! » est revenu dans le fil de l'actualité DÉPLIÉ
+  (`DEPLIANT_OUVERT = True`, la rentrée pastorale) : ses ~3 500 px de bandeau, de
+  sections et de photos noyaient la rubrique des intentions — mesure réelle sur
+  l'Accueil rendu : sur ordinateur, la carte dorée des intentions dormait à
+  **~3 645 px** du haut — encore plus bas sur téléphone. Plus rien à l'écran
+  (« disparu »),
+  et la carte trouvée était écrasée entre le grand dépliant et « 🕯️ Un jour, une
+  dizaine » (« aplatie »). La rubrique elle-même n'avait pas bougé d'un octet :
+  c'est le dépliant qui prenait tout l'écran.
+- **LE GESTE (celui que le code annonçait déjà)** — le commentaire du dépliant
+  disait « Repassez à False quand la période de présentation sera finie » : la
+  période est finie, `DEPLIANT_OUVERT` repasse à **False** — le dépliant se
+  présente PLIÉ À L'ARRIVÉE (une carte, qui s'ouvre d'un clic, comme en v7.25.3,
+  consigne vivante « cliquez pour déplier ▾ » conservée) et l'Accueil redevient
+  court : bienvenue → dépliant plié → 🙏 intentions → 🕯️ dizaine → fil. Vérifié
+  au navigateur : la carte des intentions remonte à **~552 px** (ordinateur) et
+  **~635 px** (téléphone) — premier écran. Aucun autre pixel ne bouge ; pour une
+  future campagne de présentation, repassez `DEPLIANT_OUVERT` à True (et
+  redémarrez), puis à False une fois la campagne passée.
+- **Banc d'épreuve** — `scripts/test_v7262.py` (26 ✅ : l'interrupteur à False,
+  la version, l'ordre exact des appels du fil public dépliant → intentions →
+  dizaine, la règle du livre ouvert, les régressions v7.26.1 — menus sans la
+  rubrique 🎓, panneau du Tout régler, règle v7.8.15 — et la compile ×4).
+  Régressions repassées et actualisées : v7.26.0 réécrit (75 ✅ — l'interrupteur
+  attendu à False, la version), v7.26.1 (27 ✅). La base de production n'est
+  jamais touchée.
+- `_VERSION_APPLI = "v7.26.2"`.
+
+### 92. v7.26.1 — Le « 💰 Tout régler » dit tout, et le tutoriel textuel prend sa retraite
+
+MOT DU USER (les captures à l'appui, puis la retraite) : « J'avais 2 lignes à régler,
+j'ai choisi "💰 Tout régler" ; c'est une seule ligne qui est affichée au règlement.
+Il se comporte comme si je réglais les dus ligne par ligne. » puis : « Retirer le
+tutoriel anciennement mis sur l'espace » — le tutoriel de la maison est devenu VIDÉO
+(6 min 53, les sept rubriques filmées), le texte d'antan s'efface.
+
+- **LE DIAGNOSTIC (le panneau de déclaration relu ligne à ligne)** — le « 💰 Tout
+  régler » ne rassemblait que les lignes d'EXPÉDITIONS (`cotis_div_lignes`) : la
+  mensuelle et l'abonnement — qui vivent hors du registre des lignes, dans
+  `cotis_div_total_du` — restaient DEHORS. Un membre avec une ligne Épiphanie + un
+  réabonnement voyait donc UNE seule ligne dans le panneau, comme un règlement ligne
+  par ligne. Pire : un membre qui ne devait QUE son abonnement touchait le bouton et
+  lisait « Rien à régler ».
+- **LE GESTE DIT TOUT (le panneau, branche « Tout régler »)** — le geste rassemble
+  TOUTES les dettes du registre : les lignes d'expéditions dues (leur restant), ET la
+  mensuelle pas encore déclarée (les mois écoulés que rien ne couvre, MOINS ceux
+  qu'une déclaration en place porte déjà — l'UNION se re-pose, un mois déclaré ne se
+  perd jamais, montant = tarif × mois couverts), ET le restant de l'abonnement. Le
+  bouton « 📮 Déclarer mon versement » pose TOUT en un seul geste — les lignes par
+  `cotis_div_declare`, la mensuelle et l'abonnement par `cotis_declaration_poser` —
+  le même mode et le même « Reçu par » pour l'ensemble. Le garde « rien à régler » ne
+  se déclenche que si les TROIS natures sont à zéro. Le bouton « 💰 Tout régler »
+  campe dès qu'UNE dette existe (lignes, mensuelle OU abonnement). Le panneau dit ce
+  qu'il va porter : « N dettes · total FCFA », chaque ligne à son chip, la mensuelle à
+  la sienne (🧮 ses mois), l'abonnement au sien (📅 nature, restant, déjà versé,
+  échéance) — et le mot du reçu suit (« N dettes », plus seulement « lignes »). Le
+  « Régler » d'une SEULE ligne garde son mode d'antan (versement partiel chez
+  l'équipe compris).
+- **LE TUTORIEL TEXTUEL PREND SA RETRAITE (la demande : « retirer le tutoriel
+  anciennement mis sur l'espace »)** — la rubrique « 🎓 Tutoriel » (v7.26.0) quitte
+  les deux menus (`RUBRIQUES_MEMBRE`, `RUBRIQUES_PUBLIC` — de retour à 6 et 5
+  rubriques), le routage des deux espaces, la sixième porte du pied de page et la
+  carte-porte du fil ; les outils (`_render_page_tutoriel`, `_carte_porte_tutoriel`,
+  `_capture_tutoriel_b64`) s'effacent avec elle. L'enseignement vit désormais dans les
+  VIDÉOS du tutoriel de la maison. ET LE DÉPLIANT REPREND SA PLACE : « 📿 Découvrez
+  les Équipes du Rosaire ! » redevient le dépliant pliable d'antan dans le fil de
+  l'actualité (`_depliant_mouvement`, l'interrupteur `DEPLIANT_OUVERT` rendu, la
+  consigne vivante et son toggle) — mot pour mot, photos comprises. Un vieux lien
+  ?r=5 / ?r=6 retombe paisiblement sur l'accueil (`_lire_nav` borne ses indices —
+  aucune faute) ; tous les indices ?r=0…4 public et ?r=0…5 membre ne bougent pas.
+- **Banc d'épreuve** — `scripts/test_v7261.py` (27 vérifications FONCTIONNELLES sur
+  base neuve : le scénario exact des captures — Épiphanie 3 000 + réabonnement 5 000
+  dont 3 000 versés → le geste voit 3 dettes, pose 3 déclarations, le restant 2 000
+  attend en caisse ; l'union des mois de la mensuelle jamais perdue ; le membre qui
+  ne doit que son abonnement trouve le geste ouvert ; le tout vers la paroisse se
+  déclare TOTAL ; la confirmation solde et efface) et `scripts/test_v7260.py`
+  réécrit en banc du RETRAIT (75 ✅ : les menus sans la rubrique, les outils effacés,
+  le dépliant rendu au fil mot pour mot, le panneau du Tout régler au peigne fin, la
+  compile ×8, le pont intact). Régressions repassées et actualisées : v7.25.0 (56 ✅),
+  v7.25.1 (63 ✅), v7.25.2 (76 ✅), v7.25.3 (84 ✅), v7.25.4 (83 ✅ — la version de la
+  vue actualisée à v7.26.1). La base de production n'est jamais touchée.
+- **Intouchés cette fois** — le livret (`VERSION = "v7.25.4"`), sa cache
+  (`CACHE_LIVRET = 'livret-v7254'`), le pont de la vraie porte : rien à
+  re-télécharger pour les téléphones.
+- `_VERSION_APPLI = "v7.26.1"`.
+
+### 91. v7.26.0 — Le grand chantier du Tutoriel : la fusion — une seule porte
+
+MOT DU USER (la bénédiction, puis le chantier) : « Super! Tout baigne! Il nous faut
+maintenant attaquer le grand chantier du Tutoriel mais faire la fusion. Merci pour
+toute l'aide apportée! » — puis les réponses de la maison : **une rubrique** dans le
+menu de l'Espace de Prière, **le contenu découverte absorbé** (le dépliant + les
+gestes d'installation), **une seule porte**, pour le fidèle qui arrive pour la
+première fois, en étapes dorées avec les captures de la maison.
+
+- **La rubrique** — « 🎓 Tutoriel » entre **DERNIÈRE** dans les deux menus
+  (`RUBRIQUES_MEMBRE[6]`, `RUBRIQUES_PUBLIC[5]`) : tous les indices existants
+  (?r=0…4 public, ?r=0…5 membre, liens codés en dur ?r=1 et ?r=2) ne bougent pas
+  d'un cran. Sans sous-rubriques : la page est une seule suite d'étapes, lue du
+  haut vers le bas. Éprouvé au banc : `?r=5` public et `?r=6` membre ouvrent la
+  rubrique ; toutes les anciennes portes restent à leur place.
+- **La fusion — Partie 1 « 📿 Découvre les Équipes du Rosaire »** — le dépliant
+  « 📿 Découvrez les Équipes du Rosaire ! » quitte le fil de l'actualité et vit
+  DANS la rubrique, **mot pour mot** (bandeau depuis 1955, chapelet doré, 📜 Qui
+  sommes-nous ?, ⛪ Comment ça marche ?, 🙏 Deux temps de prière, ❤️ Notre mission,
+  📖 Ressources, la carte « Voulez-vous rejoindre une équipe ? » avec le contact
+  WhatsApp du contexte — photos `i.ibb.co/Ekip*.jpg` comprises). Les briques
+  (`_decouverte_briques`) rendent leur corps entier : plus de `<details>`, plus
+  de consigne de pliage — la rubrique EST la porte.
+- **La fusion — Partie 2 « 📲 Pose le raccourci Rosaire sur ton écran d'accueil »**
+  — les gestes des pages d'installation (`install_rosaire*.html`, qui restent au
+  service des QR et des flyers), rendus en **étapes dorées 1→6** (bleu nuit
+  #1A237E/#283593, liseré or #FFD700, écriture Georgia, pastilles numérotées
+  #FFD700→#C9A227) : ① le navigateur d'abord (l'avertissement des veilles
+  navigateurs — WhatsApp, Instagram, Facebook), ② Android ⋮, ③ iPhone Partager ↑,
+  ④ « Ajouter à l'écran d'accueil », ⑤ le vrai visage (Rosaire et son chapelet
+  doré), ⑥ c'est tout — suivi de **la capture du diocèse**
+  (`images/tutoriel/dizaine_du_jour.png`, lue en base64 à côté du module —
+  `_capture_tutoriel_b64`, chaîne vide si absente : la page ne casse jamais pour
+  une image) et de la note du bouton « 📲 Installer l'application » qui s'offre
+  tout seul. Clôture : le bouton doré « 📿 Entrer dans l'Espace de Prière »
+  (?r=0, emporte le matloc du membre).
+- **La carte-porte** — le fil de l'actualité garde une carte dorée compacte
+  « 🎓 Le Tutoriel t'attend » qui ouvre la rubrique (`_carte_porte_tutoriel`,
+  index lu dans le vrai menu — jamais codé en dur) : le contenu ne vit qu'une
+  fois, la porte est posée à sa place.
+- **Le pied de page** — la sixième porte : « 🎓 Tutoriel » rejoint les cinq
+  rubriques (public ?r=5, membre ?r=6).
+- **Banc d'épreuve** — `scripts/test_v7260.py` (82 vérifications : les deux menus
+  et leurs indices éprouvés dans le vrai dictionnaire, la fusion mot pour mot
+  (contenu du dépliant + photos), le routage des deux espaces, les gestes des
+  six étapes, la capture décodée au magic bytes PNG, la carte-porte, les pages
+  d'installation intactes, le pont de la vraie porte intact, compile ×8) — et
+  l'aperçu privé rendu au vrai Chromium (téléphone 390 px + PC 1200 px : bannière,
+  étapes, capture, clôture, carte-porte au pixel). Régressions repassées et
+  actualisées : v7.25.4 (83 ✅ — la version de la vue actualisée à v7.26.0),
+  v7.25.3 (84 ✅), v7.25.2 (76 ✅). La base de production n'est jamais touchée.
+- **Intouchés cette fois** — le livret (`VERSION = "v7.25.4"`), sa cache
+  (`CACHE_LIVRET = 'livret-v7254'`), le pont de la vraie porte : rien à
+  re-télécharger pour les téléphones — la fusion vit dans la vue seule.
+- `_VERSION_APPLI = "v7.26.0"`.
+
+### 90. v7.25.4 — Le pont trouve la vraie porte : plus jamais la page blanche
+
+MOT DU USER (le détail qui restait) : « Ouvrez le livret dans l'Espace, priez jusqu'à la page
+du remerciement, touchez 🔗 — l'écran dorée traverse un instant, puis la chaîne reçoit les
+journées dans le même onglet, une seule fois. 🕊️ » ---> « Seulement qu'une fois touchée, c'est
+une page blanche qui s'affiche sans jamais chercher à développer le lien de navigation reçu. »
+
+- **LE DIAGNOSTIC (banc d'essai réel, navigateur instrumenté, l'architecture du Cloud reproduite
+  cadre pour cadre : coquille → application → livret srcdoc, les mêmes `sandbox` que Streamlit)** —
+  la page de passage dorée de v7.25.3 portait DEUX déclencheurs de navigation partis ensemble
+  (méta-refresh ET `location.replace`) : le double déclenchement tuait la navigation — le
+  document écrit restait COQUILLAGE VIDE (`<html><head></head><body></body></html>`) et
+  l'adresse de la chaîne n'était JAMAIS demandée (le journal du serveur d'essai ne montre aucune
+  requête `/?espace=1…`). Le même banc a congédié les autres portes depuis l'iframe sandboxée
+  (sans `allow-top-navigation`) : `window.top.location` → SecurityError ;
+  `window.parent.location` → SecurityError ; l'ancre `target="_parent"` → silence, même au clic
+  réel instrumenté.
+- **LA VRAIE PORTE (essayée trois fois sur trois au banc, et LE MÊME GESTE que le menu de
+  l'application depuis v7.21.0 — `_liens_meme_onglet`, validé chez l'hébergeur)** — poser une
+  ancre DANS le document de l'application (même origine) et la CLIQUER : la navigation appartient
+  ALORS à ce document lui-même (auto-navigation, permise même quand son cadre est sandboxé) —
+  une seule navigation, une seule adresse demandée, aucune page effacée, l'onglet reste unique.
+  `pontEmbarque` pose l'ancre, la clique, la retire ; secours inchangés : le haut de la fenêtre
+  (le livret vivant dehors), puis naviguer soi. LA PAGE DE PASSAGE DORÉE A QUITTÉ LE LIVRET :
+  plus aucun `d.open()` / `d.write()` — la cause de la page blanche n'existe plus.
+- **LE SERVICE WORKER AVANCE** — `livret-v7254` remplace `livret-v7253` : même mécanique, les
+  téléphones re-téléchargent la page neuve au premier passage en ligne ; `_ver_pwa` ne bouge pas
+  (`sw.js?v=72400` — le sw.js se retélécharge à l'octet près).
+- **Banc d'épreuve** — `scripts/test_v7254.py` : les versions, la porte du parent dans le code
+  (ancre posée dans le document parent, cliquée, retirée), l'absence de toute page de passage
+  (`d.open()` / `d.write()` / méta-refresh / `location.replace` bannis du pont), plus aucun
+  `target="_blank"`, les deux portes du pont intactes (couverture du pocket + remerciement), et
+  toutes les régressions (f.1 taille de la source, f.2 lignes vivantes, e.1 « Page ▶ » PC seul +
+  verrou, e.2 page sans porte, d.3/d.4 mémoire, intouchables du 9 décembre, régressions de la
+  vue, sw.js réseau d'abord).
+- `_VERSION_APPLI = "v7.25.4"` · `VERSION = "v7.25.4"` (livret + générateur) ·
+  `CACHE_LIVRET = 'livret-v7254'` (sw.js) · `_ver_pwa = "72400"` (inchangé).
+
+### 89. v7.25.3 — Le livret à la taille de la source, la dernière intention liée à la chaîne, et le pont qui passe le mur du cadre
+
+MOT DU USER (les confirmations du jour, puis trois observations) : « "Page ▶" rétabli sur PC
+"UNIQUEMENT" … Et pour ne plus jamais rester bloqué : pendant les 20 secondes le bouton dort
+(discret) ---> très ingénieux, il s'allume au moment où le ✅ paraît — c'est lui qui indique quoi
+faire — puis 5 secondes plus tard la page se tourne toute seule. Sur la dernière page, il se
+tait ✅ » ; « "← Retour au fil de l'actualité" retiré du livret — rien ne tente le Diable ☺ » ;
+« le pont essaie le haut de la fenêtre, puis le parent, puis soi. ---> Point 03. Observations et
+Suggestions. » puis : « 01. Harmoniser la taille et la police du livret à celui de la source » ;
+« 02. Page 2 du livret ---> INTENTIONS. La dernière intention, celle avant "FRUITS DU MYSTÈRE",
+est désormais liée à la "⛓️ Chaîne de la dernière séance / 🙏 Vos intentions à une équipe / 📌
+Suivi et Agenda — ÉQUIPE x" » ; « 03. Après le clic sur "🔗 Remettre mes journées dans la
+chaîne", la page suivante s'ouvre dans le même onglet mais en double, l'une étant incrustée dans
+l'autre. »
+
+- **f.1 — LA TAILLE DE LA SOURCE (l'observation 01)** — les cartes du livret portent les mêmes
+  chiffres que leurs sœurs de l'application : corps `.p-para` à 0.95rem, respiration 1.7,
+  marges 6px (`.cp-para`) ; titres de blocs à 0.98rem (`.cp-accent`) ; titres de carte à
+  1.02rem, liseré 1.5px, marges 12/8 (`.cp-titre`) ; carte à 14px 16px (`.carte-priere`) ;
+  bande du mystère à 1rem ; clausule du grain à la taille du corps (comme
+  `.cp-accent-inline`). La police était déjà celle de la source — Georgia, serif — le livret et
+  l'application se lisent désormais d'un même œil.
+- **f.2 — LA DERNIÈRE INTENTION LIÉE À LA CHAÎNE (l'observation 02)** — quand le livret vit
+  dans l'Espace, la vue dépose désormais dans le pré-réglage (`window.__PREGEL_LIVRET__`) les
+  lignes vivantes de la chaîne de prière (`_ligne_chaine`, principale + surplus, JSON ASCII pur
+  — `\u00e9…` : aucun accent dans le code injecté). La dernière intention de chaque mystère —
+  la ligne statique « Intention du prochain dans la chaine de prière » de `mysteres.py`, celle
+  avant « FRUITS DU MYSTÈRE » — quitte son texte d'attente et porte CES lignes, au même modèle
+  que la page du Rosaire : « 🕯️ Vierge Marie, mère de Dieu, intercède pour {qui} :
+  {intention} ». Le pocket, hors ligne, garde sa ligne statique — personne n'invente une
+  intention sans la base.
+- **f.3 — LE PONT FRANCHIT LE MUR DU CADRE (l'observation 03, le double)** — LE DIAGNOSTIC :
+  l'iframe de `st.iframe` (Streamlit 1.68) est sandboxée `allow-forms allow-modals
+  allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-scripts allow-downloads`
+  — SANS `allow-top-navigation` : l'ordre au haut de la fenêtre comme au parent (qui est ici le
+  haut lui-même) est REFUSÉ par le navigateur, et le dernier recours de v7.25.2 (naviguer SOI)
+  incrustait l'Espace DANS l'Espace — le « double » observé. LE PASSAGE : `pontEmbarque` essaie
+  toujours le haut (livret vivant dehors), puis — dans le mur — écrit DANS le document parent
+  (même origine, LUI non sandboxé) une page de passage dorée (« 📿 Remontée des journées dans
+  la chaîne… ») qui tourne l'onglet ELLE-MÊME (`location.replace` — aucune entrée d'historique
+  en plus ; méta-refresh en secours), puis soi en dernier recours. Un seul onglet, une seule
+  page — plus jamais l'application incrustée dans l'application.
+- **LE SERVICE WORKER AVANCE** — `livret-v7253` remplace `livret-v7252` : même mécanique, les
+  téléphones re-téléchargent la page neuve au premier passage en ligne ; `_ver_pwa` ne bouge
+  pas (`sw.js?v=72400` — le sw.js se retélécharge à l'octet près).
+- **Banc d'épreuve** — `scripts/test_v7253.py` (87 vérifications, DONT UN BANC VIVANT : la vue
+  est importée avec le faux streamlit et le pré-réglage sortant de `_livret_html_embarque` est
+  examiné — membre, visiteur, pocket — la base de production n'est jamais ouverte) : les
+  versions, la taille de la source, les lignes vivantes et leur JSON ASCII, le pont et son mur,
+  « Page ▶ » PC seul, le verrou et le défilement automatique, la page sans porte, les retraits
+  d.3/d.4, les intouchables du 9 décembre, les régressions de la vue. Régressions repassées et
+  actualisées : v7.25.2 assoupli (76 ✅ — versions en lecture souple, le pont lu sur son nouveau
+  passage), v7.25.1 (63 ✅), v7.25.0 (56 ✅), v7.24.2 (46 ✅), v7.24.1 (59 ✅), v7.24.0 (64 ✅),
+  v7.23.0 (42 ✅). La syntaxe JavaScript de la page générée est vérifiée (`node --check`) et le
+  versement ne porte qu'UNE balise `</script>` vraie (le `<\/script>` de la page de passage est
+  échappé). Base de production jamais touchée.
+- `_VERSION_APPLI = "v7.25.3"` · `VERSION = "v7.25.3"` (livret + générateur) ·
+  `CACHE_LIVRET = 'livret-v7253'` (sw.js) · `_ver_pwa = "72400"` (inchangé).
+
+### 88. v7.25.2 — Les derniers ajustements : « Page ▶ » sur le PC seulement, la page du livret sans porte, le pont dans le même onglet
+
+MOT DU USER (les retours du 11 décembre) : « "Page ▶" reste visible aussi sur téléphone, en secours
+du geste. ---> À retirer! Pas la pagination. — La visibilité aussi de "Page ▶" comme secours du
+geste sur le téléphone était ta proposition. À cela, je t'ai demandé de la retirer. Je ne comprends
+pas le "Page ▶ retiré partout." Rétablis-la sur PC "UNIQUEMENT" et que la flèche "→" du clavier
+soit son secours. J'ai été bloqué lorsque je ne le voyais pas puisque rien n'indiquait ce qu'il
+fallait faire. J'ai dû revenir relire les notes ici. Les utilisateurs n'auront cette chance. » ;
+« À retirer le bouton "← Retour au fil de l'actualité" dans le livret. L'idée est d'accentuer la
+concentration du priant et de ne pas tenter "le Diable" comme dit l'adage ☺. » ; « "🔗 Remettre mes
+journées dans la chaîne" doit ouvrir la page suivante dans le même onglet. »
+
+- **e.1 — « PAGE ▶ » SUR LE PC SEULEMENT** — le bouton revient dans la barre des pages, rendu par
+  le seul média `(hover:hover) and (pointer:fine)` (la souris) : le téléphone ne le voit jamais,
+  son geste de la droite vers la gauche suffit. La flèche → du clavier reste son secours (v7.24.0).
+  Le bouton suit le verrou des 20 secondes (`reglerBouton` lit `pageEncoreCompte`) : il dort
+  pendant le décompte (habit discret `.btn-page[disabled]`), s'allume AU MOMENT où le ✅ paraît —
+  rien ne se tourne avant le ✅ — et se tait sur la dernière page (`etat.idx < total - 1`, rien
+  derrière elle). Plus personne ne reste bloqué : le bouton indique le geste, et 5 secondes après
+  le ✅ la page se tourne toute seule.
+- **e.2 — LA PAGE DU LIVRET SANS AUCUNE PORTE** — le bouton « ← Retour au fil de l'actualité »
+  quitte la page du livret (avec son ménage `for _k`) : l'entête, le livret, le pied de page —
+  rien d'autre. Accentuer la concentration du priant, ne pas tenter « le Diable ». Le fil de
+  l'actualité attend derrière le geste de retour du navigateur — ou derrière un rafraîchissement,
+  qui repart propre, le livre refermé. Le pack garde SON bouton retour (page du badge, suggestion
+  01) ; les anciens bancs lisent le retrait en lecture souple.
+- **e.3 — LE PONT DANS LE MÊME ONGLET** — « 🔗 Remettre mes journées dans la chaîne » ouvre la page
+  suivante DANS LE MÊME ONGLET, partout : les deux portes (couverture du pocket + remerciement)
+  perdent leur `target="_blank"`/`rel="noopener"`, et le repli du pont (`pontEmbarque`) ne
+  fabrique plus d'onglet — il essaie le haut de la fenêtre, puis le parent, puis soi
+  (`window.top` → `window.parent` → `window.location`).
+- **LE SERVICE WORKER AVANCE** — `livret-v7252` remplace `livret-v7251` : même mécanique, les
+  téléphones re-téléchargent la page neuve au premier passage en ligne ; `_ver_pwa` ne bouge pas
+  (`sw.js?v=72400` — le sw.js se retélécharge à l'octet près).
+- **Banc d'épreuve** — `scripts/test_v7252.py` (76 vérifications : les versions, « Page ▶ » PC seul
+  avec son verrou et son allumage au ✅, la page du livret sans porte, le pont dans le même onglet,
+  le verrou et le défilement automatique intacts, l'animation, les retraits d.3/d.4, les
+  intouchables du 9 décembre, les régressions). Régressions repassées et actualisées : v7.25.1
+  (63 ✅), v7.25.0 (56 ✅), v7.24.2 (46 ✅), v7.24.1 (59 ✅), v7.24.0 (64 ✅), v7.23.0 (42 ✅),
+  v7.22.0 (54 ✅), v7.21.6 (30 ✅), v7.19.0 (86 ✅) — les anciens bancs lisent désormais le bouton
+  et son ménage en lecture souple. Le banc `test_v7190_vue` exige le vrai module Streamlit
+  (`AppTest`) : il tourne chez l'hébergeur, pas dans le sable de la maison. Base de production
+  jamais touchée.
+- `_VERSION_APPLI = "v7.25.2"` · `VERSION = "v7.25.2"` (livret + générateur) ·
+  `CACHE_LIVRET = 'livret-v7252'` (sw.js) · `_ver_pwa = "72400"` (inchangé).
+
+### 87. v7.25.1 — Le livre apprend ses gestes : la barre sans bouton, le verrou des 20 secondes, le défilement automatique, la mémoire qui ne s'efface plus
+
+MOT DU USER (le même matin que le v7.25.0) : « Fantastique! De plus en plus ce que je recherche.
+Merci pour l'aide apportée! » puis les trois choix passés en revue — « Tant que "✅" ne s'affiche
+pas la page ne peut être tournée. Sur le téléphone, un défilement automatique sur PC de la droite
+vers la gauche après les 20s » ; « "Page ▶" reste visible aussi sur téléphone, en secours du
+geste. ---> À retirer! Pas la pagination. » ; et deux retraits avec captures : « À la fin de la
+méditation "✅ Prié aujourd'hui — toucher pour retirer" » et « le retour sur la couverture
+"🧹 Effacer ma mémoire" » ; enfin « Le service worker avance (livret-v7250) : ---> ??? Je ne
+comprends pas bien ce point » (l'explication pas à pas est donnée dans la réponse de la maison).
+
+- **d.1 — LA BARRE NE PORTE PLUS AUCUN BOUTON** — « Page ▶ » quitte la barre des pages (il
+  n'y avait plus que lui) : le compteur « page X sur Y — titre » reste seul, centré, comme la
+  pagination d'un vrai livre. Le PC tourne à la flèche → du clavier (la porte discrète qui
+  vivait depuis v7.24.0), le téléphone au geste de la droite vers la gauche.
+- **d.1 — LE VERROU DES 20 SECONDES** — tant que le ✅ n'est pas affiché, la page ne peut PAS
+  être tournée : le geste et la flèche restent sans effet (`pageEncoreCompte` regarde le ✅ sous
+  les grains — vide = porte fermée). Au bout des 20 secondes, le ✅ paraît (« tu peux tourner
+  maintenant ») et la porte s'ouvre.
+- **d.1 — LE DÉFILEMENT AUTOMATIQUE** — 5 secondes après le ✅ (`DELAI_DEFILE = 5000`), si la
+  page n'a pas déjà été tournée, elle se tourne TOUTE SEULE, de la droite vers la gauche
+  (`lancerDefile` → `tourner(true)` — la porte large). Armé seulement quand le ✅ paraît,
+  annulé à chaque page dessinée (rien ne tourne deux fois) ; la dernière page n'a rien derrière
+  elle : elle reste. Les pages sans décompte (passage, intentions, Notre Père, Gloria…) ne sont
+  jamais verrouillées.
+- **d.2 — LE PETIT MOUVEMENT** — la nouvelle page arrive avec une glissade de la droite
+  (`@keyframes arrivee`, 0,35 s, opacité et translation) : le feuillet du livre qu'on tourne.
+  Le garde-fou `prefers-reduced-motion` coupe le mouvement pour qui l'a réglé ; la barre des
+  pages (hors du paquet animé) ne bouge pas.
+- **d.3 — « 🧹 EFFACER MA MÉMOIRE » À LA RETRAITE** — le bouton quitte la couverture du pocket
+  et sa fonction `effacerJours()` avec lui : les journées priées attendent sagement la chaîne,
+  le téléphone les garde, plus personne ne les efface à la main. Restent la liste « 🧵 Mes
+  journées priées hors ligne », le pont « 🔗 Remettre mes journées dans la chaîne » et sa note.
+- **d.4 — « TOUCHER POUR RETIRER » À LA RETRAITE** — sur la page du remerciement, le bouton
+  « ✅ Prié aujourd'hui — toucher pour retirer » est retiré et sa fonction `retirerJour()` avec
+  lui : une journée priée est priée. Le bouton « ✅ J'ai prié ma dizaine aujourd'hui » ne paraît
+  que si le jour n'est pas encore noté (`if (!pointe)`) ; la mémoire du téléphone, le pont vers
+  la chaîne et « 📖 Retour à la couverture » restent.
+- **LE SERVICE WORKER AVANCE** — `livret-v7251` remplace `livret-v7250` : même mécanique du
+  10 décembre, les téléphones re-téléchargent la page neuve au premier passage en ligne ;
+  `_ver_pwa` ne bouge pas (`sw.js?v=72400` — le sw.js se retélécharge à l'octet près).
+- **Banc d'épreuve** — `scripts/test_v7251.py` (63 vérifications : les versions, la barre sans
+  bouton avec son compteur, le verrou `pageEncoreCompte`/`tourner(auto)`, le défilement armé au
+  ✅ et son souffle de 5 s, la garde de la dernière page, l'animation et son garde-fou, les deux
+  fonctions de mémoire retirées avec leurs boutons, le pointage qui reste, les intouchables du
+  9 décembre, les régressions v7.24.x/v7.25.0). Régressions repassées : v7.19.0 (86 ✅),
+  v7.21.6 (30 ✅), v7.22.0 (54 ✅), v7.23.0 (42 ✅), v7.24.0 (64 ✅), v7.24.1 (59 ✅),
+  v7.24.2 (46 ✅) et v7.25.0 assoupli (56 ✅ — versions en lecture souple, « Page ▶ » déclaré
+  retiré à son tour, le décompte lu en `DUREE_GRAIN`). Le banc `test_v7190_vue` exige le vrai
+  module Streamlit (`AppTest`) : il tourne chez l'hébergeur, pas dans le sable de la maison.
+  Base de production jamais touchée.
+- `_VERSION_APPLI = "v7.25.1"` · `VERSION = "v7.25.1"` (livret + générateur) ·
+  `CACHE_LIVRET = 'livret-v7251'` (sw.js) · `_ver_pwa = "72400"` (inchangé).
+
+### 86. v7.25.0 — La page qui se resserre encore : plus de badge après la validation, le livret ouvre ses pages, on ne recule pas, les grains reçoivent leur ✅
+
+MOT DU USER : « Super ! Une avancée très significative ! » puis les observations du 10 décembre 2026 —
+01 : « après avoir entré son jour de naissance et validé, la page qui suivra ne doit contenir que
+l'entête, le pack "📿 Ta dizaine du jour" + le bouton "← Retour au fil de l'actualité" et le pied de
+page — le badge "🕯️ Un jour, une dizaine" ne doit figurer plus » ; 02 : « ce qui se passe après le
+clic sur "📿 Ta dizaine du jour"… que la page se présente ainsi : l'entête, le livret et le pied de
+page — le badge et le bouton "📿 Égrener la dizaine" ne doivent plus figurer » ; b : « retirer de la
+page le raccourci "📖 Le livret hors-ligne — prier sans internet" » ; c : « retirer le "Hors-ligne"
+concernant le livret-ci, retirer "✖ Fermer le livret" dès l'affichage ; le bouton "Page ▶" reste
+valable pour le PC, sur le téléphone les pages sont tournées de la droite vers la gauche ; le bouton
+"◀ Page" à retirer — "on ne recule pas quand on médite le Rosaire" ; il y a un décompte de 20s
+invisible pour chacun des grains des 10 "Je vous salue Marie" au bout duquel un "✅" sous
+l'alignement des grains (centré) s'affiche pour signifier que la page peut être tournée maintenant ».
+
+- **01 — LA PAGE QUI SUIT LA VALIDATION** — le jour de naissance connu court-circuite la saisie :
+  le badge « 🕯️ Un jour, une dizaine » et son champ ne reviennent PLUS une fois validé (le fil du
+  lendemain, nouvelle session, retrouve la porte) ; la page porte l'entête, le pack
+  « 📿 Ta dizaine du jour », le bouton « ← Retour au fil de l'actualité », le pied de page.
+- **02 — LA PAGE DU LIVRET** — la couverture du livret SE TAIT en embarqué (`AVEC_COUV`) : fini le
+  badge « Ta dizaine du jour » et le bouton « 📿 Égrener la dizaine » DANS le livret — les pages du
+  jour ouvrent directement ; le bouton « ✖ Fermer le livre » est retiré dès l'affichage ; un seul
+  geste pour sortir : « ← Retour au fil de l'actualité » (la voix de la suggestion 01). Le pocket
+  garde SA couverture — seule porte de son livre.
+- **b — LE RACCOURCI À LA RETRAITE** — le bouton « 📖 Le livret hors-ligne — prier sans internet »
+  et son explication quittent la page du membre ; le livret prie au cœur de l'Espace, derrière
+  « 📿 Égrener la dizaine ». Le livret de poche reste dans les téléphones qui l'ont sauvé (le
+  service worker garde sa page) ; le récit reste dans les commentaires.
+- **c — LES PAGES QUI SE TOURNENT D'UN SEUL CÔTÉ** — le mot « hors-ligne » quitte l'entête, le
+  titre et la couverture (la page dit ce qu'elle fait : « il prie sans internet ») ; le bouton
+  « ◀ Page » est retiré, la flèche ← ne répond plus, `tourner()` ne connaît qu'un chemin ;
+  « Page ▶ » reste pour le PC ; sur le téléphone, le geste de la droite vers la gauche tourne la
+  page (swipe avant — le geste inverse ne fait rien, le défilement vertical reste entier) ;
+  chaque grain des 10 « Je vous salue Marie » porte un décompte invisible de 20 secondes
+  (`reglerCompte`, annulé et reparti à chaque page) au bout duquel un ✅ centré sous les grains
+  s'affiche — la page peut être tournée maintenant, au clic, à la flèche ou au geste. Jamais
+  automatiquement : la méditation ne presse personne.
+- **LE SERVICE WORKER AVANCE** — `livret-v7250` remplace `livret-v7242` : les téléphones
+  re-téléchargent la page neuve au premier passage en ligne ; `_ver_pwa` ne bouge pas
+  (`sw.js?v=72400` — le sw.js se retélécharge à l'octet près).
+- **Banc d'épreuve** — `scripts/test_v7250.py` (55 vérifications : le elif du jour connu, l'ordre
+  si→elif→else de la saisie, le livret sans Fermer avec son Retour, le lien du pocket absent et le
+  récit resté, les cinq gestes du livret — hors-ligne, ◀ Page, flèches, swipe avant, décompte ✅ —,
+  le compteur à couverture variable, les intouchables du 9 décembre, les régressions v7.24.x).
+  Régressions repassées et actualisées : v7.23.0 (42 ✅), v7.24.0 (64 ✅), v7.24.1 (59 ✅),
+  v7.24.2 (46 ✅) — les anciens bancs lisent désormais la version, la cache et les boutons en
+  lecture souple, l'absence du raccourci prouvée au lien fonctionnel près. Base de production
+  jamais touchée.
+- `_VERSION_APPLI = "v7.25.0"` · `VERSION = "v7.25.0"` (livret) · `CACHE_LIVRET = 'livret-v7250'`
+  (sw.js) · `_ver_pwa = "72400"` (inchangé).
+
+### 85. v7.24.2 — Le couteau du double-encodage : le code sans accent, la vue qui répare, la cache lavée
+
+MOT DU USER : « Encore un tout petit peu d'effort, on y arrivera ! » puis « Tout le travail que tu
+as effectué a disparu comme par enchantement. » — captures du 9 décembre 2026 : le livret de poche
+affiché chez l'hébergeur parlait « DiocÃ¨se », « fidÃ¨le », « carrÃ©s » — et dans l'Espace, le
+livret incrusté sortait coquillage vide (entête + pied, aucun contenu). — LE DIAGNOSTIC : le
+fichier `livret_dizaine.html` versé chez l'hébergeur avait traversé un outil qui lit les octets
+UTF-8 comme du CP1252 puis les resauve en UTF-8 (le « double-encodage ») — et le JavaScript du
+livret portait un NOM DE VARIABLE ACCENTUÉ (`let carrés`) devenu « carrÃ©s », où © n'est pas une
+lettre JS → SyntaxError → le script entier mourait d'un coup. La page saine dormait dans le dépôt ;
+la copie blessée était récupérée (1 054 signes « Ã » comptés) pour servir de blessé d'épreuve.
+
+- **LE CODE NE PORTE PLUS AUCUN ACCENT (le livret v7.24.2)** — régénéré par
+  `gen_livret_hors_ligne.py` : les identifiants JavaScript et les classes CSS sont ASCII
+  (`carres`, `carre`), les accents restent dans les TEXTES affichés, jamais dans le CODE ; même
+  double-encodé lors d'un versement, le script SURVIT (tout son code est octet-pur ASCII) et la
+  page tourne. Une GARDE à la génération (`assert not _garde`) refuse tout nouvel identifiant
+  accentué et bannit « carré »/« carrés » du code.
+- **LA VUE RÉPARE À LA LECTURE** — `_reparer_double_encodage` : si la page lue au disque porte les
+  signes du mal (au moins 5 paires « Ã© », « Ã¨ », « Ã¢ » — l'échantillon type du texte français double-encodé), chaque caractère CP1252 est rebouché vers
+  son octet d'origine puis relu en UTF-8 — le texte redevient « Diocèse », même si le fichier
+  blessé dort toujours chez l'hébergeur. Une page saine n'est JAMAIS touchée (moins de 5 signes →
+  rendue à l'identique), et la réparation n'est retenue que si elle diminue les signes.
+- **LES ORGANES VITAUX CONTRÔLÉS** — `_page_livret_valide` : ses données (`const MYSTERES`), sa
+  fin (`</html>`) et son pré-réglage compris (`__PREGEL_LIVRET__`). Une page impropre (versement
+  tronqué, page d'avant v7.24.1) n'est PAS incrustée : `_livret_html_embarque` rend None et le
+  livre intérieur prend le relais — jamais de coquillage vide à l'écran, jamais de cadre qui
+  tourne dans le vide.
+- **LA CACHE DU SERVICE WORKER EST LAVÉE** — `livret-v7242` remplace `livret-v7240` : à
+  l'activation, les vieilles caches blessées sont jetées et le livret sain re-prend sa place,
+  même sur les téléphones qui n'ont plus le réseau au réveil. Le réseau passe toujours d'abord ;
+  `_ver_pwa` ne bouge pas (`sw.js?v=72400`) — le sw.js se retélécharge à l'octet près.
+- **LEÇON POUR LE VERSEMENT** — pour éviter le double-encodage à la source : ne jamais copier-
+  coller le TEXTE de la page HTML à travers un éditeur ou une application ; toujours transmettre
+  le ZIP en binaire et verser le FICHIER tel quel (l'outil qui a blessé la page du 9 décembre
+  lisait le contenu copié en CP1252).
+- **Banc d'épreuve** — `scripts/test_v7242.py` (46 vérifications : la garde des accents éprouvée
+  sur la page régénérée, le mal fabriqué fidèlement par le code puis rebouché mot pour mot —
+  Diocèse, grâce, âmes, emoji —, le nom blessé « carrÃ©s » redevenu JavaScript vivant, la prudence
+  envers les pages presque saines, les organes vitaux aux trois refus, la cache lavée, les
+  régressions v7.24.1). Régressions repassées et actualisées : v7.24.1 (57 ✅ — la tranche des
+  portes commence aux outils de réparation), v7.24.0 et v7.23.0 (lectures souples de la version
+  et du cache). Le banc lui-même a trébuché sur le mal qu'il éprouve (le guillemet du CP1252 dans
+  un littéral) : les signes du mal se fabriquent désormais PAR LE CODE. Base de production jamais
+  touchée.
+- `_VERSION_APPLI = "v7.24.2"` · `VERSION = "v7.24.2"` (livret) · `CACHE_LIVRET = 'livret-v7242'`
+  (sw.js) · `_ver_pwa = "72400"` (inchangé).
+
+### 84. v7.24.1 — L'incrustation : le livret ne demande plus son adresse, les boucles indéfinies s'arrêtent
+
+MOT DU USER : « Boucles indéfinies » — trois captures du 9 décembre 2026 : l'adresse directe
+`…streamlit.app/app/static/livret_dizaine.html`, l'Espace sur mobile, l'Espace sur l'ordinateur :
+partout la même roue qui tourne sans fin. — LA MAISON A CHERCHÉ DEHORS PUIS DEDANS. Dehors :
+chaque demande anonyme à l'application (y compris `/_stcore/health`) est renvoyée HTTP 303 vers
+la page de connexion du Cloud, et l'adresse du livret entre dans un cycle sans fin
+(`livret → connexion → retour → connexion → …`) ; le forum Streamlit rapporte le même comportement
+sur des applications PUBLIQUES (« Public Streamlit app redirects static service-worker requests to
+authentication HTTP 303 ») : le sas d'entrée du nuage retient les adresses `/app/static/…`
+indépendamment de la configuration du dépôt (`enableStaticServing = true` pourtant en place depuis
+le 2 novembre à la racine, livret et sw.js poussés à 07h59/08h01, redémarrage 08h11). Dedans : le
+livret v7.24.0 vivait dans une iframe dont l'adresse demandait `/app/static/…` — dès que cette
+adresse tourne, le cadre tourne avec elle. LA RÉPONSE NE DEMANDE PLUS RIEN À CETTE ADRESSE.
+
+- **L'INCRUSTATION (le remède)** — l'application lit SA page `static/livret_dizaine.html` sur son
+  PROPRE disque — trois portes, la première qui s'ouvre gagne : à côté du script principal
+  (`app.py` de l'hébergeur), depuis le dossier courant, à côté de la vue (le paquet) —, dépose le
+  pré-réglage dans `window.__PREGEL_LIVRET__` (`{"num": N, "embarque": 1, "matloc"|"jrnais"}`)
+  juste après `<body>`, et incruste la page entière dans celle du fil par `st.iframe`
+  (`height="content"` — le cadre se taille au contenu, JavaScript et même origine promis par
+  l'API). Repli vétuste `components.v1.html` (1200 px) si Streamlit dit non. Plus aucune adresse
+  `/app/static/…` à l'égrenage : aucune boucle POSSIBLE, chez cet hébergeur comme chez un autre.
+- **LE LIVRET LIT LA FENÊTRE D'ABORD (v7.24.1 du livret)** — après `URLSearchParams(location.search)`,
+  le livret recouvre les paramètres par `window.__PREGEL_LIVRET__` si la fenêtre en porte un : le
+  livret DE POCHE garde sa voix (?num=… dans l'adresse), le livret INCRUSTÉ parle par la fenêtre,
+  aux deux la fenêtre l'emporte. Règle du jour, pages, Salve Regina, pont : rien d'autre n'a bougé.
+- **PAGE MANQUANTE = LIVRE INTÉRIEUR** — si la page du livret manque au disque (versement incomplet
+  chez l'hébergeur), l'incrustation rend None, la carte referme le livret et le livre intérieur
+  (v7.13.16, gardé en secours) prend le relais avec une note douce : jamais de cadre qui tourne
+  dans le vide, jamais de page vide.
+- **LE LIVRET DE POCHE DIT LA VÉRITÉ** — le bouton or reste (c'est la porte hors-ligne), sa
+  légende prévient : si la page tourne en boucle chez l'hébergeur (le sas du nuage), le livret
+  prie déjà dans l'Espace par « 📿 Égrener la dizaine ». Le service worker ne change pas
+  (`livret-v7240`, `sw.js?v=72400`) : il repartira dès que le sas lâchera les `/app/static/…`.
+- **Banc d'épreuve** — `scripts/test_v7241.py` (60+ vérifications : l'ancienne iframe d'adresse
+  RETIRÉE, les trois portes du disque éprouvées sur de vrais dossiers — dépôt racine, paquet,
+  dossier vide —, le pré-réglage JSON sûr (MatLoc unicode), l'épreuve node de la fenêtre d'abord
+  (incrusté / de poche / aux deux), les deux moteurs d'accord (36 540 cas, 0 écart), le pont du
+  visiteur sur base neuve, le livret de poche et le service worker en régression). Le banc v7.24.0
+  est actualisé à l'incrustation (v7.24.0 la documente au présent, v7.24.1 la fait vivre). Base de
+  production jamais touchée.
+- `_VERSION_APPLI = "v7.24.1"` · `VERSION = "v7.24.1"` (livret) · `_ver_pwa = "72400"` (inchangé).
+
+### 83. v7.24.0 — Le livret vit dans l'Espace : la page resserrée, l'égrenage embarqué, le pont du visiteur
+
+MOT DU USER : « À quel moment, le livret hors-ligne est-il actionné ? Si c'est lorsque l'on
+clique sur "📿 Ta dizaine du jour" alors ça ne fonctionne pas encore. Suggestions — 01. Je
+préconise qu'après avoir entré son jour de naissance et validé, la page qui suivra ne doit
+contenir que l'entête, le pack "📿 Ta dizaine du jour" et le pied de page. 02. Ce qui serait
+intéressant pour la communauté et les équipiers est ce qui se passe après le clic sur
+"📿 Ta dizaine du jour" : que la page qui s'affichera se présente ainsi — l'entête, le livret
+hors-ligne et le pied de page. À noter que ces différentes pages s'affichent toujours dans le
+même onglet du fil de l'actualité. » — La maison répond d'abord : en v7.23.0, le livret
+s'ouvrait par le bouton or du livret de poche (nouvel onglet) ; le clic sur « Ta dizaine du
+jour » ouvrait l'ancien livre, page lente de la base lointaine. La v7.24.0 branche le livret
+là où la maison le veut.
+
+- **LA PAGE RESSERRÉE (01)** — la validation du jour de naissance (✅) dépose le visiteur
+  devant SON registre : l'entête, le pack « 📿 Ta dizaine du jour » (le badge du jour,
+  l'intention de la chaîne, « 📿 Égrener la dizaine ») et le pied de page — rien d'autre.
+  « ← Retour au fil de l'actualité » referme la page resserrée ; une navigation vers une
+  autre rubrique la referme aussi ; l'engagement honoré la referme avec la carte ; la carte
+  vidéo se tait pendant le focus, comme pendant un livre ouvert.
+- **LE LIVRET EMBARQUÉ (02)** — « 📿 Égrener la dizaine » ouvre MAINTENANT le livret
+  hors-ligne LUI-MÊME (`static/livret_dizaine.html`), pour les visiteurs comme pour les
+  équipiers : une iframe de même origine posée entre l'entête et le pied de page, DANS LE
+  MÊME ONGLET du fil de l'actualité. Il voyage pré-réglé (`?num=…&embarque=1`) : pas de
+  saisie à refaire, le livre s'ouvre au premier feuillet ; son propre chrome se tait (le
+  site le porte) ; sa barre de pages coule dans le fil du texte ; il taille son cadre au
+  contenu et remonte l'écran à chaque page tournée — un seul défilement. L'ancien livre
+  reste en secours : une session ouverte avant la mise à jour finit sa lecture sans surprise.
+- **LE PONT DU VISITEUR** — le livret embarqué porte QUI prie dans son adresse :
+  `?matloc=…` (membre) ou `?jrnais=…` (visiteur). « 🔗 Remettre mes journées dans la
+  chaîne » navigue le MÊME onglet (la demande du fil) et la chaîne reçoit les journées à la
+  bonne porte — `importer_dizaines_hors_ligne`, `type='visiteur'`, contrôle (jrnais, jour) :
+  jamais deux fois la même journée. Le mot doux survit au nettoyage de l'adresse (la leçon
+  v7.18.0), rendu au tour suivant sous l'entête.
+- **UNE SEULE MÉMOIRE DU TÉLÉPHONE** — la page embarquée est la MÊME page que le livret de
+  poche (même origine, même localStorage) : ce qui est prié dans l'Espace est déjà dans le
+  livret de poche, et réciproquement. Le service worker avance (cache `livret-v7240`,
+  `sw.js?v=72400`) ; hors ligne comme embarquée, la règle du jour reste éprouvée contre le
+  moteur Python (36 540 cas, 0 écart).
+- **Banc d'épreuve** — `scripts/test_v7240.py` (63 vérifications : la page resserrée, le
+  livret embarqué et ses paramètres, le pont du visiteur éprouvé sur base neuve — deux
+  journées neuves, zéro recompte, demain refusé —, les deux moteurs d'accord, le service
+  worker, le bouton or du livret de poche toujours en place). Le banc v7.23.0 passe en
+  lecture souple de la version. Régressions repassées : v7.23.0 (42 ✅), v7.22.0 (54 ✅),
+  v7.21.6 (30 ✅), v7.19.0 (86 ✅) + sa vue (24 ✅), les imports (14/14). La page embarquée
+  a vécu dans un vrai navigateur : cadre taillé au contenu, entête et pied du site aux
+  places, pages tournées à l'instant.
+- `_VERSION_APPLI = "v7.24.0"` · `VERSION = "v7.24.0"` (générateur + livret) ·
+  `_ver_pwa = "72400"`.
+
+### 82. v7.23.0 — Le registre dit son membre, la validation se dit au fil, et la dizaine prie hors ligne
+
+MOT DU USER : « Les deux précisions sont appliquées — 01 : le versement partiel ne vit que chez
+l'équipe ; 02 : toutes les cotisations du membre. Observations et Suggestions : 01. Aucun élément
+dans la page "💰 État de mes cotisations" ne permet de différencier tel membre d'un autre.
+02. Est-ce à cause du point précédent, "Tout régler" le dû d'un membre entraîne "Tout régler" de
+tous les membres de l'équipe ? 03. La notification de la validation d'un paiement a une durée de
+24h dans "💰 État de mes cotisations". Cette durée est inconnue dans le fil de l'actualité.
+À harmoniser avec l'autre. 04. De façon générale, il y a une lenteur dans le rechargement d'une
+page web mais elle est encore plus perceptible lorsque l'on égrène le livret de "📿 Ta dizaine
+du jour". N'est-il pas possible de l'avoir comme un livret en hors-ligne ? Plus besoin d'aller
+chercher dans une base de données "lointaine". » — La maison confirme d'abord les deux
+précisions de la v7.22.0, éprouvées chez elle, puis ouvre quatre chantiers.
+
+- **LE REGISTRE DIT À QUI IL APPARTIENT (01)** — « 💰 État de mes cotisations » porte son
+  identité en tête : nom, MatLoc, équipe, paroisse. La page ne peut plus être confondue avec
+  celle d'un autre, et le « 💰 Tout régler » se lit pour ce qu'il est.
+- **LE « TOUT RÉGLER » ÉTAIT DÉJÀ PERSONNEL (02)** — le code le prouve : le panneau ne cible
+  que `_dues_expeditions_membre(cotis_div_lignes(_mid, _annee))` — le membre connecté, lui
+  seul ; les cinq lignes « Versements en attente » de la caisse sont cinq membres qui ont
+  chacun déclaré le leur (la caisse, elle, doit voir les déclarations de tous — c'est son
+  office). L'aide du bouton le dit maintenant au mot (« SEULEMENT tes propres lignes : ton
+  geste ne touche jamais le dû d'un autre membre »), et l'identité en tête referme la question.
+- **LA NOTIFICATION HARMONISÉE (03)** — la validation d'un paiement campe MAINTENANT AUSSI
+  sur le fil de l'actualité : même titre (« ✅ Réglés — les dernières 24 heures »), même
+  fenêtre de trois jours que dans l'encart (`_cotis_regles_fil` — lecture pure, muette quand
+  rien n'est frais, le fil allégé garde sa paix). La durée se dit aux deux endroits au mot
+  juste.
+- **LE LIVRET HORS-LIGNE (04)** — `static/livret_dizaine.html` : une page AUTONOME (HTML +
+  CSS + JavaScript, aucun appel réseau, aucune base lointaine) qui porte les 20 mystères de
+  `mysteres.py` et les prières de la vue (introductions, Notre Père, grains et clausules,
+  Gloria, Salve Regina), avec la règle du jour réécrite en JavaScript — ÉPROUVÉE contre le
+  moteur Python sur 36 540 cas (chaque numéro × chaque journée de 2024 à 2028, les
+  28-29 février compris : 0 écart). Le service worker la garde dans le téléphone (réseau
+  d'abord, cache en repli — `sw.js?v=72300`) ; le bouton or de l'accueil (« 📖 Le livret
+  hors-ligne — prier sans internet ») l'ouvre. Elle fait tourner ses pages dans les deux
+  sens — l'application, elle, ne recule jamais —, marque la journée priée dans la mémoire
+  du téléphone et la remet dans la chaîne par le pont de la mémoire
+  (`/?espace=1&pont_jours=…`), la même porte que l'application du téléphone ; la chaîne ne
+  compte jamais deux fois la même journée. Le générateur (`scripts/gen_livret_hors_ligne.py`)
+  lit les mêmes sources que l'application — le livret ne peut pas dire autre chose qu'elle.
+- **Banc d'épreuve** — `scripts/test_v7230.py` (40 vérifications : l'identité en tête, le
+  « Tout régler » strictement personnel, la notification harmonisée au fil, le livret entier
+  et ses deux moteurs d'accord, le service worker, la version PWA). Régressions repassées :
+  v7.22.0 (54 ✅), v7.21.6 (30 ✅), v7.19.0 (86 ✅) + sa vue (24 ✅), les imports (14/14).
+  La base de production n'est jamais touchée.
+- `_VERSION_APPLI = "v7.23.0"`.
+
+### 81. v7.22.0 — Le versement partiel pour TOUTES les cotisations, vers l'équipe seule
+
+MOT DU USER : « 01. Les versements partiels ou totaux ne concernent que le membre à la
+trésorerie de son équipe depuis son espace personnel. Pas de versements partiels : de membre
+à paroisse, de membre à diocèse, d'équipe à paroisse, d'équipe à diocèse, de paroisse à
+diocèse. 02. Les versements partiels ou totaux concernent toutes les cotisations adressées
+au membre "État de mes cotisations" dans sa page personnelle. Pas uniquement les
+"Abonnements - Réabonnement". » — La maison précise le chantier de la v7.21.6 : le versement
+partiel s'élargit à toutes les cotisations du membre, et il reste réservé à la trésorerie
+de l'équipe.
+
+- **LA RÈGLE DE LA MAISON (01)** — le versement partiel ou total ne vit
+  QUE sur la route membre → trésorerie de SON ÉQUIPE, depuis l'espace
+  personnel comme depuis la caisse d'équipe (qui enregistre ce que le
+  membre donne). Vers la PAROISSE ou le DIOCÈSE — de membre, d'équipe ou
+  de paroisse — le versement reste TOTAL : une déclaration ou une
+  confirmation au-dessous du restant se refuse (`cotis_div_declare` /
+  `cotis_div_regler` / `cotis_declaration_poser` gardent la porte), et
+  les écrans le disent (« 🏛️ Vers la paroisse ou le diocèse, le versement
+  se déclare TOTAL — le versement partiel ne concerne que la trésorerie
+  de ton équipe »).
+- **TOUTES LES COTISATIONS DU MEMBRE (02)** — dans « 💰 État de mes
+  cotisations », chaque dû porte désormais son geste partiel ou total :
+  les lignes du registre (mensuelle, spéciale, évènementielle,
+  extraordinaire) comme l'abonnement — la mensuelle, elle, garde sa
+  granularité par mois (régler une partie des mois dus, c'est déjà un
+  versement partiel). Le « Régler » d'une ligne ouvre un champ
+  « Montant que tu déclares avoir versé » (chez l'équipe seule) ; la
+  trésorerie confirme chaque geste dans « 💰 Versement » avec son
+  « Montant du versement reçu ».
+- **LA LIGNE GARDE SON MONTANT** — une ligne du registre porte SON
+  montant (celui de l'expédition) : sa colonne douce `montant_verse`
+  porte le total confirmé, sa colonne `declare_montant` le montant
+  déclaré qui attend sa confirmation, et elle ne dit réglée qu'à son
+  versement complet (`regle_le` reste l'autorité de la trésorerie).
+  Chaque geste se note au registre doux `cotis_versements_lignes` —
+  l'histoire de la caisse, versement par versement
+  (`cotis_div_versements_ligne`). Les chips du membre et les listes de
+  la caisse disent la vérité au mot juste (« ⏳ à régler · déjà versé
+  1 000 · restant 1 000 FCFA »).
+- **L'ÉTAT ET LA DETTE DISENT LE RESTANT** — `cotis_div_etat` compte
+  désormais le déjà-versé dans `total_regle` et le RESTANT dans
+  `total_a_regler` ; `cotis_div_total_du` porte les deux vérités de la
+  v7.21.6 : l'abonnement partiellement versé reste dû de son restant
+  (`abonnement_paye` ne dit VRAI qu'au versement complet ; nouveaux
+  champs `abonnement_verse` / `abonnement_restant`) et les lignes
+  partiellement versées ne pèsent que de leur restant. Un versement
+  noté sur une ligne mensuelle soldes son mois dans la grille.
+- **LES ÉCRANS SUIVENT** — chez le membre : le chip d'abonnement dit
+  « déjà versé · restant », le panneau de déclaration propose le montant
+  (partiel ou total, borné au restant) et le mot de retour le dit ; dans
+  « ✅ Réglés — les dernières 24 heures », le versement d'abonnement
+  partiel s'affiche 🟡 avec son restant. Chez la caisse d'équipe : le
+  formulaire « 💰 Versement » arrive prérempli du montant déclaré,
+  refus poliment un partiel vers une autre maison ; les déclarations de
+  la mensuelle et de l'abonnement éclairent leur confirmation du solde.
+  Chez la paroisse et le diocèse (`maison_versement`) : le montant
+  déclaré s'affiche, la confirmation reste totale.
+- **Banc d'épreuve** — `scripts/test_v7220.py` (54 vérifications : la
+  déclaration et la confirmation partielles chez l'équipe, le refus des
+  partiels vers la paroisse et le diocèse — déclaration comme
+  confirmation —, l'abonnement partiel resté dû de son restant, la
+  ligne partielle pesant son restant dans la dette, la mensuelle qui
+  soldes son mois, l'antan inchangé, l'histoire des versements).
+  Régressions repassées : v7.21.6 (30 ✅), v7.19.0 (86 ✅) + sa vue
+  (24 ✅). La base de production n'est jamais touchée.
+- **LE CIRCUIT DU KIT SE RENOMME** — la branche « formation » a été
+  supprimée (les imbroglios qu'elle causait à la maison) ; le kit se
+  verse désormais sur la branche **« gestapp »**, l'app miroir l'éprouve,
+  puis fusion vers « main ». Aucun changement de code ni de base : les
+  trois étapes du rituel de la v7.18.3 restent, son nom de branche seul
+  change.
+- `_VERSION_APPLI = "v7.22.0"`.
+
+### 80. v7.20.0 — La navigation remise en ordre : fiche éclair, totaux, trésorier de l'équipe, pied de page
+
+MOT DU USER : « Avant de procéder au tournage, il est opportun d'apporter des
+modifications à quelques endroits » — huit retouches de parcours et de
+libellés, pour que chaque maison se lise dans l'ordre de sa vie, et que les
+comptes disent ce que la maison contient.
+
+- **LA FICHE ÉCLAIR DEVIENT UNE SECTION (view_diocese.py)** — la rubrique
+  « 🔍 Rechercher matricule » quitte le menu du diocèse : la recherche par
+  matricule se mue en une section de « 📋 Gérer paroisses », JUSTE AVANT
+  « 📋 Consultation des paroisses ». Mêmes champs (« Matricule (MatLoc ou
+  Matricule) »), mêmes réponses (« Membre trouvé » / « Non trouvé ou membre
+  archivé ») — seule change sa place, au sommet de la salle de contrôle. La
+  mémoire des sessions suit : une session posée sur l'ancienne rubrique
+  ramène à « 📋 Gérer paroisses ».
+- **LA NOUVELLE NAVIGATION DIOCÈSE** — douze rubriques : « 🏛️ Voir diocèse »,
+  « 🏘️ Créer paroisses », « 📋 Gérer paroisses », « 📌 Suivi », « 🕊️ Espace
+  spirituel », « 💼 Ressources », « 🔐 Gérer les accès », « 💬 WhatsApp »,
+  « 📥 Export Excel », « 📊 Statistiques », « 📦 Archives », « 🗑️ Réinitialiser »
+  (« 📌 Suivi » monte avant « 🕊️ Espace spirituel » et « 💼 Ressources »).
+- **LA NOUVELLE NAVIGATION PAROISSE** — huit rubriques, « 👤 Membres » sort du
+  menu : « 🏘️ Ma paroisse », « 👥 Mes équipes », « 📌 Suivi », « 💼 Ressources »,
+  « 💬 WhatsApp », « 📥 Export Excel », « 📊 Statistiques », « 📦 Archives ».
+  Les listes de membres se lisent dans « 👥 Mes équipes » (« 📋 Voir les
+  membres »), la saisie et l'archivage restent dans la maison d'équipe
+  (« 👤 Mes membres »). Une session posée sur « 👤 Membres » ramène à
+  « 👥 Mes équipes ».
+- **LA NOUVELLE NAVIGATION ÉQUIPE** — « 📌 Suivi » monte avant « 💼
+  Ressources » : « 👥 Mon équipe », « 👤 Mes membres », « 📌 Suivi », « 💼
+  Ressources », « 💬 WhatsApp », « 📦 Archives ».
+- **LES TITRES QUI COMPTENT** — « 👥 Équipes de {paroisse} » porte l'effectif :
+  « — N équipe(s) — M équipier(s) » (view_paroisse.py) ; « 📋 Consultation des
+  paroisses » porte les trois comptes du diocèse : « — N paroisse(s) — M
+  équipe(s) — K équipier(s) » (view_diocese.py).
+- **LE 💼 TRÉSORIER SE DÉSIGNE CHEZ L'ÉQUIPE** — le geste « 💼 Désigner un
+  trésorier » quitte « 👥 Mes équipes » (paroisse) et vit désormais dans
+  « 👥 Mon équipe » (rôle équipe), en lieu et place de la carte « pas encore
+  désigné — la demande se fait auprès de la paroisse ». Le formulaire est le
+  même (identifiant proposé `{connexion}-tres`, mot de passe généré ou choisi,
+  « 💼 Créer le compte Trésorier » / « ✖ Renoncer ») ; la paroisse garde la
+  vue du compte (« 💼 Trésorerie : {identifiant} »), la réinitialisation du
+  mot de passe et le retrait de l'accès — dont la légende dit maintenant
+  « le compte se rouvre en un geste, si l'équipe le souhaite ».
+- **LE PIED DE PAGE QUI NE S'OUVRE PLUS AILLEURS (view_espace_membre.py)** —
+  les liens du côté droit du pied de page (🏠 Actualités, 📿 Rosaire, 🕯️ Thème,
+  🖼️ Galerie +, 📖 Archives) s'ouvrent dans l'onglet même. La cause : la boucle
+  `_liens_meme_onglet` s'arrêtait après trois essais dès qu'elle avait trouvé
+  des liens d'entête — le pied de page, rendu APRÈS, arrivait trop tard et
+  gardait le `target="_blank"` injecté par Streamlit. La boucle rescanne
+  désormais jusqu'à 36 secondes (les ancres déjà marquées sont sautées), et
+  les ancres du menu du pied portent leur `target="_self"` dans le HTML.
+- Épreuve : `py_compile` ×13 modules, test d'import des quatre vues avec
+  stub streamlit (11 vérifications v7.20.0 toutes ✅ — nav sans fiche éclair,
+  section avant Consultation, totaux, nav sans « 👤 Membres », titre
+  équipiers, désignation retirée de la paroisse, Suivi avant Ressources,
+  désignation dans Mon équipe, `target="_self"` du pied, boucle sans arrêt
+  précoce, version). Aucun changement de schéma de base de données.
+- `_VERSION_APPLI = "v7.20.0"`.
+
 ### 79. v7.19.0 — Les additifs des trésoreries : la chaîne des autorisations, et le versement de l'équipe
 
 MOT DU USER : « Faire au niveau des trésoreries ces additifs — un paiement
@@ -2931,15 +3946,17 @@ porte le panneau bleu de la v7.18.2 au dépôt avec les leçons du week-end.
   (les correctifs d'affichage des relances chevauchées, la famille de
   l'erreur « removeChild », garantis présents) ; `pandas>=2.0,<3` (la
   lignée éprouvée — pandas 3, changements profonds de chaînes, sera jugé
-  sur le banc « formation » avant adoption). Les lignes commentées
+  sur le banc « gestapp » — dite « formation » jusqu'à la v7.22.0 —
+  avant adoption). Les lignes commentées
   orphelines du bas du fichier sont nettoyées.
 - **LE RITUEL DE DÉPLOIEMENT ÉCRIT** — en tête du requirements : Python
   3.12 obligatoire dans « Advanced settings » (le libsql épinglé n'a pas
   de binaire au-delà de 3.13 — le mur du week-end) ; ré-attribution du
   sous-domaine après tout redéploiement (l'URL change sinon, elle se
-  réclame dans Settings). Le circuit devient : kit → branche « formation »
-  → app miroir → fusion vers « main ». Reboot / Rebuild pour un simple
-  redémarrage — jamais un delete sans raison majeure.
+  réclame dans Settings). Le circuit devient : kit → branche « gestapp »
+  (dite « formation » jusqu'à la v7.22.0 — supprimée pour les imbroglios
+  qu'elle causait) → app miroir → fusion vers « main ». Reboot / Rebuild
+  pour un simple redémarrage — jamais un delete sans raison majeure.
 - **Banc d'épreuve** — `scripts/test_v7183.py` (le panneau aux deux
   entrées, les deux gestes database, la colonne « N° » uniforme aux deux
   bilans, les bornes requirements, les ancêtres v7.18.1/v7.18.0 intacts,

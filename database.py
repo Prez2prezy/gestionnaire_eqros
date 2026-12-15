@@ -277,6 +277,23 @@ def init_tables_and_migrations():
     c.execute("""CREATE TABLE IF NOT EXISTS membres (id INTEGER PRIMARY KEY, matloc TEXT UNIQUE, nom TEXT, prenom TEXT, date_naissance DATE, whatsapp TEXT, date_adhesion DATE, photo_path TEXT, paroisse_id INTEGER, equipe_id INTEGER, statut TEXT DEFAULT 'actif', numero_meditation TEXT, matricule TEXT)""")
     c.execute("""CREATE TABLE IF NOT EXISTS utilisateurs (id INTEGER PRIMARY KEY, username TEXT UNIQUE, password TEXT, role TEXT, diocese_id INTEGER, paroisse_id INTEGER, equipe_id INTEGER)""")
     c.execute("""CREATE TABLE IF NOT EXISTS abonnements (id INTEGER PRIMARY KEY, membre_id INTEGER, annee_debut INTEGER, date_paiement DATE, montant REAL DEFAULT 0, type_abonnement TEXT DEFAULT 'abonnement', statut TEXT DEFAULT 'non_paye', cree_le TEXT)""")
+    # v7.21.6 — LES VERSEMENTS PARTIELS OU TOTAUX : le tarif attendu se
+    # gèle sur la ligne au premier versement (colonne douce), et le
+    # registre doux des versements des membres naît avec les tables.
+    safe_migrate("ALTER TABLE abonnements ADD COLUMN montant_attendu INTEGER")
+    c.execute("""CREATE TABLE IF NOT EXISTS cotis_versements_membres (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        membre_id INTEGER,
+        annee_debut INTEGER,
+        montant INTEGER DEFAULT 0,
+        mode_paiement TEXT,
+        destination TEXT,
+        enregistre_par TEXT,
+        note TEXT,
+        origine TEXT,
+        numero_recu TEXT,
+        cree_le TEXT
+    )""")
     c.execute("""CREATE TABLE IF NOT EXISTS archives (id INTEGER PRIMARY KEY, membre_id INTEGER, situation TEXT, date_debut DATE, date_fin DATE, commentaire TEXT, auteur_id INTEGER, auteur_nom TEXT, auteur_role TEXT, paroisse_id INTEGER, equipe_id INTEGER)""")
     c.execute("""CREATE TABLE IF NOT EXISTS evenements (id INTEGER PRIMARY KEY, equipe_id INTEGER, paroisse_id INTEGER, diocese_id INTEGER, type_evenement TEXT, date_evenement DATE, lieu TEXT, auteur_nom TEXT)""")
     c.execute("""CREATE TABLE IF NOT EXISTS evenement_equipes (id INTEGER PRIMARY KEY, evenement_id INTEGER, equipe_id INTEGER)""")
@@ -2182,6 +2199,137 @@ def _numero_med_normale(jour):
     if _n > 20:
         _n -= 20
     return _n if 1 <= _n <= 20 else None
+
+
+# ── LA RÉSERVE DES N° MÉD. (v7.27.3, demande du diocèse) ─────────────
+# « Faire le point des N° méd. attribués aux membres de la paroisse,
+# créer une réserve des non attribués — moins les attribués. » Le N°
+# méd. porte la dizaine du jour (1–20) ; le numéro est stocké en TEXT
+# et la base d'antan a plusieurs visages (« 5 », « 05 », « 5 ») : le
+# point passe par une lecture propre avant de compter.
+
+def num_med_propre(valeur):
+    """N° méd. stocké en TEXT → int 1..20, ou None (vide, hors champ,
+    illisible). La seule lecture autorisée pour compter la réserve."""
+    if valeur is None:
+        return None
+    _s = str(valeur).strip()
+    if not _s:
+        return None
+    try:
+        _n = int(float(_s))
+    except ValueError:
+        return None
+    return _n if 1 <= _n <= 20 else None
+
+
+def reserve_numeros_equipe(equipe_id):
+    """Le point des N° méd. D'UNE ÉQUIPE — le tiroir où le responsable
+    puise (v7.27.3). Retourne (occupes, libres, hors_champ) :
+      • occupes    : {numéro: [(nom complet), …]} — un même numéro peut
+        porter deux noms si la base d'antan a doublé : le conflit se voit ;
+      • libres     : les numéros 1..20 qu'aucun membre ACTIF ne porte ;
+      • hors_champ : [(nom, prénom, valeur)] — du bruit hors 1..20, à
+        rectifier dans la fiche du membre, jamais compté."""
+    _rows = c.execute("""SELECT nom, prenom, numero_meditation FROM membres
+                         WHERE equipe_id=? AND statut='actif'""",
+                      (equipe_id,)).fetchall()
+    occupes, hors_champ = {}, []
+    for _nom, _prenom, _nm in _rows:
+        _n = num_med_propre(_nm)
+        if _n is None:
+            if _nm is not None and str(_nm).strip():
+                hors_champ.append(
+                    ((str(_nom or "") + " " + str(_prenom or "")).strip(),
+                     str(_nm).strip()))
+            continue
+        occupes.setdefault(_n, []).append(
+            (str(_nom or "") + " " + str(_prenom or "")).strip())
+    libres = [n for n in range(1, 21) if n not in occupes]
+    return occupes, libres, hors_champ
+
+
+def reserve_numeros_paroisse(paroisse_id):
+    """Le point de TOUTE LA PAROISSE (v7.27.3) — une ligne par équipe,
+    dans l'ordre des noms. Chaque équipe porte SES vingt numéros : le
+    point de la paroisse additionne les réserves, il ne les mélange pas.
+    Retourne [(id, nom_equipe, nb_attribues, libres, nb_conflits, hors_champ)]."""
+    _lignes = []
+    for _id, _nom in c.execute("""SELECT id, nom_equipe FROM equipes
+                                  WHERE paroisse_id=? ORDER BY nom_equipe""",
+                               (paroisse_id,)).fetchall():
+        _occ, _lib, _hc = reserve_numeros_equipe(_id)
+        _conf = sum(1 for _p in _occ.values() if len(_p) > 1)
+        _lignes.append((_id, _nom, len(_occ), _lib, _conf, _hc))
+    return _lignes
+
+
+def reserve_paroisse_usage(paroisse_id):
+    """L'usage PAROISSIAL des vingt numéros — toutes les équipes mêlées,
+    membres actifs (v7.27.3, l'esprit des chaînes : « sur la paroisse
+    qu'il y ait tel nombre de chaînes du Rosaire »). Les numéros qu'aucune
+    équipe ne porte encore sont LE PREMIER CHOIX ; puis viennent les moins
+    usités, toujours en repartant de 01 à 20 — ainsi la paroisse comble
+    d'abord sa première chaîne des vingt mystères, puis tisse les suivantes.
+    Retourne (usage, libres_par, chaines, prochain) :
+      • usage      : {numéro: nombre de porteurs actifs sur la paroisse} ;
+      • libres_par : les numéros sans porteur, de 01 à 20 ;
+      • chaines    : les chaînes complètes (le compte du numéro le moins
+        porté — zéro tant qu'un numéro attend son fidèle) ;
+      • prochain   : le N° méd. suggéré pour le prochain nouveau membre —
+        le premier libre, sinon le moins usité (à compte égal, le plus
+        petit)."""
+    _rows = c.execute("""SELECT m.numero_meditation FROM membres m
+                         JOIN equipes e ON e.id = m.equipe_id
+                         WHERE e.paroisse_id=? AND m.statut='actif'""",
+                      (paroisse_id,)).fetchall()
+    usage = {}
+    for (_nm,) in _rows:
+        _n = num_med_propre(_nm)
+        if _n is not None:
+            usage[_n] = usage.get(_n, 0) + 1
+    libres_par = [_n for _n in range(1, 21) if _n not in usage]
+    if libres_par:
+        prochain, chaines = libres_par[0], 0
+    elif usage:
+        chaines = min(usage.values())
+        prochain = min(_n for _n, _k in usage.items() if _k == chaines)
+    else:
+        chaines, prochain = 0, None
+    return usage, libres_par, chaines, prochain
+
+
+def reserve_ordre_paroisse(usage, libres_par):
+    """Les vingt numéros DANS L'ORDRE DU PUISAGE (v7.27.3) : d'abord les
+    libres de la paroisse (de 01 à 20), puis les portés du moins usité au
+    plus usité — à compte égal, on repart de 01 à 20. C'est l'ordre du
+    tiroir « N° méditation » : le premier choix d'abord, les moins usités
+    ensuite."""
+    _portes = sorted(usage.items(), key=lambda _kv: (_kv[1], _kv[0]))
+    return list(libres_par) + [_n for _n, _k in _portes]
+
+
+def reserve_etiquette(numero, usage):
+    """L'étiquette du tiroir (v7.27.3) : « N° 16 — libre sur la paroisse »
+    ou « N° 3 — porté 2 fois sur la paroisse » — le responsable voit le
+    compte avant de puiser."""
+    _k = usage.get(numero, 0)
+    return (f"N° {numero} — libre sur la paroisse" if _k == 0
+            else f"N° {numero} — porté {_k} fois sur la paroisse")
+
+
+def reserve_choix_valeur(choix):
+    """Le choix du tiroir → la valeur à poser en base (v7.27.3) :
+    « — (pas encore attribué) » ne pose rien (None) ; « N° 16 — … » pose
+    16 ; une valeur d'antan (« 05 », « 25 ») se garde telle quelle tant
+    qu'elle n'est pas corrigée. La même porte pour l'ajout et la
+    correction — la valeur posée est toujours propre."""
+    _s = str(choix or "").strip()
+    if _s.startswith("—"):
+        return None
+    if _s.startswith("N° "):
+        return _s[3:].split(" ")[0]
+    return _s
 
 
 def ajouter_intention_reserve(numero_med, texte, auteur_nom=None,
@@ -4316,6 +4464,23 @@ def push_abonnement_de_cle(cle_lecteur):
         return 0
 
 
+def push_abonnement_row_de_cle(cle_lecteur):
+    """v7.26.4 — la LIGNE COMPLÈTE de l'abonnement d'UN lecteur
+    (id, cle_lecteur, matloc, jrnais, endpoint, p256dh, auth), ou None.
+    C'est elle qui porte la preuve immédiate : le téléphone qui vient de
+    dire « oui » reçoit tout de suite sa notification de bienvenue, sans
+    attendre la prochaine ronde."""
+    _assurer_push_abonnements()
+    try:
+        return c.execute("""SELECT id, cle_lecteur, matloc, jrnais, endpoint,
+                                   p256dh, auth FROM push_abonnements
+                            WHERE cle_lecteur=? LIMIT 1""",
+                         (str(cle_lecteur or ""),)).fetchone()
+    except Exception as e:
+        logger.warning(f"push_abonnement_row_de_cle : {e!r}")
+        return None
+
+
 # ── LES LIAISONS TELEGRAM (le compte qui a dit oui au rappel) ────────────
 def _assurer_telegram_liaisons():
     """Création douce de telegram_liaisons (bases distantes anciennes)."""
@@ -4922,9 +5087,12 @@ def cotis_reports_abo_livre(annee_debut, equipe_id=None, paroisse_id=None):
     _sql += " ORDER BY r.pose_le DESC, m.nom, m.prenom"
     _out = []
     try:
+        # v7.21.6 — « Réglé » dit le versement COMPLET : un versement
+        # partiel laisse l'accord en course (le restant reste à régler).
         _payes = {r[0] for r in c.execute(
             "SELECT DISTINCT membre_id FROM abonnements "
-            "WHERE annee_debut=? AND statut='paye'",
+            "WHERE annee_debut=? AND statut='paye' "
+            "AND (montant_attendu IS NULL OR montant >= montant_attendu)",
             (int(annee_debut),)).fetchall()}
         _auj = date.today()
         for _r in c.execute(_sql, _args).fetchall():
@@ -4972,7 +5140,9 @@ def cotis_arrieres_annee(annee_debut, equipe_id=None, paroisse_id=None):
               LEFT JOIN paroisses p ON m.paroisse_id=p.id
               WHERE m.statut='actif'
                    AND m.id NOT IN (SELECT membre_id FROM abonnements
-                                        WHERE annee_debut=? AND statut='paye')"""
+                                        WHERE annee_debut=? AND statut='paye'
+                                            AND (montant_attendu IS NULL
+                                                 OR montant >= montant_attendu))"""
     _args = [int(annee_debut)]
     if equipe_id is not None:
         _sql += " AND m.equipe_id=?"
@@ -5015,16 +5185,25 @@ def cotis_relances_lignes(equipe_id=None, paroisse_id=None, annee_debut=None):
         _t = date.today()
         annee_debut = _t.year if _t.month >= 9 else _t.year - 1
     params = cotis_parametres_lire()
+    # v7.21.6 — LE VERSEMENT PARTIEL GARDE LE MEMBRE EN RELANCE : seuls
+    # les paiements COMPLETS (montant >= montant_attendu ; les rangées
+    # d'antan, sans montant_attendu, sont complètes) sortent du livre ; le
+    # join doux porte ce qui est déjà versé, pour que la relance le dise.
     _sql = """SELECT m.id, m.nom, m.prenom, m.matloc, m.whatsapp,
                      e.id, e.nom_equipe, p.nom,
-                     m.mention_nouveau, m.mention_annee
+                     m.mention_nouveau, m.mention_annee,
+                     a.montant, a.montant_attendu
               FROM membres m
               LEFT JOIN equipes e ON m.equipe_id=e.id
               LEFT JOIN paroisses p ON m.paroisse_id=p.id
+              LEFT JOIN abonnements a ON a.membre_id=m.id AND a.annee_debut=?
+                                        AND a.statut='paye'
               WHERE m.statut='actif'
                    AND m.id NOT IN (SELECT membre_id FROM abonnements
-                                        WHERE annee_debut=? AND statut='paye')"""
-    _args = [int(annee_debut)]
+                                        WHERE annee_debut=? AND statut='paye'
+                                            AND (montant_attendu IS NULL
+                                                 OR montant >= montant_attendu))"""
+    _args = [int(annee_debut), int(annee_debut)]
     if equipe_id is not None:
         _sql += " AND m.equipe_id=?"
         _args.append(int(equipe_id))
@@ -5048,7 +5227,7 @@ def cotis_relances_lignes(equipe_id=None, paroisse_id=None, annee_debut=None):
     try:
         for r in c.execute(_sql, _args).fetchall():
             (_mid, _nom, _prenom, _matloc, _wa, _eid, _eq, _par,
-             _mention, _m_annee) = r
+             _mention, _m_annee, _abo_verse, _abo_attendu) = r
             _nouveau = (str(_mention or "").strip().lower() == "nouveau"
                         and _m_annee is not None
                         and int(_m_annee) == int(annee_debut))
@@ -5056,6 +5235,13 @@ def cotis_relances_lignes(equipe_id=None, paroisse_id=None, annee_debut=None):
             _cat = "jeune" if (_eq and "jeune" in str(_eq).lower()) else "adulte"
             _cle_m = f"cotis_montant_{_cat}_{'abo' if _nouveau else 'reab'}"
             _montant = int(params.get(_cle_m, 5000))
+            # v7.21.6 — LE RESTANT : l'attendu gelé par le premier versement
+            # répond avant les réglages (le tarif ne bouge pas en cours
+            # d'année) ; ce qui est déjà versé s'honore, le reste se demande.
+            _verse_rel = int(_abo_verse or 0)
+            if _abo_attendu is not None:
+                _montant = int(_abo_attendu)
+            _restant_rel = max(0, _montant - _verse_rel)
             # v7.16.9 — L'ÉCHÉANCE EFFECTIVE : le report accordé par la
             # caisse répond avant le délai de rigueur du diocèse.
             _rep = _reports.get(_mid)
@@ -5079,6 +5265,7 @@ def cotis_relances_lignes(equipe_id=None, paroisse_id=None, annee_debut=None):
                             "nature": _nature, "categorie": _cat,
                             "montant": _montant, "echeance": _ech_iso,
                             "echeance_aff": _ech_aff, "jours": _jours,
+                            "verse": _verse_rel, "restant": _restant_rel,
                             "report": bool(_rep),
                             "report_par": (_rep or {}).get(
                                 "accordee_par_nom") or ""})
@@ -5096,6 +5283,87 @@ def _matloc_matricule(membre_id):
         return _r[0] or ""
     except Exception:
         return ""
+
+
+# ──────────────────────────────────────────────────────────────
+# v7.21.6 — LES VERSEMENTS PARTIELS OU TOTAUX (la demande de la maison) :
+# l'abonnement se paie en un ou plusieurs gestes. La ligne `abonnements`
+# garde UNE rangée par membre et par année (la convention de la maison ne
+# bouge pas) : son `montant` porte le TOTAL VERSÉ, sa colonne douce
+# `montant_attendu` gèle le tarif du diocèse au premier versement, et le
+# « réglé complètement » se calcule (montant >= montant_attendu ; les
+# rangées d'antan, sans montant_attendu, restent complètes). Chaque geste
+# se note aussi dans le registre doux `cotis_versements_membres` — la
+# caisse relit l'histoire des versements, la relance dit le restant.
+# ──────────────────────────────────────────────────────────────
+
+def _cotis_versements_membres_table():
+    """La table douce et sa colonne existent dès le premier geste —
+    ré-exécutable, sans bruit (les ateliers qui relisent une base ancienne
+    les voient naître ici plutôt qu'au démarrage)."""
+    try:
+        c.execute("""CREATE TABLE IF NOT EXISTS cotis_versements_membres (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            membre_id INTEGER,
+            annee_debut INTEGER,
+            montant INTEGER DEFAULT 0,
+            mode_paiement TEXT,
+            destination TEXT,
+            enregistre_par TEXT,
+            note TEXT,
+            origine TEXT,
+            numero_recu TEXT,
+            cree_le TEXT
+        )""")
+        safe_migrate("ALTER TABLE abonnements ADD COLUMN montant_attendu INTEGER")
+    except Exception as e:
+        logger.warning(f"_cotis_versements_membres_table : {e!r}")
+
+
+def cotis_solde_membre(membre_id, annee_debut, nature=None):
+    """v7.21.6 — LE SOLDE DE L'ABONNEMENT d'un membre pour l'année :
+    {attendu, verse, restant, complet, a_ligne} — l'attendu gelé par la
+    ligne posée (montant_attendu) répond avant les réglages du diocèse
+    pour la nature donnée ; verse est le total versé ; complet dit si le
+    restant est nul. Aucune écriture : on ne fait que relire."""
+    _cotis_versements_membres_table()
+    if annee_debut is None:
+        _t = date.today()
+        annee_debut = _t.year if _t.month >= 9 else _t.year - 1
+    try:
+        _r = c.execute("""SELECT montant, montant_attendu FROM abonnements
+                          WHERE membre_id=? AND annee_debut=? AND statut='paye'""",
+                       (int(membre_id), int(annee_debut))).fetchone()
+    except Exception as e:
+        logger.warning(f"cotis_solde_membre : {e!r}")
+        _r = None
+    _verse = int(_r[0] or 0) if _r else 0
+    if _r and _r[1] is not None:
+        _attendu = int(_r[1])
+    else:
+        _nature = nature or cotis_nature_membre(membre_id, annee_debut)
+        _attendu = int(cotis_montant_suggere(membre_id, _nature)[0])
+    _restant = max(0, _attendu - _verse)
+    return {"attendu": _attendu, "verse": _verse, "restant": _restant,
+            "complet": bool(_r) and _restant == 0,
+            "a_ligne": bool(_r)}
+
+
+def cotis_versements_membre(membre_id, annee_debut):
+    """v7.21.6 — L'HISTOIRE DES VERSEMENTS d'un membre pour l'année (le
+    registre doux) : (montant, mode_paiement, destination, enregistre_par,
+    note, numero_recu, cree_le) du plus récent au plus ancien."""
+    _cotis_versements_membres_table()
+    try:
+        return c.execute("""SELECT montant, mode_paiement, destination,
+                                   enregistre_par, note, numero_recu, cree_le
+                            FROM cotis_versements_membres
+                            WHERE membre_id=? AND annee_debut=?
+                            ORDER BY cree_le DESC, id DESC""",
+                         (int(membre_id), int(annee_debut))).fetchall()
+    except Exception as e:
+        logger.warning(f"cotis_versements_membre : {e!r}")
+        return []
 
 
 def cotis_numero_recu_suivant(annee_debut):
@@ -5123,46 +5391,75 @@ def cotis_enregistrer_paiement(membre_id, annee_debut, montant,
                                enregistre_par=None, origine="caisse",
                                reference_ext=None, note=None,
                                destination=None):
-    """LE GESTE DE LA CAISSE (Phase 1) : un paiement confirmé en main
-    propre — le reçu reçoit son numéro À CE MOMENT-LÀ. La convention
-    historique est respectée : UN abonnement par membre et par année
-    (mise à jour s'il existe déjà, sans renuméroter un reçu qui a déjà
-    son numéro). v7.16.4 — `destination` : le « Reçu par » de la Note de
-    la maison (equipe / paroisse / diocese) — là où le versement a été
-    reçu ; None = les lignes d'antan, qui se montent sans elle. Retourne
+    """LE GESTE DE LA CAISSE (Phase 1) : un versement confirmé en main
+    propre — le reçu reçoit son numéro AU PREMIER VERSEMENT et le garde.
+    v7.21.6 — LE VERSEMENT PARTIEL OU TOTAL (la demande de la maison) :
+    le montant versé S'AJOUTE au total déjà posé pour le membre et
+    l'année (la convention « UN abonnement par membre et par année » ne
+    bouge pas : la ligne se met à jour, elle ne se dédouble pas, et un
+    reçu qui a déjà son numéro n'est jamais renuméroté) ; le tarif du
+    diocèse se gèle dans `montant_attendu` au premier geste ; chaque
+    versement se note aussi dans le registre doux
+    `cotis_versements_membres`. v7.16.4 — `destination` : le « Reçu par »
+    de la Note de la maison (equipe / paroisse / diocese) — là où le
+    versement a été reçu ; None = les lignes d'antan. Retourne
     (id, numero_recu)."""
     _dest = (str(destination or "").strip().lower()
              if str(destination or "").strip().lower() in _COTIS_DEST_CODES
              else None)
     with _verrou_db:
-        _ex = c.execute("""SELECT id, numero_recu FROM abonnements
+        _ex = c.execute("""SELECT id, numero_recu, montant, montant_attendu
+                           FROM abonnements
                            WHERE membre_id=? AND annee_debut=?""",
                         (membre_id, annee_debut)).fetchone()
         _numero = (_ex[1] if _ex and _ex[1] else cotis_numero_recu_suivant(annee_debut))
         _maintenant = datetime.now().isoformat(timespec="seconds")
+        try:
+            _geste = max(0, int(montant or 0))
+        except Exception:
+            _geste = 0
         if _ex:
+            # v7.21.6 — LE TOTAL VERSÉ S'ACCUMULE : l'attendu gelé répond
+            # avant les réglages (le tarif ne bouge pas en cours d'année).
+            _attendu = (int(_ex[3]) if _ex[3] is not None
+                        else int(cotis_montant_suggere(
+                            membre_id, type_abonnement)[0]))
+            _total = int(_ex[2] or 0) + _geste
             c.execute("""UPDATE abonnements
                          SET date_paiement=?, montant=?, type_abonnement=?, statut='paye',
                              mode_paiement=?, numero_recu=?, origine=?,
                              enregistre_par=?, reference_ext=?, note=?, destination=?,
-                             cree_le=?
+                             montant_attendu=?, cree_le=?
                          WHERE id=?""",
-                      (date.today().isoformat(), montant, type_abonnement,
+                      (date.today().isoformat(), _total, type_abonnement,
                        mode_paiement, _numero, origine, enregistre_par,
-                       reference_ext, note, _dest, _maintenant, _ex[0]))
+                       reference_ext, note, _dest, _attendu, _maintenant,
+                       _ex[0]))
             _id = _ex[0]
         else:
+            _attendu = int(cotis_montant_suggere(membre_id, type_abonnement)[0])
             c.execute("""INSERT INTO abonnements
                          (membre_id, annee_debut, date_paiement, montant,
                           type_abonnement, statut, mode_paiement, numero_recu,
                           origine, enregistre_par, reference_ext, note, destination,
-                          cree_le)
-                         VALUES (?,?,?,?,?,'paye',?,?,?,?,?,?,?,?)""",
+                          montant_attendu, cree_le)
+                         VALUES (?,?,?,?,?,'paye',?,?,?,?,?,?,?,?,?)""",
                       (membre_id, annee_debut, date.today().isoformat(),
-                       montant, type_abonnement, mode_paiement, _numero,
+                       _geste, type_abonnement, mode_paiement, _numero,
                        origine, enregistre_par, reference_ext, note, _dest,
-                       _maintenant))
+                       _attendu, _maintenant))
             _id = c.lastrowid
+        # v7.21.6 — LE REGISTRE DES VERSEMENTS : chaque geste se note à sa
+        # place, avec le reçu porté à cet instant (l'histoire de la caisse).
+        _cotis_versements_membres_table()
+        c.execute("""INSERT INTO cotis_versements_membres
+                     (membre_id, annee_debut, montant, mode_paiement,
+                      destination, enregistre_par, note, origine,
+                      numero_recu, cree_le)
+                     VALUES (?,?,?,?,?,?,?,?,?,?)""",
+                  (membre_id, int(annee_debut), _geste, mode_paiement,
+                   _dest, enregistre_par, note, origine, _numero,
+                   _maintenant))
         commit_and_sync()
     return _id, _numero
 
@@ -5216,7 +5513,7 @@ def cotis_recu_info(numero_recu):
                                    a.date_paiement, a.annee_debut, a.mode_paiement,
                                    m.nom, m.prenom, COALESCE(m.matloc, m.matricule),
                                    e.nom_equipe, p.nom,
-                                   a.enregistre_par, a.origine
+                                   a.enregistre_par, a.origine, a.montant_attendu
                             FROM abonnements a
                             JOIN membres m ON a.membre_id=m.id
                             LEFT JOIN equipes e ON m.equipe_id=e.id
@@ -5733,7 +6030,94 @@ def _membre_autorisations_initiales(membre_id, dest):
     return ("attente", _etat2)
 
 
-def cotis_div_regler(ligne_id, mode_paiement, regle_par=None, destination=None):
+# ──────────────────────────────────────────────────────────────
+# v7.22.0 — LES VERSEMENTS PARTIELS DES LIGNES (la précision de la
+# maison) : le versement partiel ou total ne concerne QUE le membre
+# qui paie à la TRÉSORERIE DE SON ÉQUIPE depuis son espace personnel.
+# Vers la paroisse ou le diocèse — de membre, d'équipe ou de paroisse —
+# le versement reste TOTAL. Et il concerne TOUTES les cotisations
+# adressées au membre dans « 💰 État de mes cotisations » : les lignes
+# du registre (mensuelle, spéciale, évènementielle, extraordinaire)
+# comme l'abonnement — pas seulement « Abonnements - Réabonnement ».
+# Une ligne garde SON montant (celui de l'expédition) : sa colonne
+# douce `montant_verse` porte le total confirmé, et la ligne ne dit
+# réglée que lorsque le versement complet est arrivé. Chaque geste se
+# note au registre doux `cotis_versements_lignes` — l'histoire de la
+# caisse, versement par versement.
+# ──────────────────────────────────────────────────────────────
+
+def _cotis_div_partiel_table():
+    """v7.22.0 — La table douce du registre des versements de lignes et
+    les deux colonnes douces existent dès le premier geste — ré-exécutable,
+    sans bruit (les ateliers qui relisent une base ancienne les voient
+    naître ici plutôt qu'au démarrage)."""
+    try:
+        c.execute("""CREATE TABLE IF NOT EXISTS cotis_versements_lignes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            ligne_id INTEGER,
+            membre_id INTEGER,
+            annee_debut INTEGER,
+            type_cotisation TEXT,
+            precision TEXT,
+            montant INTEGER DEFAULT 0,
+            mode_paiement TEXT,
+            destination TEXT,
+            enregistre_par TEXT,
+            origine TEXT,
+            cree_le TEXT
+        )""")
+        safe_migrate("ALTER TABLE cotisations_diverses "
+                     "ADD COLUMN montant_verse INTEGER DEFAULT 0")
+        safe_migrate("ALTER TABLE cotisations_diverses "
+                     "ADD COLUMN declare_montant INTEGER")
+    except Exception as e:
+        logger.warning(f"_cotis_div_partiel_table : {e!r}")
+
+
+def cotis_div_restant(ligne):
+    """v7.22.0 — LE RESTANT D'UNE LIGNE du registre : le montant de
+    l'expédition moins ce qui est déjà versé (les lignes d'antan, sans
+    colonne douce, portent tout) — et une ligne RÉGLÉE ne doit plus
+    rien : la trésorerie a confirmé, son restant est nul. `ligne` est un
+    tuple de cotis_div_lignes — le versement cumulé voyage en 18ᵉ champ
+    (index 17) quand la ligne le porte."""
+    try:
+        if len(ligne) > 8 and ligne[8]:
+            return 0   # réglée — la trésorerie a dit son mot
+    except Exception:
+        pass
+    try:
+        _montant = int(ligne[2] or 0)
+    except Exception:
+        _montant = 0
+    _verse = 0
+    try:
+        if len(ligne) > 17 and ligne[17] is not None:
+            _verse = int(ligne[17] or 0)
+    except Exception:
+        _verse = 0
+    return max(0, _montant - _verse)
+
+
+def cotis_div_versements_ligne(ligne_id):
+    """v7.22.0 — L'HISTOIRE DES VERSEMENTS d'une ligne du registre (le
+    registre doux) : (montant, mode_paiement, destination, enregistre_par,
+    origine, cree_le) du plus récent au plus ancien. Lecture pure."""
+    _cotis_div_partiel_table()
+    try:
+        return c.execute("""SELECT montant, mode_paiement, destination,
+                                   enregistre_par, origine, cree_le
+                            FROM cotis_versements_lignes
+                            WHERE ligne_id=?
+                            ORDER BY cree_le DESC, id DESC""",
+                         (int(ligne_id),)).fetchall()
+    except Exception as e:
+        logger.warning(f"cotis_div_versements_ligne : {e!r}")
+        return []
+
+
+def cotis_div_regler(ligne_id, mode_paiement, regle_par=None, destination=None,
+                     montant=None):
     """v7.16.1 — LE VERSEMENT EST NOTÉ : la responsable pose le mode de
     paiement sur UNE ligne « ⏳ à régler » du registre (Espèces, Wave,
     Orange Money, MTN MoMo, Autre) — la ligne passe réglée (`regle_le` à
@@ -5741,8 +6125,20 @@ def cotis_div_regler(ligne_id, mode_paiement, regle_par=None, destination=None):
     geste que le diocèse a décrit : « dès que tu notes le versement ».
     v7.16.4 — `destination` : le « Reçu par » de la Note de la maison
     (equipe / paroisse / diocese) — là où le versement a été reçu ; le
-    membre le relit dans son état. Aucune autre ligne ne bouge. Retourne
-    True si la ligne a été réglée."""
+    membre le relit dans son état. Aucune autre ligne ne bouge.
+    v7.22.0 — LE VERSEMENT PARTIEL OU TOTAL (la précision de la maison) :
+    `montant` porte le versement reçu — vers la TRÉSORERIE DE L'ÉQUIPE,
+    il peut être partiel (le versement se note au registre doux
+    `cotis_versements_lignes`, la ligne garde son « ⏳ à régler » avec son
+    restant, et la ligne ne dit réglée qu'à son versement complet) ;
+    vers la paroisse ou le diocèse, le versement reste TOTAL — un montant
+    au-dessous du restant est refusé (la précision de la maison : pas de
+    versement partiel de membre à paroisse, de membre à diocèse, ni au-delà).
+    None ou 0 = le restant entier (le geste d'antan). La déclaration du
+    membre, si elle était posée, s'efface à la confirmation — le registre
+    ne porte que la vérité de la trésorerie. Retourne True si le
+    versement a été noté (réglé ou partiel), False si le geste n'a pas
+    pu être posé."""
     _mode = str(mode_paiement or "").strip().lower()
     if _mode not in ("especes", "wave", "orange_money", "mtn_momo", "autre"):
         logger.warning(f"cotis_div_regler : mode de paiement inconnu {_mode!r}")
@@ -5752,33 +6148,81 @@ def cotis_div_regler(ligne_id, mode_paiement, regle_par=None, destination=None):
         logger.warning(f"cotis_div_regler : destination inconnue {_dest!r}")
         return False
     _dest = (_dest or None)
+    try:
+        _geste = max(0, int(montant or 0))
+    except Exception:
+        _geste = 0
+    _cotis_div_partiel_table()
     with _verrou_db:
         try:
-            _ex = c.execute("SELECT regle_le FROM cotisations_diverses "
-                            "WHERE id=?", (int(ligne_id),)).fetchone()
+            _ex = c.execute("""SELECT regle_le, montant, montant_verse,
+                                      membre_id, annee_debut, type_cotisation,
+                                      precision, origine
+                               FROM cotisations_diverses
+                               WHERE id=?""", (int(ligne_id),)).fetchone()
             if not _ex or _ex[0]:
                 return False   # ligne inconnue, ou déjà réglée : rien à noter
-            # v7.16.5 — LE RÈGLEMENT EFFACE LA DÉCLARATION : la trésorerie a
-            # confirmé de son propre geste (mode et « Reçu par » à elle) —
-            # ce que le membre avait déclaré a servi, il s'efface : le
-            # registre ne porte que la vérité de la trésorerie.
-            c.execute("""UPDATE cotisations_diverses
-                         SET mode_paiement=?, regle_le=?, destination=?,
-                             declare_le=NULL, declare_mode=NULL,
-                             declare_dest=NULL
-                         WHERE id=? AND regle_le IS NULL""",
-                      (_mode, datetime.now().isoformat(timespec="seconds"),
-                       _dest, int(ligne_id)))
-            _apres = c.execute("SELECT regle_le FROM cotisations_diverses "
-                               "WHERE id=?", (int(ligne_id),)).fetchone()
+            _restant = max(0, int(_ex[1] or 0) - int(_ex[2] or 0))
+            # v7.22.0 — LA PRÉCISION DE LA MAISON : le versement partiel ne
+            # concerne que la trésorerie de l'équipe. Vers la paroisse ou
+            # le diocèse (ou sans « Reçu par »), le versement est TOTAL —
+            # un montant au-dessous du restant se refuse.
+            if _dest != "equipe":
+                if _geste and _geste < _restant:
+                    logger.warning(
+                        "cotis_div_regler : versement partiel refusé hors "
+                        f"équipe (dest={_dest!r}, {_geste} < {_restant})")
+                    return False
+                _geste = _restant
+            else:
+                if _geste <= 0 or _geste >= _restant:
+                    _geste = _restant   # None, 0, ou le tout : le restant entier
+            _maintenant = datetime.now().isoformat(timespec="seconds")
+            # v7.22.0 — LE REGISTRE DES VERSEMENTS : chaque geste se note à
+            # sa place (l'histoire de la caisse, versement par versement).
+            c.execute("""INSERT INTO cotis_versements_lignes
+                         (ligne_id, membre_id, annee_debut, type_cotisation,
+                          precision, montant, mode_paiement, destination,
+                          enregistre_par, origine, cree_le)
+                         VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+                      (int(ligne_id), _ex[3], int(_ex[4] or 0), _ex[5],
+                       _ex[6], _geste, _mode, _dest, regle_par, _ex[7],
+                       _maintenant))
+            _total_verse = int(_ex[2] or 0) + _geste
+            if _total_verse >= int(_ex[1] or 0):
+                # v7.22.0 — LE VERSEMENT COMPLET : la ligne passe réglée.
+                # v7.16.5 — LE RÈGLEMENT EFFACE LA DÉCLARATION : la
+                # trésorerie a confirmé de son propre geste (mode et
+                # « Reçu par » à elle) — ce que le membre avait déclaré a
+                # servi, il s'efface : le registre ne porte que la vérité
+                # de la trésorerie.
+                c.execute("""UPDATE cotisations_diverses
+                             SET mode_paiement=?, regle_le=?, destination=?,
+                                 montant_verse=?, declare_le=NULL,
+                                 declare_mode=NULL, declare_dest=NULL,
+                                 declare_montant=NULL
+                             WHERE id=? AND regle_le IS NULL""",
+                          (_mode, _maintenant, _dest, _total_verse,
+                           int(ligne_id)))
+            else:
+                # v7.22.0 — LE VERSEMENT PARTIEL : la ligne garde son
+                # « ⏳ à régler » avec son restant ; sa déclaration, si elle
+                # était posée, a servi — elle s'efface, le membre peut
+                # déclarer le nouveau restant quand il revient.
+                c.execute("""UPDATE cotisations_diverses
+                             SET montant_verse=?, declare_le=NULL,
+                                 declare_mode=NULL, declare_dest=NULL,
+                                 declare_montant=NULL
+                             WHERE id=? AND regle_le IS NULL""",
+                          (_total_verse, int(ligne_id)))
             commit_and_sync()
-            return bool(_apres and _apres[0])
+            return True
         except Exception as e:
             logger.warning(f"cotis_div_regler : {e!r}")
             return False
 
 
-def cotis_div_declare(ligne_id, mode_paiement, destination=None):
+def cotis_div_declare(ligne_id, mode_paiement, destination=None, montant=None):
     """v7.16.5 — LE « RÉGLER » DU MEMBRE (la Note de la maison) : en bout
     de chaque ligne due de « 💰 État de mes cotisations », le membre
     déclare son versement — le mode (espèces, Wave…) et là où il l'a
@@ -5801,7 +6245,16 @@ def cotis_div_declare(ligne_id, mode_paiement, destination=None):
     `autorisation2_etat` (« paroisse », armée à l'accord de l'équipe) ;
     la caisse du diocèse ne la voit qu'après les deux ✋. La chaîne vit
     dans cotis_autorisation_requise — le membre sans équipe garde la
-    seule porte paroissiale d'antan."""
+    seule porte paroissiale d'antan.
+    v7.22.0 — LE VERSEMENT PARTIEL OU TOTAL (la précision de la maison) :
+    `montant` porte ce que le membre a versé — vers la TRÉSORERIE DE SON
+    ÉQUIPE (ou sans « Reçu par », qui est sa maison), le versement peut
+    être partiel : le montant déclaré (colonne douce `declare_montant`)
+    voyage avec la déclaration et la trésorerie confirme le versement reçu.
+    Vers la PAROISSE ou le DIOCÈSE, le versement reste TOTAL : un montant
+    au-dessous du restant se refuse (pas de versement partiel de membre à
+    paroisse ni de membre à diocèse). None ou 0 = le restant entier (le
+    geste d'antan)."""
     _mode = str(mode_paiement or "").strip().lower()
     if _mode not in ("especes", "wave", "orange_money", "mtn_momo", "autre"):
         logger.warning(f"cotis_div_declare : mode de paiement inconnu {_mode!r}")
@@ -5811,21 +6264,43 @@ def cotis_div_declare(ligne_id, mode_paiement, destination=None):
         logger.warning(f"cotis_div_declare : destination inconnue {_dest!r}")
         return False
     _dest = (_dest or None)
+    try:
+        _geste = max(0, int(montant or 0))
+    except Exception:
+        _geste = 0
+    _cotis_div_partiel_table()
     with _verrou_db:
         try:
-            _ex = c.execute("SELECT membre_id, regle_le FROM cotisations_diverses "
-                            "WHERE id=?", (int(ligne_id),)).fetchone()
+            _ex = c.execute("""SELECT membre_id, regle_le, montant,
+                                      montant_verse
+                               FROM cotisations_diverses
+                               WHERE id=?""", (int(ligne_id),)).fetchone()
             if not _ex or _ex[1]:
                 return False   # ligne inconnue ou déjà réglée : rien à déclarer
+            _restant = max(0, int(_ex[2] or 0) - int(_ex[3] or 0))
+            # v7.22.0 — LA PRÉCISION DE LA MAISON : le versement partiel ne
+            # concerne que la trésorerie de l'équipe (ou la maison d'antan,
+            # sans « Reçu par »). Vers la paroisse ou le diocèse : TOTAL.
+            if _dest not in ("equipe", None):
+                if _geste and _geste < _restant:
+                    logger.warning(
+                        "cotis_div_declare : versement partiel refusé hors "
+                        f"équipe (dest={_dest!r}, {_geste} < {_restant})")
+                    return False
+                _geste = _restant
+            else:
+                if _geste <= 0 or _geste >= _restant:
+                    _geste = _restant   # None, 0, ou le tout : le restant entier
             _aut_etat, _aut2_etat = _membre_autorisations_initiales(_ex[0], _dest)
             c.execute("""UPDATE cotisations_diverses
                          SET declare_le=?, declare_mode=?, declare_dest=?,
+                             declare_montant=?,
                              autorisation_etat=?, autorisation_le=NULL,
                              autorisation_par=NULL, autorisation2_etat=?,
                              autorisation2_le=NULL, autorisation2_par=NULL
                          WHERE id=? AND regle_le IS NULL""",
                       (datetime.now().isoformat(timespec="seconds"), _mode,
-                       _dest, _aut_etat, _aut2_etat, int(ligne_id)))
+                       _dest, _geste, _aut_etat, _aut2_etat, int(ligne_id)))
             _apres = c.execute("SELECT declare_le FROM cotisations_diverses "
                                "WHERE id=?", (int(ligne_id),)).fetchone()
             commit_and_sync()
@@ -5843,7 +6318,8 @@ def cotis_div_declaration_annuler(ligne_id):
     a déjà été effacée par le règlement). v7.18.0 — l'autorisation voyage
     avec sa déclaration : les trois colonnes d'autorisation retournent à
     NULL avec elle. v7.19.0 — la chaîne entière s'efface avec elle (les
-    six colonnes des deux portes). Retourne True si une déclaration a
+    six colonnes des deux portes). v7.22.0 — le montant déclaré part avec
+    elle (declare_montant → NULL). Retourne True si une déclaration a
     été effacée."""
     with _verrou_db:
         try:
@@ -5853,7 +6329,8 @@ def cotis_div_declaration_annuler(ligne_id):
                 return False   # ligne inconnue, réglée, ou rien déclaré
             c.execute("""UPDATE cotisations_diverses
                          SET declare_le=NULL, declare_mode=NULL,
-                             declare_dest=NULL, autorisation_etat=NULL,
+                             declare_dest=NULL, declare_montant=NULL,
+                             autorisation_etat=NULL,
                              autorisation_le=NULL, autorisation_par=NULL,
                              autorisation2_etat=NULL, autorisation2_le=NULL,
                              autorisation2_par=NULL
@@ -6502,6 +6979,20 @@ def cotis_declaration_poser(membre_id, annee_debut, cible, montant,
             logger.warning("cotis_declaration_poser : aucun mois lisible")
             return False
         _mois_txt = json.dumps(_mois)
+    # v7.22.0 — LA PRÉCISION DE LA MAISON (le versant abonnement) : la
+    # déclaration d'un montant PARTIEL ne concerne que la trésorerie de
+    # l'équipe (ou la maison d'antan, sans « Reçu par »). Vers la
+    # paroisse ou le diocèse, l'abonnement se déclare TOTAL — un montant
+    # au-dessous du restant se refuse.
+    if _cib == "abonnement" and _dest not in (None, "equipe"):
+        _solde_g = cotis_solde_membre(int(membre_id), int(annee_debut))
+        _restant_g = int(_solde_g.get("restant") or 0)
+        if _montant < _restant_g:
+            logger.warning(
+                "cotis_declaration_poser : déclaration d'abonnement partielle "
+                f"refusée hors équipe (dest={_dest!r}, {_montant} < "
+                f"{_restant_g})")
+            return False
     _maintenant = datetime.now().isoformat(timespec="seconds")
     _cotis_declarations_table()
     with _verrou_db:
@@ -6966,7 +7457,10 @@ def cotis_div_declarations_maison(dest, paroisse_id=None, annee_debut=None):
     d'antan, état NULL, arrivées comme avant).
     v7.19.0 — LA CHAÎNE ENTIERE : celles qui attendent encore un ✋ sur
     n'importe quelle porte (`autorisation_etat` ou `autorisation2_etat`
-    = 'attente') ne parviennent pas ici."""
+    = 'attente') ne parviennent pas ici.
+    v7.22.0 — LE MONTANT DÉCLARÉ voyage avec la ligne (declare_montant,
+    14ᵉ champ — None d'antan ; les déclarations vers la paroisse ou le
+    diocèse sont totales, le champ répète le restant)."""
     _d = str(dest or "").strip().lower()
     if _d not in _COTIS_DEST_CODES:
         return []
@@ -6974,7 +7468,7 @@ def cotis_div_declarations_maison(dest, paroisse_id=None, annee_debut=None):
     _sql = f"""SELECT d.id, d.montant, d.type_cotisation, d.date_versement,
                       d.precision, d.declare_le, d.declare_mode,
                       d.declare_dest, m.nom, m.prenom, m.matloc,
-                      e.nom_equipe, p.nom
+                      e.nom_equipe, p.nom, d.declare_montant
                FROM cotisations_diverses d
                JOIN membres m ON d.membre_id=m.id
                LEFT JOIN equipes e ON m.equipe_id=e.id
@@ -6992,6 +7486,7 @@ def cotis_div_declarations_maison(dest, paroisse_id=None, annee_debut=None):
         _args.append(int(annee_debut))
     _sql += " ORDER BY d.declare_le DESC, d.date_versement DESC"
     try:
+        _cotis_div_partiel_table()
         return c.execute(_sql, _args).fetchall()
     except Exception as e:
         logger.warning(f"cotis_div_declarations_maison : {e!r}")
@@ -7076,7 +7571,7 @@ def cotis_div_lignes(membre_id, annee_debut, type_cotisation=None):
     (id, type_cotisation, montant, date_versement, mode_paiement,
     enregistre_par, origine, precision, regle_le, destination,
     type_expedition, echeance, declare_le, declare_mode, declare_dest,
-    autorisation_etat, autorisation2_etat)
+    autorisation_etat, autorisation2_etat, montant_verse, declare_montant)
     — v7.16.0 : la précision (le nom libre de la cotisation) voyage avec
     chaque ligne, None si absente. v7.16.1 : `regle_le` (None = ⏳ à
     régler) en 9ᵉ champ. v7.16.4 : `destination` (None = les lignes
@@ -7086,12 +7581,18 @@ def cotis_div_lignes(membre_id, annee_debut, type_cotisation=None):
     v7.18.0 : l'état de l'autorisation (« attente », « accordee » ou
     None) en 16ᵉ champ — le membre le relit dans son état.
     v7.19.0 : l'état de la SECONDE porte (la chaîne vers le diocèse) en
-    17ᵉ champ — None tant que l'équipe n'a pas accordé."""
+    17ᵉ champ — None tant que l'équipe n'a pas accordé.
+    v7.22.0 : le total VERSÉ de la ligne (colonne douce montant_verse,
+    18ᵉ champ — 0 d'antan) et le montant DÉCLARÉ du membre
+    (declare_montant, 19ᵉ champ, None si rien ne attend) — le versement
+    partiel de la maison."""
+    _cotis_div_partiel_table()
     _sql = """SELECT id, type_cotisation, montant, date_versement,
                      mode_paiement, enregistre_par, origine, precision,
                      regle_le, destination, type_expedition, echeance,
                      declare_le, declare_mode, declare_dest,
-                     autorisation_etat, autorisation2_etat
+                     autorisation_etat, autorisation2_etat,
+                     COALESCE(montant_verse, 0), declare_montant
               FROM cotisations_diverses
               WHERE membre_id=? AND annee_debut=?"""
     _args = [membre_id, annee_debut]
@@ -7114,9 +7615,11 @@ def cotis_div_etat(membre_id, annee_debut):
     `total`   — le total de l'année, tous types confondus (tout le
                 registre) ;
     `total_regle`   — la somme des lignes RÉGLÉES (v7.16.1) : le vrai
-                « déjà versé » ;
-    `total_a_regler` — la somme des lignes « ⏳ à régler » (relances en
-                attente, v7.16.1) ;
+                « déjà versé » — v7.22.0 : les versements confirmés des
+                lignes partiellement payées comptent aussi ;
+    `total_a_regler` — la somme des RESTANTS des lignes « ⏳ à régler »
+                (relances en attente, v7.16.1 ; v7.22.0 : une ligne
+                partiellement versée ne pèse que de son restant) ;
     `mois`    — la grille de la MENSUELLE : {mois calendaire 1-12 : total
                 VERSÉ (réglé) ce mois}. Les mois se lisent dans la date de
                 la ligne (le diocèse l'a dit ainsi : pas de mois porté par
@@ -7124,7 +7627,9 @@ def cotis_div_etat(membre_id, annee_debut):
                 l'année pastorale (1er sept. N → 31 août N+1) comptent.
                 v7.16.1 : seules les lignes RÉGLÉES soldent un mois — la
                 relance mensuelle expédiée mais pas encore versée ne
-                coche pas."""
+                coche pas. v7.22.0 : une ligne mensuelle avec un
+                versement partiel confirmé (montant_verse > 0) soldes
+                son mois aussi — un versement noté est un mois noté."""
     _etat = {"lignes": [], "totaux": {}, "total": 0, "mois": {},
              "total_regle": 0, "total_a_regler": 0}
     try:
@@ -7137,21 +7642,27 @@ def cotis_div_etat(membre_id, annee_debut):
         for _l in _lignes:
             _code = _l[1]
             _montant = int(_l[2] or 0)
+            _verse = int(_l[17] or 0) if len(_l) > 17 else 0
             _est_regle = bool(_l[8]) if len(_l) > 8 else False
+            # v7.22.0 — LE RESTANT parle : une ligne partiellement versée
+            # pèse de son restant dans l'« à régler », et ce qui est déjà
+            # confirmé rejoint le « réglé ».
             if _est_regle:
                 _etat["total_regle"] += _montant
             else:
-                _etat["total_a_regler"] += _montant
+                _etat["total_regle"] += min(_verse, _montant)
+                _etat["total_a_regler"] += max(0, _montant - _verse)
             if _code in _etat["totaux"]:
                 _etat["totaux"][_code] += _montant
             _etat["total"] += _montant
-            if _code == "mensuelle" and _l[3] and _est_regle:
+            if _code == "mensuelle" and _l[3] and (_est_regle or _verse > 0):
                 try:
                     _dv = date.fromisoformat(str(_l[3])[:10])
                     if _d_debut <= _dv <= _d_fin:
                         _mois = _dv.month
                         _etat["mois"][_mois] = (_etat["mois"].get(_mois, 0)
-                                                + _montant)
+                                                + (_montant if _est_regle
+                                                   else max(1, _verse)))
                 except Exception:
                     pass
         return _etat
@@ -7180,14 +7691,23 @@ def cotis_div_total_du(membre_id, annee_debut):
     {mensuelle, abonnement, autres, total, tarif_mensuel, mois_dus (labels
     des mois écoulés non versés), mois_ecoules, abonnement_paye,
     abonnement_nature, abonnement_attendu, abonnement_recu (dict ou
-    None), abonnement_echeance}
+    None), abonnement_echeance, abonnement_verse, abonnement_restant}
     v7.16.1 — LES AUTRES CATÉGORIES (spéciale, évènementielle,
     extraordinaire) entrent dans la dette : chaque ligne « ⏳ à régler »
     posée dans la fenêtre pastorale est une relance qui attend son
     versement (« il y a une contribution de 3 000 FCFA pour l'Épiphanie »)
     — réglée, elle quitte la dette. Les lignes mensuelles à régler ne sont
     PAS comptées ici (elles vivent déjà dans le calcul par mois écoulés —
-    jamais deux fois la même dette)."""
+    jamais deux fois la même dette).
+    v7.21.6 — L'ABONNEMENT PARTIEL RESTE DÛ DE SON RESTANT : la ligne
+    `abonnements` qui porte un versement partiel (montant <
+    montant_attendu) garde son membre en dette du restant — le solde se
+    lit par cotis_solde_membre (l'attendu gelé répond d'abord),
+    abonnement_paye ne dit VRAI qu'au versement complet, et
+    abonnement_verse / abonnement_restant portent la vérité du registre.
+    v7.22.0 — LES LIGNES PARTIELLEMENT VERSÉES ne pèsent plus que de leur
+    restant (le versement partiel de la maison) : une ligne avec un
+    montant_verse confirmé doit le restant seul."""
     _mois_lbls = {1: "Janv.", 2: "Févr.", 3: "Mars", 4: "Avr.", 5: "Mai",
                   6: "Juin", 7: "Juil.", 8: "Août", 9: "Sept.", 10: "Oct.",
                   11: "Nov.", 12: "Déc."}
@@ -7195,7 +7715,8 @@ def cotis_div_total_du(membre_id, annee_debut):
             "tarif_mensuel": 0,
             "mois_dus": [], "mois_ecoules": 0, "abonnement_paye": False,
             "abonnement_nature": "reabonnement", "abonnement_attendu": 0,
-            "abonnement_recu": None, "abonnement_echeance": ""}
+            "abonnement_recu": None, "abonnement_echeance": "",
+            "abonnement_verse": 0, "abonnement_restant": 0}
     try:
         _annee = int(annee_debut)
         # Les mois ÉCOULÉS de la fenêtre pastorale, jusqu'à aujourd'hui
@@ -7220,6 +7741,10 @@ def cotis_div_total_du(membre_id, annee_debut):
         # L'abonnement : réglé pour cette année → 0 ; sinon dû au montant
         # réglé pour CE membre (nature « NOUVEAU » → abonnement, sinon
         # réabonnement ; adulte/jeune selon l'équipe).
+        # v7.21.6 → v7.22.0 — LE SOLDE PARLE : la ligne `abonnements` qui
+        # existe porte son versement partiel — l'attendu gelé, ce qui est
+        # déjà versé, le restant — et abonnement_paye ne dit VRAI qu'au
+        # versement complet (cotis_solde_membre lit le tout).
         _nat = cotis_nature_membre(membre_id, _annee)
         try:
             _r = c.execute("""SELECT numero_recu, montant, type_abonnement,
@@ -7237,14 +7762,20 @@ def cotis_div_total_du(membre_id, annee_debut):
                     "cree_le": _r[8]}
         except Exception as e:
             logger.warning(f"cotis_div_total_du (reçu) : {e!r}")
-        if _res["abonnement_recu"]:
-            _res["abonnement_paye"] = True
-            _nat = _res["abonnement_recu"]["type"]
-            _res["abonnement_attendu"] = _res["abonnement_recu"]["montant"]
+        _solde_abo = cotis_solde_membre(membre_id, _annee, _nat)
+        if _solde_abo["a_ligne"]:
+            _res["abonnement_verse"] = _solde_abo["verse"]
+            _res["abonnement_restant"] = _solde_abo["restant"]
+            _res["abonnement_attendu"] = _solde_abo["attendu"]
+            _res["abonnement"] = _solde_abo["restant"]
+            _res["abonnement_paye"] = bool(_solde_abo["complet"])
+            if _res["abonnement_recu"]:
+                _nat = _res["abonnement_recu"]["type"] or _nat
         else:
             _res["abonnement_attendu"] = int(
                 cotis_montant_suggere(membre_id, _nat)[0])
             _res["abonnement"] = _res["abonnement_attendu"]
+            _res["abonnement_restant"] = _res["abonnement"]
         _res["abonnement_nature"] = _nat
         _res["abonnement_echeance"] = str(cotis_echeance_nature(_nat))
 
@@ -7254,8 +7785,13 @@ def cotis_div_total_du(membre_id, annee_debut):
         # v7.16.5 — les « à choix » éteintes (minuit après leur échéance
         # passé) ne doivent plus rien : elles quittent la dette comme elles
         # quittent l'état du membre — seul, sans un geste.
+        # v7.22.0 — LE VERSEMENT PARTIEL DE LA MAISON : une ligne
+        # partiellement versée (montant_verse confirmé par la trésorerie)
+        # ne pèse plus que de son RESTANT — la dette dit la vérité du
+        # registre, geste par geste.
         try:
-            _autres = c.execute(f"""SELECT COALESCE(SUM(montant), 0)
+            _autres = c.execute(f"""SELECT COALESCE(SUM(
+                                        MAX(montant - COALESCE(montant_verse, 0), 0)), 0)
                                    FROM cotisations_diverses
                                    WHERE membre_id=? AND annee_debut=?
                                          AND type_cotisation != 'mensuelle'

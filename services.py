@@ -120,18 +120,30 @@ def get_max_membres(equipe_id):
     majuscules n'y existerait jamais ; et « Sainte-Thérèse » ne contient pas
     la syllabe « ste » — on matche le mot « thérèse » (ou « therese » sans
     accent), tolérant à toutes les orthographes de « Ste Thérèse d'Avila ».
-    (NB : si une seconde paroisse « Thérèse » naît un jour dans le diocèse,
-    resserrer la règle — nom + commune, à la façon de NDA Koumassi.)"""
+    v7.27.2 — NFC AVANT DE CHERCHER : nom et commune passent d'abord par
+    unicodedata.normalize('NFC', …) — les accents ont deux visages (é collé,
+    ou e + accent décomposé) et une aiguille NFC ne rencontre jamais un foin
+    décomposé. La garde « avila »/« port-bouet » proposée à la main est
+    restée hors du code : dans la base réelle, le nom est « Sainte-Thérèse »
+    (commune « Petit Paris ») — ces aiguilles n'y existent pas, la règle
+    serait retombée à 12. Et si la garde se resserre un jour (seconde
+    paroisse « Thérèse »), parenthèses obligatoires : (A or B) and C — sans
+    elles, « and » mange le « or » (priorité Python)."""
     res = c.execute("""SELECT p.nom, p.commune FROM equipes e
                        JOIN paroisses p ON e.paroisse_id = p.id WHERE e.id=?""",
                     (equipe_id,)).fetchone()
     if res:
-        nom_paroisse = str(res[0] or '').lower()
-        commune = str(res[1] or '').lower()
+        # v7.27.2 — NFC d'abord : les accents ont deux visages (é collé ou
+        # e + accent en filigrane) ; sans cela, une aiguille peut ne jamais
+        # rencontrer le foin.
+        nom_paroisse = unicodedata.normalize('NFC', str(res[0] or '')).lower()
+        commune = unicodedata.normalize('NFC', str(res[1] or '')).lower()
         if "notre dame" in nom_paroisse and "assomption" in nom_paroisse and "koumassi" in commune:
             return 20
-        elif ("thérèse" in nom_paroisse or "therese" in nom_paroisse) and "avila" in nom_paroisse:
-            # v7.27.2 – Ste Thérèse d'Avila (Port Bouët) : double clé tolérante ET resserrée.
+        elif "thérèse" in nom_paroisse or "therese" in nom_paroisse:
+            # v7.27.2 — Sainte-Thérèse (dite « Ste Thérèse d'Avila »,
+            # Petit Paris), jumelle de NDA Koumassi : 20 places. Garde
+            # tolérante conservée — la base ne porte pas « avila ».
             return 20
     return 12
 

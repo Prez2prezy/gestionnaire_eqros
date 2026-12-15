@@ -14,7 +14,7 @@ streamlit>=1.67
 pandas>=2.0,<3
 # v7.18.3 — borné <3 : la lignée 2.x est celle éprouvée par l'application ;
 # pandas 3 (changements profonds de gestion des chaînes) sera jugé sur le
-# banc « formation » avant toute adoption.
+# banc « gestapp » (dite « formation » jusqu'à la v7.22.0) avant adoption.
 Pillow>=10.0
 requests>=2.31
 qrcode>=7.4
