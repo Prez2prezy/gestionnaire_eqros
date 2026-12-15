@@ -114,7 +114,14 @@ def generer_matricule_unique():
 def get_max_membres(equipe_id):
     """SOURCE UNIQUE (remplace les copies divergentes des vues).
     NB : la colonne equipes.max_membres (DEFAULT 10) ne correspond pas à la
-    règle métier (12) — ne pas la lire sans interface de réglage."""
+    règle métier (12) — ne pas la lire sans interface de réglage.
+    v7.27.1 — LES EXCEPTIONS PAROISSE S'ÉCRIVENT « elif » ET EN MINUSCULES :
+    nom et commune sont rabotés en minuscules juste au-dessus, donc « Ste » à
+    majuscules n'y existerait jamais ; et « Sainte-Thérèse » ne contient pas
+    la syllabe « ste » — on matche le mot « thérèse » (ou « therese » sans
+    accent), tolérant à toutes les orthographes de « Ste Thérèse d'Avila ».
+    (NB : si une seconde paroisse « Thérèse » naît un jour dans le diocèse,
+    resserrer la règle — nom + commune, à la façon de NDA Koumassi.)"""
     res = c.execute("""SELECT p.nom, p.commune FROM equipes e
                        JOIN paroisses p ON e.paroisse_id = p.id WHERE e.id=?""",
                     (equipe_id,)).fetchone()
@@ -122,6 +129,10 @@ def get_max_membres(equipe_id):
         nom_paroisse = str(res[0] or '').lower()
         commune = str(res[1] or '').lower()
         if "notre dame" in nom_paroisse and "assomption" in nom_paroisse and "koumassi" in commune:
+            return 20
+        elif "thérèse" in nom_paroisse or "therese" in nom_paroisse:
+            # v7.27.1 — Ste Thérèse d'Avila (Sainte-Thérèse, Petit Paris) :
+            # l'exception jumelle de NDA Koumassi, mêmes 20 places.
             return 20
     return 12
 

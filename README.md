@@ -2764,6 +2764,40 @@ l'abonnement déclarables. »
   base de production n'est jamais touchée.
 - `_VERSION_APPLI = "v7.16.6"`.
 
+### 97. v7.27.1 — L'exception « Ste Thérèse d'Avila » écrite à la règle de la maison
+
+MOT DU USER : « Je voulais m'essayer au codage et je me suis entremêlé les pinceaux. Je
+voulais faire une exception sur le maximum des membres des équipes de la paroisse "Ste
+Thérèse d'Avila" comme pour Notre Dame de l'Assomption. J'ai agi dans le main
+directement. » — et le cloud de buter : `SyntaxError: expected ':'` sur `services.py`.
+
+- **LE DIAGNOSTIC (deux écueils du codage à la main, aucun dans la maison)** — ① LE
+  « ELSE » QUI PORTE : l'exception s'écrivait `else "Ste" in nom_paroisse and … :` —
+  Python refuse : `else` ne porte JAMAIS de condition, c'est `elif` qui porte (un
+  `else` nu conclut sans condition). ② LA MAJUSCULE DANS LES MINUSCULES : `nom_paroisse`
+  est raboté en minuscules deux lignes plus haut, donc `"Ste"` n'y existe plus — et la
+  syllabe `ste` n'existe même pas dans « sainte-thérèse » : la condamnation à ne jamais
+  trouver. (Le banc a prouvé les deux : `services.py` de la maison compile sans un pli,
+  et « Thérèse d'Avila » n'existe dans aucun fichier livré.)
+- **LE GESTE (une branche, écrite `elif` et en minuscules)** — `get_max_membres` reste
+  la SOURCE UNIQUE et gagne l'exception jumelle de NDA Koumassi :
+  `elif "thérèse" in nom_paroisse or "therese" in nom_paroisse: return 20`. Tolérant aux
+  orthographes (« Sainte-Thérèse », « Ste Thérèse d'Avila », « Sainte Therese » sans
+  accent) comme la maison l'a décidé — et si une seconde paroisse « Thérèse » naît un
+  jour dans le diocèse, resserrer à la façon NDA (nom + commune). Les équipes des autres
+  paroisses restent à 12.
+- **LE BANC (fonctionnel, base de laboratoire)** — `scripts/test_v7271.py` : les sept
+  paroisses du monde réel éprouvées une à une (Saint-Joseph 12, ND de la Paix 12,
+  Sainte-Thérèse 20, « Ste Thérèse d'Avila » 20, « Sainte Therese » 20, NDA Koumassi 20,
+  équipe sans paroisse 12) ; le banc v7.27.0 actualisé et repassé. La base de
+  production n'est jamais touchée.
+- **LA LEÇON POUR LA MAIN (elle restera dans la pierre)** — trois gardes avant de
+  pousser dans le main : lire le code autour (les minuscules sont posées avant), éprouver
+  (`python3 scripts/test_v7271.py`), et remplacer un fichier ENTIER par la livraison de
+  la maison plutôt que fusionner à la main — les patches changent des fichiers au
+  complet, jamais des moitiés.
+- `_VERSION_APPLI = "v7.27.1"`.
+
 ### 96. v7.27.0 — La Galerie + rejoint le Service Communication, et l'Évangile se prépare en avance
 
 MOT DU USER : « Dans la Scène 3. de "Capsule M3 — Mes évènements, la Galerie + et les
