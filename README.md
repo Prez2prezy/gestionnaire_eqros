@@ -2776,24 +2776,43 @@ afficher "👥 Mes équipes" au niveau paroisse et dans "👤 Mes membres" au ni
   hors 1–20 ne comptent jamais), `reserve_numeros_equipe` (occupés / libres / hors champ —
   un numéro porté deux fois se voit, il ne se cache pas), `reserve_numeros_paroisse`
   (une ligne par équipe : chaque équipe porte SES vingt numéros, le point additionne les
-  réserves sans les mélanger).
+  réserves sans les mélanger), et l'ESPRIT DES CHAÎNES : `reserve_paroisse_usage` (l'usage
+  paroissial des vingt numéros, toutes équipes mêlées), `reserve_ordre_paroisse` (l'ordre
+  du puisage), `reserve_etiquette` / `reserve_choix_valeur` (l'étiquette du tiroir et la
+  valeur propre qu'elle pose).
 - **LA PAROISSE (« 👥 Mes équipes »)** — « 🔢 La réserve des N° méd. de la paroisse » :
   le tableau Équipe / Attribués / N° libres / ⚠️ Conflits / À rectifier + le total de la
-  paroisse entière. Posé en tête de page, la page qui précède « 📥 Export Excel » du menu.
+  paroisse entière, puis la ligne de l'ESPRIT DES CHAÎNES : « la paroisse prie le Rosaire
+  complet quand les vingt numéros portent chacun leur fidèle. Chaînes complètes : X —
+  libres paroissialement : … — premier choix pour un nouveau membre : N° … ». Posé en tête
+  de page, la page qui précède « 📥 Export Excel » du menu.
 - **L'ÉQUIPE (« 👤 Mes membres »)** — « 🔢 Réserve des N° méd. » : les vingt numéros en
-  deux colonnes — 🔒 le numéro et son fidèle, ✨ le libre — et le résumé « X attribué(s) —
-  Y libre(s) : … ». Posé AVANT « 📥 Export des données », même si la liste est vide (une
-  réserve neuve se voit aussi). Conflits et valeurs hors 1–20 se confessent en ⚠️.
-- **Y PUISER (les deux formulaires branchés au tiroir)** — l'ajout et la correction ne
-  saisissent plus le numéro à la main : le « N° méditation (dans la réserve) » n'offre que
-  les libres ; en correction, le numéro actuel reste posé même si un confrère le porte (le
-  conflit se corrige en connaissance) et une valeur hors 1–20 se garde telle quelle tant
-  qu'elle n'est pas rectifiée ; le « — » pose None (pas une chaîne vide).
+  deux colonnes — 🔒 le numéro et son fidèle, ✨ le libre — le résumé « X attribué(s) —
+  Y libre(s) : … », puis la ligne qui reprend le point de la paroisse (chaînes complètes,
+  libres paroissialement, premier choix). Posé AVANT « 📥 Export des données », même si la
+  liste est vide (une réserve neuve se voit aussi). Conflits et valeurs hors 1–20 se
+  confessent en ⚠️.
+- **Y PUISER (les deux formulaires branchés au tiroir paroissial)** — l'ajout et la
+  correction ne saisissent plus le numéro à la main : le « N° méditation (dans la
+  réserve) » suit L'ORDRE DU PUISAGE SUR LA PAROISSE — d'abord les numéros qu'aucune équipe
+  ne porte encore (de 01 à 20, l'étoile ★ marque le premier choix), puis les moins usités
+  (« N° 3 — porté 2 fois sur la paroisse »), à compte égal en repartant de 01 à 20. En
+  correction, le numéro actuel reste posé en tête même si un confrère le porte (le conflit
+  se corrige en connaissance) et une valeur hors 1–20 se garde telle quelle tant qu'elle
+  n'est pas rectifiée ; le « — » pose None (pas une chaîne vide). L'ESPRIT (exemple du
+  diocèse) : portés de 01 à 15 sur la paroisse → premier choix 16–20 ; les cinq prochains
+  nouveaux membres comblent la première chaîne des vingt mystères ; puis les suivants
+  prennent dans les moins usités, toujours en repartant de 01 à 20 — « sur la paroisse
+  qu'il y ait tel nombre de chaînes du Rosaire ».
 - **LE BANC (fonctionnel, base de laboratoire)** — `scripts/test_v7273.py` : la lecture
   propre par ses bordures, la réserve vraie (conflit, hors champ, l'inactif qui ne porte
-  plus), le point paroisse et ses totaux, l'ordre des encarts (la Réserve avant l'Export,
-  le point avant la liste), les deux formulaires branchés ; bancs v7.27.0/71/72 repassés
-  (versions actualisées). La base de production n'est jamais touchée.
+  plus), le point paroisse et ses totaux, LA CHAÎNE PAROISSIALE en chair (l'exemple du
+  diocèse : portés de 01 à 15 → premier choix 16, première chaîne comblée par les cinq
+  prochains, retour aux moins usités), l'ordre des encarts (la Réserve avant l'Export, le
+  point avant la liste), les deux formulaires branchés au tiroir paroissial. La maison
+  entière repassée au banc : v7.23.0 et v7.25.4/7260/7262/7263/7264 rajeunis (versions et
+  libellés — « les bancs vieillissent en vert »), v7.27.0/71/72 repassés. La base de
+  production n'est jamais touchée.
 - `_VERSION_APPLI = "v7.27.3"`.
 
 ### 98. v7.27.2 — L'autopsie de la règle du cloud, et les accents qui ont deux visages

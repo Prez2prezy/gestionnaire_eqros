@@ -2264,6 +2264,74 @@ def reserve_numeros_paroisse(paroisse_id):
     return _lignes
 
 
+def reserve_paroisse_usage(paroisse_id):
+    """L'usage PAROISSIAL des vingt numéros — toutes les équipes mêlées,
+    membres actifs (v7.27.3, l'esprit des chaînes : « sur la paroisse
+    qu'il y ait tel nombre de chaînes du Rosaire »). Les numéros qu'aucune
+    équipe ne porte encore sont LE PREMIER CHOIX ; puis viennent les moins
+    usités, toujours en repartant de 01 à 20 — ainsi la paroisse comble
+    d'abord sa première chaîne des vingt mystères, puis tisse les suivantes.
+    Retourne (usage, libres_par, chaines, prochain) :
+      • usage      : {numéro: nombre de porteurs actifs sur la paroisse} ;
+      • libres_par : les numéros sans porteur, de 01 à 20 ;
+      • chaines    : les chaînes complètes (le compte du numéro le moins
+        porté — zéro tant qu'un numéro attend son fidèle) ;
+      • prochain   : le N° méd. suggéré pour le prochain nouveau membre —
+        le premier libre, sinon le moins usité (à compte égal, le plus
+        petit)."""
+    _rows = c.execute("""SELECT m.numero_meditation FROM membres m
+                         JOIN equipes e ON e.id = m.equipe_id
+                         WHERE e.paroisse_id=? AND m.statut='actif'""",
+                      (paroisse_id,)).fetchall()
+    usage = {}
+    for (_nm,) in _rows:
+        _n = num_med_propre(_nm)
+        if _n is not None:
+            usage[_n] = usage.get(_n, 0) + 1
+    libres_par = [_n for _n in range(1, 21) if _n not in usage]
+    if libres_par:
+        prochain, chaines = libres_par[0], 0
+    elif usage:
+        chaines = min(usage.values())
+        prochain = min(_n for _n, _k in usage.items() if _k == chaines)
+    else:
+        chaines, prochain = 0, None
+    return usage, libres_par, chaines, prochain
+
+
+def reserve_ordre_paroisse(usage, libres_par):
+    """Les vingt numéros DANS L'ORDRE DU PUISAGE (v7.27.3) : d'abord les
+    libres de la paroisse (de 01 à 20), puis les portés du moins usité au
+    plus usité — à compte égal, on repart de 01 à 20. C'est l'ordre du
+    tiroir « N° méditation » : le premier choix d'abord, les moins usités
+    ensuite."""
+    _portes = sorted(usage.items(), key=lambda _kv: (_kv[1], _kv[0]))
+    return list(libres_par) + [_n for _n, _k in _portes]
+
+
+def reserve_etiquette(numero, usage):
+    """L'étiquette du tiroir (v7.27.3) : « N° 16 — libre sur la paroisse »
+    ou « N° 3 — porté 2 fois sur la paroisse » — le responsable voit le
+    compte avant de puiser."""
+    _k = usage.get(numero, 0)
+    return (f"N° {numero} — libre sur la paroisse" if _k == 0
+            else f"N° {numero} — porté {_k} fois sur la paroisse")
+
+
+def reserve_choix_valeur(choix):
+    """Le choix du tiroir → la valeur à poser en base (v7.27.3) :
+    « — (pas encore attribué) » ne pose rien (None) ; « N° 16 — … » pose
+    16 ; une valeur d'antan (« 05 », « 25 ») se garde telle quelle tant
+    qu'elle n'est pas corrigée. La même porte pour l'ajout et la
+    correction — la valeur posée est toujours propre."""
+    _s = str(choix or "").strip()
+    if _s.startswith("—"):
+        return None
+    if _s.startswith("N° "):
+        return _s[3:].split(" ")[0]
+    return _s
+
+
 def ajouter_intention_reserve(numero_med, texte, auteur_nom=None,
                               equipe_id=None, paroisse_id=None,
                               jour_naissance=None, qui=None, source=None):
