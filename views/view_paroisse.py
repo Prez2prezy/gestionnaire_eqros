@@ -12,6 +12,8 @@ from database import (c, commit_and_sync, verifier_reparer_intentions,
                       _assurer_dizaines_journal, _assurer_table_reserve,
                       reserve_compteur, reserve_lignes, publier_reserve_due,
                       OBJECTIF_RESERVE,
+                      # v7.27.3 — le point des N° méd. de la paroisse
+                      reserve_numeros_paroisse,
                       # v7.9.10 — LE SAS DES INTENTIONS (la zone du jour
                       # déménage du diocèse vers la paroisse)
                       intentions_du_jour_attente, intentions_du_jour_compte,
@@ -788,6 +790,33 @@ def show_paroisse():
             if st.button("OK"): del st.session_state['new_equipe_info']; st.rerun()
 
         st.markdown("---")
+        # v7.27.3 — LE POINT DES N° MÉD. DE LA PAROISSE (demande du diocèse) :
+        # où les numéros sont pris, où ils attendent — posé dans « 👥 Mes
+        # équipes », la page qui précède « 📥 Export Excel » du menu. Chaque
+        # équipe porte SES vingt numéros : le point additionne les réserves,
+        # il ne les mélange pas. Les responsables puisent ensuite, équipe
+        # par équipe, dans « 👤 Mes membres ».
+        _lignes_res = reserve_numeros_paroisse(pid)
+        st.markdown("### 🔢 La réserve des N° méd. de la paroisse")
+        st.caption("Chaque équipe porte la dizaine du jour sur vingt numéros : "
+                   "les attribués portent leur fidèle, les libres attendent "
+                   "leur porteur. Le responsable puise dans SA réserve, dans "
+                   "« 👤 Mes membres » → « 🔢 Réserve des N° méd. ».")
+        if not _lignes_res:
+            st.info("Aucune équipe encore — la réserve naîtra avec la première.")
+        else:
+            _df_res = pd.DataFrame(
+                [(_eq_nom, f"{_nb}/20",
+                  ", ".join(str(_n) for _n in _lib) if _lib else "— (20/20)",
+                  _conf, len(_hc))
+                 for (_eq_id, _eq_nom, _nb, _lib, _conf, _hc) in _lignes_res],
+                columns=["Équipe", "Attribués", "N° libres", "⚠️ Conflits",
+                         "À rectifier"])
+            st.dataframe(_df_res, width="stretch")
+            _t_att = sum(_l[2] for _l in _lignes_res)
+            _t_lib = sum(len(_l[3]) for _l in _lignes_res)
+            st.markdown(f"**La paroisse entière : {_t_att} numéro(s) attribué(s) "
+                        f"— {_t_lib} libre(s)**")
         for eq in c.execute("SELECT id, nom_equipe, responsable, bureau FROM equipes WHERE paroisse_id=? ORDER BY nom_equipe", (pid,)).fetchall():
             eq_id, eq_nom, eq_resp, eq_bur = eq
             nb_m = c.execute("SELECT COUNT(*) FROM membres WHERE equipe_id=? AND statut='actif'", (eq_id,)).fetchone()[0]

@@ -13,6 +13,8 @@ from database import (c, commit_and_sync, verifier_reparer_intentions, jours_dep
                       _assurer_table_reserve, reserve_compteur, reserve_lignes,
                       retirer_intention_reserve, publier_reserve_due,
                       OBJECTIF_RESERVE,
+                      # v7.27.3 — la réserve des N° méd. (le tiroir où puiser)
+                      reserve_numeros_equipe,
                       mission_creer, missions_equipe,
                       mission_rapport_enregistrer, mission_supprimer,
                       mission_prochaine_seance, derniere_chaine_seance,
@@ -1417,11 +1419,23 @@ def show_equipe():
             if st.session_state.get('open_form_eq') == "ajout":
                 with st.container():
                     st.markdown("---\n#### ➕ Nouveau membre")
+                    # v7.27.3 — LA RÉSERVE D'AVANT LA FORME : le tiroir des
+                    # numéros libres se calcule une fois, hors du form — le
+                    # responsable puise dans les libres, le « — » attend.
+                    _occ_aj, _lib_aj, _hc_aj = reserve_numeros_equipe(eid)
+                    _choix_aj = ["— (pas encore attribué)"] + [str(_n) for _n in _lib_aj]
                     with st.form("form_ajout_eq"):
                         c1, c2 = st.columns(2)
                         with c1: nom, prenom = st.text_input("Nom"), st.text_input("Prénom")
                         naissance = st.date_input("Date de naissance", min_value=date(1950,1,1), max_value=date.today())
-                        with c2: whatsapp, numero_meditation = st.text_input("WhatsApp"), st.text_input("N° méditation", max_chars=2)
+                        with c2:
+                            whatsapp = st.text_input("WhatsApp")
+                            numero_meditation = st.selectbox(
+                                "N° méditation (dans la réserve)", _choix_aj,
+                                help="Les numéros libres de l'équipe, tirés de la "
+                                     "réserve (1–20) — voir « 🔢 Réserve des N° méd. » "
+                                     "en bas de page. Le N° méd. porte la dizaine du jour "
+                                     "qui revient à la prière du membre.")
                         photo = st.file_uploader("Photo", type=['jpg','png','jpeg','webp'])
                         # COHABITATION : lien imgbb prioritaire, sinon fichier
                         photo_lien = st.text_input("…ou lien de photo (https://... — ex. imgbb : i.ibb.co/…)")
@@ -1453,7 +1467,10 @@ def show_equipe():
                                     st.error("Le lien de photo doit commencer par https://")
                                 else:
                                     matloc = generer_matricule_unique()
-                                    c.execute("""INSERT INTO membres (matloc, nom, prenom, date_naissance, whatsapp, date_adhesion, paroisse_id, equipe_id, statut, numero_meditation, matricule, mention_nouveau, mention_annee) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""", (matloc, nom, prenom, naissance.isoformat(), whatsapp, date_adhesion.isoformat(), pid, eid, 'actif', numero_meditation, matricule_nat, ('Nouveau' if statut_mention == "Nouveau" else None), (get_periode_pastorale()[0] if statut_mention == "Nouveau" else None)))
+                                    # v7.27.3 — le « — » de la réserve ne pose pas
+                                    # encore de numéro (None, pas une chaîne).
+                                    _num_med_val = None if numero_meditation.startswith("—") else numero_meditation
+                                    c.execute("""INSERT INTO membres (matloc, nom, prenom, date_naissance, whatsapp, date_adhesion, paroisse_id, equipe_id, statut, numero_meditation, matricule, mention_nouveau, mention_annee) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""", (matloc, nom, prenom, naissance.isoformat(), whatsapp, date_adhesion.isoformat(), pid, eid, 'actif', _num_med_val, matricule_nat, ('Nouveau' if statut_mention == "Nouveau" else None), (get_periode_pastorale()[0] if statut_mention == "Nouveau" else None)))
                                     mid = c.lastrowid
                                     # COHABITATION : lien imgbb prioritaire, sinon upload Cloudinary/local
                                     photo_finale = photo_lien.strip() if photo_lien.strip() else (sauvegarder_photo(photo, matloc) if photo else None)
@@ -1487,6 +1504,17 @@ def show_equipe():
                     # v7.14.2 — et la mention « Nouveau » avec elle.
                     m_data = c.execute("SELECT nom, prenom, date_naissance, whatsapp, photo_path, numero_meditation, date_adhesion, matricule, mention_nouveau, mention_annee FROM membres WHERE id=?", (id_m,)).fetchone()
                     if m_data:
+                        # v7.27.3 — LA RÉSERVE DANS LA CORRECTION : le numéro
+                        # actuel du membre reste posé (même si un confrère le
+                        # porte — le conflit se voit dans la réserve et se
+                        # corrige ici, en connaissance) ; les autres choix sont
+                        # les numéros libres. Une valeur hors 1–20 se garde
+                        # telle quelle tant qu'elle n'est pas corrigée.
+                        _occ_mod, _lib_mod, _hc_mod = reserve_numeros_equipe(eid)
+                        _brut_med = str(m_data[5] or "").strip()
+                        _choix_mod = ([_brut_med] if _brut_med
+                                      else ["— (pas encore attribué)"])
+                        _choix_mod += [str(_n) for _n in _lib_mod]
                         with st.form(f"form_mod_eq_{id_m}"):
                             st.text_input("MatLoc", value=matloc, disabled=True)
                             new_nom, new_prenom = st.text_input("Nom", value=m_data[0]), st.text_input("Prénom", value=m_data[1])
@@ -1495,7 +1523,11 @@ def show_equipe():
                             dn_initiale = safe_date(m_data[2]) if m_data[2] else date.today()
                             da_initiale = safe_date(m_data[6]) if m_data[6] else date.today()
                             
-                            new_whatsapp, new_num_med = st.text_input("WhatsApp", value=m_data[3]), st.text_input("N° méditation", value=m_data[5] or "", max_chars=2)
+                            new_whatsapp = st.text_input("WhatsApp", value=m_data[3])
+                            _num_med_sel = st.selectbox(
+                                "N° méditation (dans la réserve)", _choix_mod,
+                                help="Le numéro actuel reste posé ; les autres choix "
+                                     "sont les numéros libres de la réserve (1–20).")
                             
                             # 3. ON AJOUTE LES CASES DATES COMME DANS LE FORMULAIRE D'AJOUT
                             col_date, col_mle = st.columns(2)
@@ -1537,8 +1569,11 @@ def show_equipe():
                                         _lien_ok = False
                                     # 4. ON MET À JOUR LA BASE DE DONNÉES AVEC LES DATES
                                     # v7.14.2 — et la mention « Nouveau » (une année).
+                                    # v7.27.3 — le « — » de la réserve ne pose pas
+                                    # encore de numéro ; le choix vaut sa valeur propre.
+                                    _num_med_sauv = None if _num_med_sel.startswith("—") else _num_med_sel
                                     c.execute("UPDATE membres SET nom=?, prenom=?, date_naissance=?, whatsapp=?, numero_meditation=?, date_adhesion=?, matricule=?, mention_nouveau=?, mention_annee=? WHERE id=?", 
-                                              (new_nom, new_prenom, new_date_naissance.isoformat(), new_whatsapp, new_num_med, new_date_adhesion.isoformat(), new_matricule, ('Nouveau' if statut_mention == "Nouveau" else None), (_annee_mnt if statut_mention == "Nouveau" else None), id_m))
+                                              (new_nom, new_prenom, new_date_naissance.isoformat(), new_whatsapp, _num_med_sauv, new_date_adhesion.isoformat(), new_matricule, ('Nouveau' if statut_mention == "Nouveau" else None), (_annee_mnt if statut_mention == "Nouveau" else None), id_m))
                                     # COHABITATION : lien imgbb prioritaire, sinon fichier
                                     photo_finale = None
                                     if new_photo_lien.strip() and _lien_ok:
@@ -1603,6 +1638,39 @@ def show_equipe():
                         del st.session_state['delete_membre_id']; st.success("Membre supprimé"); st.rerun()
                 with col2:
                     if st.button("❌ Annuler"): del st.session_state['delete_membre_id']; st.rerun()
+        
+        # v7.27.3 — LA RÉSERVE DES N° MÉD. (demande du diocèse) : le point
+        # des numéros attribués, la liste des libres — le tiroir d'où l'on
+        # puise avant d'ajouter ou de corriger un membre. Posé AVANT
+        # « 📥 Export des données », et même si la liste est vide : une
+        # réserve neuve se voit aussi.
+        _occ, _lib, _hc = reserve_numeros_equipe(eid)
+        st.markdown("---\n### 🔢 Réserve des N° méd.")
+        st.caption("La dizaine du jour se partage en vingt numéros : le N° méd. "
+                   "dit quelle dizaine revient à la prière du membre. Les numéros "
+                   "✨ sont libres — tu y puises à l'ajout comme à la correction ; "
+                   "les 🔒 portent déjà leur fidèle.")
+        _cases_res = []
+        for _n in range(1, 21):
+            if _n in _occ:
+                _qui = _occ[_n][0] if len(_occ[_n]) == 1 else "⚠️ " + " & ".join(_occ[_n])
+                _cases_res.append(f"🔒 **{_n}** — {_qui}")
+            else:
+                _cases_res.append(f"✨ **{_n}**")
+        _colA, _colB = st.columns(2)
+        with _colA:
+            st.markdown("  \n".join(_cases_res[:10]))
+        with _colB:
+            st.markdown("  \n".join(_cases_res[10:]))
+        st.markdown(f"**{len(_occ)} numéro(s) attribué(s) — {len(_lib)} libre(s)**"
+                    + (f" : {', '.join(str(_n) for _n in _lib)}" if _lib else ""))
+        if any(len(_p) > 1 for _p in _occ.values()):
+            st.warning("⚠️ Un numéro porte plusieurs membres actifs — corrige "
+                       "dans la fiche du membre ; la réserve tiendra le compte.")
+        if _hc:
+            st.warning("⚠️ Valeurs hors réserve (1–20) : "
+                       + ", ".join(f"{_nomc} (valeur « {_v} »)" for (_nomc, _v) in _hc)
+                       + " — à rectifier dans la fiche du membre.")
         
         if membres:
             st.markdown("---\n### 📥 Export des données")
