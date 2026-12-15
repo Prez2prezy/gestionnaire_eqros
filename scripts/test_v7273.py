@@ -10,9 +10,12 @@
 # Banc : la lecture propre du numéro TEXT (« 5 », « 05 », « 7.0 », du
 # bruit), la réserve VRAIE sur laboratoire sqlite (le conflit qui se
 # voit, le hors champ qui se confesse, l'inactif qui ne porte plus), le
-# point paroisse qui additionne sans mélanger, l'ordre des encarts (la
-# Réserve avant l'Export, le point avant la liste des équipes) et les
-# deux formulaires branchés au tiroir.
+# point paroisse qui additionne sans mélanger, LA CHAÎNE PAROISSIALE
+# (l'exemple du diocèse : portés de 01 à 15, premier choix 16-20, les
+# cinq prochains nouveaux comblent la première chaîne, puis les moins
+# usités en repartant de 01 à 20), l'ordre des encarts (la Réserve avant
+# l'Export, le point avant la liste des équipes) et les deux formulaires
+# branchés au tiroir paroissial.
 # Lance : python3 scripts/test_v7273.py (depuis le dossier app)
 # ====================================================================
 import os
@@ -103,7 +106,9 @@ def lire(chemin):
 # ── IMPORT (la base de laboratoire naît ici, par database) ──────────
 import database  # noqa: E402
 from database import (c, commit_and_sync, num_med_propre,  # noqa: E402
-                      reserve_numeros_equipe, reserve_numeros_paroisse)
+                      reserve_numeros_equipe, reserve_numeros_paroisse,
+                      reserve_paroisse_usage, reserve_ordre_paroisse,
+                      reserve_etiquette, reserve_choix_valeur)
 import services  # noqa: E402
 
 _db = lire("database.py")
@@ -133,12 +138,23 @@ ok('st.text_input("N° méditation"' not in _vue_eq,
 ok(_vue_eq.count('N° méditation (dans la réserve)') == 2,
    "le tiroir se voit DEUX FOIS : à l'ajout et à la correction")
 ok('_choix_aj = ["— (pas encore attribué)"]' in _vue_eq,
-   "l'ajout n'offre que les libres + le « — » qui attend")
-ok('_num_med_val = None if numero_meditation.startswith("—")' in _vue_eq,
-   "l'ajout écrit None (pas une chaîne) quand le « — » attend")
-ok('_num_med_sauv = None if _num_med_sel.startswith("—")' in _vue_eq,
+   "l'ajout ouvre sur le « — » qui attend, puis l'ordre du puisage")
+ok('reserve_ordre_paroisse' in _vue_eq and 'reserve_etiquette' in _vue_eq,
+   "l'ajout puise dans l'ORDRE DE LA PAROISSE : libres d'abord, puis "
+   "les moins usités — étiquettes « libre sur la paroisse / porté n fois »")
+ok('"  ★ premier choix"' in _vue_eq,
+   "le premier choix se voit d'un coup d'œil (l'étoile du tiroir)")
+ok('_num_med_val = reserve_choix_valeur(numero_meditation)' in _vue_eq,
+   "l'ajout écrit None (pas une chaîne) quand le « — » attend — la "
+   "valeur passe par la même porte propre")
+ok('_num_med_sauv = reserve_choix_valeur(_num_med_sel)' in _vue_eq,
    "la correction écrit None de même ; le numéro actuel reste posé "
    "(_choix_mod l'offre en tête)")
+ok('reserve_paroisse_usage' in _vue_eq and "Chaîne de la paroisse" in _vue_eq,
+   "l'encart équipe reprend le point de la paroisse (chaînes complètes, "
+   "libres paroissialement, premier choix)")
+ok('reserve_paroisse_usage' in _vue_par and "Chaînes complètes" in _vue_par,
+   "l'encart paroisse raconte l'esprit des chaînes du Rosaire")
 _i_p = _vue_par.find("La réserve des N° méd. de la paroisse")
 _i_liste = _vue_par.find('for eq in c.execute("SELECT id, nom_equipe')
 ok(_i_p != -1 and _i_liste != -1 and _i_p < _i_liste,
@@ -229,6 +245,65 @@ ok(_l_deux[2] == 0 and len(_l_deux[3]) == 20,
 ok(sum(_l[2] for _l in _lignes) == 2 and sum(len(_l[3]) for _l in _lignes) == 38,
    "le total paroisse additionne les réserves sans les mélanger : "
    "2 attribués — 38 libres")
+
+print("\n=== 3 bis. LA CHAÎNE PAROISSIALE — l'exemple du diocèse, en chair ===")
+# L'exemple du diocèse : une paroisse, des équipes, des N° méd. portés
+# de 01 à 15 — « le premier choix sera compris entre 16 et 20 », les
+# cinq prochains nouveaux membres comblent la première chaîne des vingt
+# mystères, puis les futurs nouveaux prennent dans les moins usités,
+# « toujours en repartant de 01 à 20 ». L'esprit : que sur la paroisse
+# il y ait tel nombre de chaînes du Rosaire.
+c.execute("INSERT INTO paroisses (id, nom, commune) VALUES (?,?,?)",
+          (2, "Saint-Pierre-étalon du banc", "Bassam Pêche"))
+for _eid, _enom in [(3, "Équipe chaîne A"), (4, "Équipe chaîne B"),
+                    (5, "Équipe chaîne C"), (6, "Équipe chaîne D"),
+                    (7, "Équipe chaîne E")]:
+    c.execute("""INSERT INTO equipes (id, nom_equipe, responsable, bureau,
+                                     paroisse_id) VALUES (?,?,?,?,?)""",
+              (_eid, _enom, "Resp. chaîne", None, 2))
+for _j, _num in enumerate(range(1, 16)):
+    _poser(f"GBA-CH{_j:02d}", f"FIDELE {_num:02d}", str(_num),
+           equipe=3 + (_j // 3))          # 1-3 → A, 4-6 → B, … 13-15 → E
+commit_and_sync()
+
+_usage, _libres, _ch, _prox = reserve_paroisse_usage(2)
+ok(_usage == {n: 1 for n in range(1, 16)},
+   "les quinze numéros portés une fois chacun — usage paroissial propre")
+ok(_libres == [16, 17, 18, 19, 20],
+   "les libres paroissiaux sont 16 à 20 (portés de 01 à 15)")
+ok(_prox == 16,
+   "premier choix pour tout nouveau membre : N° 16 — « compris entre 16 "
+   "et 20 »")
+ok(_ch == 0, "aucune chaîne complète tant qu'un numéro attend son fidèle")
+
+for _k, _num in enumerate([16, 17, 18, 19, 20]):
+    _poser(f"GBA-CHN{_k}", f"NOUVEAU {chr(97 + _k)}", str(_num), equipe=3 + _k)
+commit_and_sync()
+_usage2, _libres2, _ch2, _prox2 = reserve_paroisse_usage(2)
+ok(_ch2 == 1,
+   "les cinq prochains nouveaux membres : la première chaîne des vingt "
+   "mystères est comblée")
+ok(_prox2 == 1,
+   "puis viennent les moins usités — « toujours en repartant de 01 à 20 »")
+_poser("GBA-CHN5", "NOUVEAU f", "1", equipe=4)
+commit_and_sync()
+_usage3, _libres3, _ch3, _prox3 = reserve_paroisse_usage(2)
+ok(_ch3 == 1 and _prox3 == 2,
+   "à compte égal on repart de 01 à 20 : après le 01 repris, le suivant "
+   "prend 02")
+
+_ordre = reserve_ordre_paroisse(_usage, _libres)
+ok(_ordre == [16, 17, 18, 19, 20] + list(range(1, 16)),
+   "l'ordre du puisage : les libres de 01 à 20 d'abord, puis les portés "
+   "du moins usité au plus usité")
+ok(reserve_etiquette(16, _usage) == "N° 16 — libre sur la paroisse"
+   and reserve_etiquette(3, _usage) == "N° 3 — porté 1 fois sur la paroisse",
+   "l'étiquette du tiroir dit libre ou porté, avec son compte")
+ok(reserve_choix_valeur("— (pas encore attribué)") is None
+   and reserve_choix_valeur("N° 16 — libre sur la paroisse  ★ premier choix") == "16"
+   and reserve_choix_valeur("05") == "05" and reserve_choix_valeur("25") == "25",
+   "la porte propre : « — » ne pose rien, l'étiquette pose son N°, "
+   "les valeurs d'antan se gardent")
 
 print("\n=== 4. LES RÉGRESSIONS TIENNENT ENCORE ===")
 ok(services.get_max_membres(1) == 12,

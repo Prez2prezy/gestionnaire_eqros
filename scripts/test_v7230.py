@@ -94,9 +94,10 @@ ok(_vue.index("LE REGISTRE DIT À QUI IL APPARTIENT (l'observation 01")
    "l'identité campe AVANT la zone des dus")
 
 print("\n=== 3. LE « TOUT RÉGLER » STRICTEMENT PERSONNEL (observation 02) ===")
-ok("SEULEMENT tes propres lignes" in _vue,
-   "l'aide du bouton dit la règle : seulement tes propres lignes")
-ok("geste ne touche jamais le dû d'un autre membre" in _vue,
+ok("tes propres dettes" in _vue,
+   "l'aide du bouton dit la règle : seulement tes propres dettes")
+ok("ton geste ne touche jamais le " in _vue
+   and "dû d'un autre membre" in _vue,
    "l'aide du bouton dit : jamais le dû d'un autre")
 ok("_dues_expeditions_membre(cotis_div_lignes(_mid, _annee))" in _vue,
    "le panneau ne cible que les lignes du membre connecté")
