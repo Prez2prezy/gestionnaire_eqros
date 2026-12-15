@@ -118,10 +118,11 @@ ok('"Ste" in nom_paroisse' not in _services,
    "aucune majuscule cherchée dans un nom raboté en minuscules (le piège №2)")
 ok('ou « therese » sans' in _services,
    "la règle dit sa tolérance : accentrée et non accentrée")
-ok('_VERSION_APPLI = "v7.27.1"' in _vue, "la constante de version est v7.27.1")
+ok('_VERSION_APPLI = "v7.27.3"' in _vue,
+   "la constante de version est v7.27.3 (les bancs vieillissent en vert)")
 ok("### 97. v7.27.1" in _readme, "le README raconte la leçon (section 97)")
-ok('_VERSION_APPLI = "v7.27.1"' in lire("scripts/test_v7270.py"),
-   "le banc v7.27.0 accepte la maison v7.27.1 (les bancs vieillissent en vert)")
+ok('_VERSION_APPLI = "v7.27.3"' in lire("scripts/test_v7270.py"),
+   "le banc v7.27.0 accepte la maison v7.27.3 (les bancs vieillissent en vert)")
 
 print("\n=== 2. ÉPREUVE VRAIE — get_max_membres SUR LA BASE DE LABORATOIRE ===")
 # les paroisses du banc : toutes les orthographes du monde, comme chez le user
