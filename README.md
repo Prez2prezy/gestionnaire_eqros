@@ -2764,6 +2764,35 @@ l'abonnement déclarables. »
   base de production n'est jamais touchée.
 - `_VERSION_APPLI = "v7.16.6"`.
 
+### 100. v7.27.4 — La page du remerciement paisible : le bouton « Retour à la couverture » retiré
+
+MOT DU USER : « Retirer le bouton "Retour à la couverture" sur les pages de remerciements à
+la fin du livret » — deux captures à l'appui : la page 45 sur 45 du livret en ligne et la
+page de remerciement du pocket hors ligne.
+
+- **LE GESTE (le même couteau dans les deux livres)** — dans `static/livret_dizaine.html`
+  comme dans le modèle du pocket (`scripts/gen_livret_hors_ligne.py`), la branche « merci »
+  de `pageHtml` se termine désormais sur la carte fermée : le bloc du bouton « 📖 Retour à
+  la couverture » est retiré. La gratitude clôt le livre — plus d'appel à remonter sur la
+  page du merci ; le lecteur referme le livre comme on dépose le chapelet après la prière.
+  `retourAccueil()` reste en place : la couverture l'appelle toujours (« ✖ Quitter le
+  livre »), et la carte du merci garde sa fermeture (`h += '</div>'`).
+- **CE QUI RESTE SUR LA PAGE (rien d'autre ne bouge)** — la tête « 📿 LA CHAÎNE COMPTE SUR
+  TOI », le merci à la Sainte Mère de Dieu, le pointage du jour quand il n'est pas encore
+  noté (« ✅ J'ai prié ma dizaine aujourd'hui »), la mémoire du téléphone et le pont
+  « 🔗 Remettre mes journées dans la chaîne » quand la mémoire porte des journées. La
+  pagination garde sa règle : « Page ▶ » se tait sur la dernière page, le geste du
+  téléphone et la flèche du clavier ne connaissent que le chemin suivant.
+- **LE BANC (fonctionnel)** — `scripts/test_v7274.py` : le bouton absent des DEUX livres
+  (zéro occurrence de « Retour à la couverture » dans chaque fichier), la gravure v7.27.4
+  posée dans les deux branches du merci, le pointage du jour et le pont intacts,
+  `retourAccueil` encore en place pour la couverture, la version tamponnée v7.27.4 dans la
+  vue espace membre, la section 100 au journal. La base de production n'est jamais touchée.
+- **LA NOTE POUR LA POCHE** — le livret déjà couché dans un téléphone garde son ancienne
+  page de remerciement jusqu'à la prochaine sauvegarde du livret hors ligne : il suffit de
+  le réenregistrer depuis l'application pour que la page paisible le remplace.
+- `_VERSION_APPLI = "v7.27.4"`.
+
 ### 99. v7.27.3 — La réserve des N° méd. : le point de la paroisse, le tiroir de l'équipe
 
 DEMANDE DU DIOCÈSE : « Réserve N° méd — faire le point des N° méd. attribués aux membres
