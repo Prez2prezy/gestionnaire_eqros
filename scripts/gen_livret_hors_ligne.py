@@ -755,9 +755,10 @@ function pageHtml(p) {
         + ' Hors ligne, tes journées attendent ici — la chaîne ne compte jamais deux'
         + ' fois la même journée.</div>';
     }
-    h += '<div style="text-align:center; margin-top:14px;">'
-      + '<button class="btn btn-doux" onclick="retourAccueil()">📖 Retour à la couverture</button></div>'
-      + '</div>';
+    /* v7.27.4 — MOT DU USER : la page du remerciement perd son bouton de
+       retour à la couverture. La gratitude clôt le livre : la page se
+       tait, paisible, et le lecteur referme le livre, la prière finie. */
+    h += '</div>';
     return h;
   }
   const m = p.m;
