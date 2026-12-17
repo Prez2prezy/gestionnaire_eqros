@@ -320,7 +320,7 @@ from mysteres import get_mysteres_du_jour, COULEURS_TYPES, MYSTERES, get_mystere
 # le pied de page lisent la MÊME constante, mise à jour à chaque version.
 # v7.26.4 — la carte « 🔔 Me rappeler ma dizaine » vit au grand jour :
 # preuve immédiate au oui, état vivant des rondes, vérité sur Telegram.
-_VERSION_APPLI = "v7.27.4"
+_VERSION_APPLI = "v7.27.5"
 
 # v7.9.9 — la page Facebook du Mouvement / du diocèse : renseignée, l'icône
 # apparaît dans la barre de copyright du pied de page (même disposition que
@@ -4189,6 +4189,13 @@ def _render_dizaine_du_jour(numero_meditation=None, est_membre=False, matloc=Non
             # page autonome qui prie sans la base lointaine — dans le même
             # onglet, entre l'entête et le pied de page.
             st.session_state["diz_livret"] = True
+            # v7.27.5 — LE NONCE DE L'OUVERTURE : chaque clic « Égrener »
+            # avance un compteur posé en session — le _scroll_top de la
+            # page du livret porte CE nonce, son script est donc TOUJOURS
+            # neuf au moment où la page se redessine (sans lui, un script
+            # identique était réutilisé et la page restait au pied). 
+            st.session_state["diz_livret_nonce"] = int(
+                st.session_state.get("diz_livret_nonce", 0)) + 1
             st.session_state.pop("flt_ouvert", None)  # v7.8 : un seul livre ouvert à la fois
             st.rerun()
         # v7.9.4 — AU RETOUR DE LA MÉDITATION : « J'ai honoré mon engagement
@@ -4254,6 +4261,16 @@ def _render_dizaine_du_jour(numero_meditation=None, est_membre=False, matloc=Non
         if _html:
             if not _livret_iframe(_html):
                 _comp_html(_html, height=1200)
+            # v7.27.5 — L'OUVERTURE À L'ENTÊTE (le mot du user : « elle
+            # s'ouvre au pied de page. Je souhaite que cette page s'ouvre
+            # à l'entête ») : après le clic « 📿 Égrener la dizaine », la
+            # page se redessinait avec le scroll resté là où le bouton
+            # vivait — le fidèle arrivait au PIED DE PAGE. Le _scroll_top
+            # (le mécanisme de la maison, v7.8.2-e, son second passage à
+            # 400 ms passe au-dessus de la restauration interne) remonte
+            # la page au som ; son nonce — posé au clic — garantit que le
+            # script est neuf à chaque ouverture du livre.
+            _scroll_top("livret" + str(st.session_state.get("diz_livret_nonce", 0)))
             # v7.25.0 — LA PAGE DU LIVRET (la suggestion 02 renouvelée) :
             # l'entête du site, le livret, le pied de page — ni badge,
             # ni « 📿 Égrener la dizaine » (le livret ouvre directement ses
