@@ -14,6 +14,7 @@
 # ====================================================================
 import io
 import os
+import re
 import sys
 
 APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -70,8 +71,9 @@ ok("Dans la mémoire de ce téléphone" in livre
 print("── La couverture garde sa sortie ──")
 ok("function retourAccueil()" in livre and "function retourAccueil()" in gen,
    "retourAccueil() encore en place")
-ok("Quitter le livre" in livre and "Quitter le livre" in gen,
-   "« ✖ Quitter le livre » toujours sur la couverture")
+ok("retourAccueil()\">✖ Quitter</button>" in livre
+   and "retourAccueil()\">✖ Quitter</button>" in gen,
+   "« ✖ Quitter » vit toujours dans le pocket (dans la barre du bas depuis v7.27.5)")
 
 print("── La pagination garde sa règle ──")
 ok("const suite = etat.idx < total - 1" in livre
@@ -79,8 +81,8 @@ ok("const suite = etat.idx < total - 1" in livre
    "« Page ▶ » se tait toujours sur la dernière page")
 
 print("── La version et le journal ──")
-ok('_VERSION_APPLI = "v7.27.4"' in vue,
-   "la version tamponnée v7.27.4 dans la vue espace membre")
+ok(re.search(r'_VERSION_APPLI = "v7\.27\.[4-9]"', vue) is not None,
+   "la version tamponnée v7.27.4 ou plus récente dans la vue espace membre")
 ok("### 100. v7.27.4" in journal, "la section 100 au journal")
 ok("### 99. v7.27.3" in journal, "la section 99 (la réserve) toujours là")
 

@@ -5,6 +5,19 @@ qui prie SANS internet ni base lointaine — et qui vit AUSSI embarquée dans
 l'Espace de Prière, entre l'entête et le pied de page, dans le même onglet
 du fil de l'actualité.
 
+v7.27.5 — LES PAGES SEULES DU POCKET, L'OUVERTURE À L'ENTÊTE (le mot du
+user) : (g.1) dans le pocket, la couverture « 📿 Ta dizaine du jour » qui
+chevauchait CHAQUE page du livre prend sa retraite — quand la page-grain
+tournait seule, l'écran retombait sur la bannière et la prière restait
+en bas : les pages du livre sont désormais SEULES, identiques à celles
+de l'Espace, la prière commence au som de la page tournée ; le compteur
+« page X sur Y » ne compte plus de couverture ; la sortie « ✖ Quitter »
+s'installe discrètement dans la barre du bas, loin de la prière ;
+l'accueil du pocket garde sa bannière (c'est la porte du livre, pas une
+page) ; (g.2 côté vue) dans l'Espace, le clic « 📿 Égrener la dizaine »
+ouvre le livret À L'ENTÊTE — le _scroll_top (le nonce posé au clic)
+remonte la page au som, elle ne s'ouvre plus au pied de page.
+
 v7.25.0 — LES PAGES QUI SE TOURNENT D'UN SEUL CÔTÉ (les suggestions du 10
 décembre) : (c.1) le mot « hors-ligne » quitte l'entête et le titre — la
 page dit ce qu'elle fait (« il prie sans internet »), plus d'étiquette ;
@@ -129,7 +142,7 @@ import re
 from pathlib import Path
 
 DOSSIER_APP = Path(__file__).resolve().parents[1]
-VERSION = "v7.25.4"
+VERSION = "v7.27.5"
 
 # ── 1) LES MYSTÈRES ET LES COULEURS (mysteres.py, sans import) ────────
 _arbre_m = ast.parse((DOSSIER_APP / "mysteres.py").read_text(encoding="utf-8"))
@@ -238,6 +251,14 @@ MODELE = r"""<!DOCTYPE html>
               font-family:inherit; cursor:pointer; white-space:nowrap; }
   .btn-page[disabled] { opacity:.4; cursor:default; }
   @media (hover:hover) and (pointer:fine) { .btn-page { display:inline-block; } }
+  /* v7.27.5 — la sortie discrète du pocket : un petit « ✖ Quitter » dans
+     la barre du bas, loin de la prière — les pages, elles, restent
+     seules. Il ne vit que dans le pocket (l'Espace n'offre aucune
+     porte depuis v7.25.2). */
+  .btn-quit { background:#fff; color:var(--indigo); border:1.5px solid var(--indigo);
+              border-radius:10px; padding:6px 10px; font-size:0.8rem;
+              font-weight:bold; font-family:inherit; cursor:pointer;
+              white-space:nowrap; }
   /* v7.25.1 — le défilement de la droite vers la gauche : la nouvelle
      page arrive de ce côté, comme le feuillet d'un livre. Le garde-fou
      des réglages « réduire les mouvements » est respecté. */
@@ -329,9 +350,13 @@ const LIGNES_CHAINE = (function() {
 if (EMBARQUE) { document.body.classList.add("embarque"); }
 /* v7.25.0 — en embarqué, la couverture se tait : le livret ouvre SES pages
    directement — le badge et « 📿 Égrener la dizaine » vivent dans l'Espace,
-   plus sur la page du livret. Le pocket garde sa couverture, seule porte
-   de son livre. */
-const AVEC_COUV = !EMBARQUE;
+   plus sur la page du livret.
+   v7.27.5 — MOT DU USER (« les pages-grain … que je souhaite [voir]
+   seules, identiques à celui en ligne ») : la couverture qui chevauchait
+   chaque page du POCKET prend sa retraite à son tour — les pages du livre
+   sont seules PARTOUT, en poche comme dans l'Espace. L'accueil du pocket
+   garde sa bannière « Ta dizaine du jour » : c'est la porte du livre, pas
+   une page. */
 
 /* ── LA RÈGLE DU JOUR (portage fidèle de mysteres.py — le VBA) ─────── */
 function normalise(v) { while (v > 20) { v -= 20; } while (v <= 0) { v += 20; } return v; }
@@ -668,12 +693,14 @@ function ouvrirVisiteur() {
   const v = parseInt((document.getElementById("champ-num") || {}).value, 10);
   if (!v || v < 1 || v > 31) { alert("Entre ton jour de naissance (1 à 31)."); return; }
   /* le jour de naissance se ramène au numéro, comme dans l'application
-     (au-delà de 20 : 21 → 1, 25 → 5, 31 → 11) — la couverture aussi. */
+     (au-delà de 20 : 21 → 1, 25 → 5, 31 → 11). */
   etat.num = v > 20 ? v - 20 : v;
   lancerLivre(etat.num);
 }
 function lancerLivre(num) {
-  etat.num = num; /* la couverture dit toujours le numéro qui prie */
+  /* v7.27.5 — le livre ouvre sa première page, seule : plus de couverture
+     au-dessus (le numéro qui prie vit dans l'accueil du pocket). */
+  etat.num = num;
   const d = new Date();
   const ids = idsDuJour(num, d.getDate(), d.getMonth() + 1, d.getFullYear());
   if (!ids.length) { alert("Ce numéro n'ouvre aucune dizaine."); return; }
@@ -684,30 +711,11 @@ function lancerLivre(num) {
   window.scrollTo(0, 0);
 }
 
-function pageCouverture() {
-  const d = new Date();
-  const j = d.getDate(), m = d.getMonth() + 1, a = d.getFullYear();
-  const ids = idsDuJour(etat.num, j, m, a);
-  const mys = ids.map(parId).filter(Boolean);
-  const pastilles = mys.map(x => '<div class="pastille">' + String(x.id).padStart(2, "0") + '</div>').join("");
-  const titres = mys.map(x => (x.titre || "").toLowerCase()
-    .replace(/(^|[\s(\u2019'\-])(\p{L})/gu, (tout, sep, lettre) => sep + lettre.toUpperCase())).join(" • ");
-  let h = '<div class="banniere">'
-    + '<div class="b-or">📿 Ta dizaine du jour</div>'
-    + '<div class="pastilles">' + pastilles + '</div>'
-    + '<div class="b-blanc">' + esc(titres) + '</div>'
-    + '<div class="chaine-ban">🕯️ Au cœur de votre dizaine : l\'intention du prochain,'
-    + ' à porter pendant 20 jours (20 mystères) — LA CHAÎNE DE PRIÈRE UNIVERSELLE</div>'
-    + '<div class="b-doux">N° méd. ' + etat.num + ' — '
-    + String(j).padStart(2, "0") + "/" + String(m).padStart(2, "0") + "/" + a
-    + ' · ' + VERSION + '</div></div>';
-  h += '<div style="text-align:center; margin:14px 8px;">'
-    + '<button class="btn" onclick="etat.idx=0;dessiner();window.scrollTo(0,0)">📿 Égrener la dizaine</button>'
-    + (EMBARQUE ? ""
-        : ' <button class="btn btn-doux" onclick="retourAccueil()">✖ Quitter le livre</button>')
-    + '</div>';
-  return h;
-}
+/* v7.27.5 — pageCouverture prend sa retraite : la couverture ne chevauche
+   plus les pages du pocket (pages seules, identiques à celles de
+   l'Espace). Les pastilles du jour vivent sur l'accueil du pocket et
+   dans le badge de l'Espace — la prière, elle, commence au som de sa
+   page. */
 
 function cartePage(interieur, couleurTete, tete1, tete2) {
   let h = "";
@@ -841,7 +849,9 @@ function dessiner() {
     ajusterCadre();
     return;
   }
-  let h = (AVEC_COUV ? pageCouverture() : "");
+  /* v7.27.5 — MOT DU USER : les pages seules, identiques à celles de
+     l'Espace — plus de couverture au-dessus de la prière. */
+  let h = "";
   if (etat.pages && etat.pages.length) {
     const p = etat.pages[etat.idx];
     h += '<div class="tourne">' + pageHtml(p) + '</div>';
@@ -851,14 +861,18 @@ function dessiner() {
        gauche suffit). La flèche → du clavier reste son secours. Il dort
        pendant les 20 secondes du décompte (reglerBouton), s'allume quand
        le ✅ paraît, et se tait sur la dernière page (rien derrière elle).
-       La page-grain tourne toujours seule 5 secondes après son ✅. Le
-       compteur ne compte la couverture que quand elle existe (le pocket). */
+       La page-grain tourne toujours seule 5 secondes après son ✅.
+       v7.27.5 — le compteur ne compte plus de couverture : les pages
+       sont seules partout (page 1 = la première page du livre). Et la
+       barre du pocket porte sa sortie discrète « ✖ Quitter » (l'Espace,
+       sans aucune porte depuis v7.25.2, ne la reçoit pas). */
     const suite = etat.idx < total - 1
       ? '<button class="btn-page" id="btn-page" onclick="tourner()">Page ▶</button>'
       : "";
     h += '<div class="nav">'
-      + '<div class="compteur">page ' + (etat.idx + (AVEC_COUV ? 2 : 1)) + ' sur '
-      + (total + (AVEC_COUV ? 1 : 0))
+      + (EMBARQUE ? ""
+          : '<button class="btn-quit" onclick="retourAccueil()">✖ Quitter</button>')
+      + '<div class="compteur">page ' + (etat.idx + 1) + ' sur ' + total
       + ' — ' + (p.t === "intro" ? "introduction"
         : p.t === "outro" ? "fin du rosaire"
         : p.t === "merci" ? "remerciement"
