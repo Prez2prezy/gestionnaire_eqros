@@ -2764,6 +2764,55 @@ l'abonnement déclarables. »
   base de production n'est jamais touchée.
 - `_VERSION_APPLI = "v7.16.6"`.
 
+### 101. v7.27.5 — Les pages seules du pocket, l'ouverture du livret à l'entête
+
+MOT DU USER : « La modification à apporter se trouve au niveau des pages - grain à faire
+que je souhaite tourner seule identique à celui en ligne » et « au niveau de la première
+page du livret en ligne lorsque l'on clique sur le bouton "Égrener la dizaine". Elle
+s'ouvre au pied de page. Je souhaite que cette page s'ouvre à l'entête » — deux photos du
+banc vivant à l'appui : en poche, la page-grain tournée seule retombait sur la couverture
+et la prière restait en bas ; dans l'Espace, le livret s'ouvrait au pied de la page.
+
+- **LES PAGES SEULES DU POCKET (le même couteau dans les deux livres)** — dans
+  `static/livret_dizaine.html` comme dans le modèle du pocket
+  (`scripts/gen_livret_hors_ligne.py`), `pageCouverture` et `AVEC_COUV` prennent leur
+  retraite : la couverture « 📿 Ta dizaine du jour » ne chevauche PLUS chaque page du
+  livre — quand la page-grain tournait seule (elle tourne seule depuis v7.25.1),
+  l'écran retombait sur la bannière et la prière restait en bas, coupée. Désormais les
+  pages du livre sont SEULES partout — en poche comme dans l'Espace — la prière commence
+  au som de la page tournée. Le compteur « page X sur Y » ne compte plus de couverture
+  (page 1 = la première page du livre, le même compte que l'Espace). L'accueil du pocket
+  garde sa bannière « Ta dizaine du jour » : c'est la porte du livre, pas une page.
+- **LA SORTIE DISCRÈTE** — le pocket garde sa porte de sortie : un petit « ✖ Quitter »
+  s'installe dans la barre du bas (`.btn-quit`), loin de la prière ; il ne vit que dans
+  le pocket — l'Espace, sans aucune porte depuis v7.25.2, ne le reçoit pas.
+- **L'OUVERTURE À L'ENTÊTE (la vue)** — dans `views/view_espace_membre.py`, le clic
+  « 📿 Égrener la dizaine » pose un nonce d'ouverture (`diz_livret_nonce`, avancé à
+  chaque clic) et la branche du livret appelle `_scroll_top("livret" + nonce)` — le
+  mécanisme de la maison (v7.8.2-e, son second passage à 400 ms passe au-dessus de la
+  restauration interne de Streamlit) : la page se remonte au som, le livret s'ouvre à
+  l'ENTÊTE, plus au pied de page. Le nonce garantit que le script est neuf à chaque
+  ouverture (un script identique était réutilisé et la page restait au pied).
+- **LA CACHE AVANCE** — `static/sw.js` : `CACHE_LIVRET = 'livret-v7275'` — au premier
+  passage en ligne, les téléphones re-téléchargent la page aux pages seules ; l'ancienne
+  copie (livret-v7254) est jetée à l'activation.
+- **LE BANC (fonctionnel)** — `scripts/test_v7275.py` (26 ✅) : pageCouverture et
+  AVEC_COUV à la retraite dans les DEUX livres, le livre ouvre nu, le compteur sans
+  décalage, « ✖ Quitter » dans la barre du pocket seulement, l'accueil garde sa
+  bannière, le tourne-seul et son verrou intacts (20 s + 5 s), la page paisible v7.27.4
+  intacte, le nonce et le _scroll_top posés côté vue, la cache livret-v7275, la section
+  101 au journal. Le banc vivant au navigateur (`scripts/epreuve_v7275.py`, photos dans
+  `download/preuve_v7275/`) : première page seule (« page 1 sur 15 »), page-grain tournée
+  seule visible au som, « ✖ Quitter » ramène à l'accueil, l'embarqué sans sortie.
+  RÉGRESSIONS REPASSÉES ET ACTUALISÉES : v7.24.0, v7.24.1, v7.24.2, v7.25.0, v7.25.1,
+  v7.25.2, v7.25.3, v7.25.4, v7.26.0, v7.26.1, v7.27.4, v7.27.5 — les épreuves que la
+  retraite de la couverture rendait fausses (la bannière sur chaque page, le compteur à
+  décalage, la version figée du livret, la cache figée) sont réécrites en lecture souple
+  ou au nouvel état ; les tampons « v7.27.3 » exacts des bancs plus âgés restent la
+  pratique établie (les bancs vieillissent d'une épreuve par livraison). La base de
+  production n'est jamais touchée.
+- `_VERSION_APPLI = "v7.27.5"`.
+
 ### 100. v7.27.4 — La page du remerciement paisible : le bouton « Retour à la couverture » retiré
 
 MOT DU USER : « Retirer le bouton "Retour à la couverture" sur les pages de remerciements à
