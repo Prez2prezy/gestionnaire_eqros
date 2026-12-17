@@ -50,10 +50,17 @@
    document lui-même — une seule navigation, l'adresse de la chaîne est
    toujours développée, plus jamais le coquillage vide. Même mécanique :
    au premier passage en ligne, la copie neuve remplace l'ancienne.
+   v7.27.5 — LA CACHE AVANCE ENCORE (livret-v7275) : les pages du pocket
+   sont SEULES — la couverture « 📿 Ta dizaine du jour » ne chevauche plus
+   chaque page (quand la page-grain tournait seule, l'écran retombait sur
+   la bannière et la prière restait en bas) ; la prière commence au som
+   de la page tournée, le compteur ne compte plus de couverture, la
+   sortie « ✖ Quitter » vit dans la barre du bas. Même mécanique : au
+   premier passage en ligne, la copie neuve remplace l'ancienne.
    ================================================================== */
 const ICONES = '/app/static/icon_espace_192.png';
 const LIVRET = '/app/static/livret_dizaine.html';
-const CACHE_LIVRET = 'livret-v7254';
+const CACHE_LIVRET = 'livret-v7275';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
