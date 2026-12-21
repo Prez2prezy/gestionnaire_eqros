@@ -46,9 +46,8 @@ from services import (hash_password, generer_mot_de_passe, safe_date, afficher_s
                       exporter_excel_diocese, periode_affichage, get_periode_pastorale,
                       supprimer_photo, afficher_messages_flash, lien_whatsapp, URL_ESPACE_SPIRITUEL,
                       synchroniser_menu_session, lire_menu_session,
-                      supprimer_photos_galerie)  # v7.27.0 — la saisie Galerie + vit
-                      # désormais dans view_communication.py (urls_galerie,
-                      # sauvegarder_illustration, sauvegarder_photo_locale y sont passés)
+                      urls_galerie, supprimer_photos_galerie, sauvegarder_illustration,
+                      sauvegarder_photo_locale)
 from components import (ajouter_evenement_agenda, afficher_agenda_complet_universel,
                         afficher_whatsapp_tabs, afficher_historique_paroisse,
                         afficher_etat_presences_paroisse, _qrcode_png_bytes,
@@ -327,6 +326,178 @@ def _gestionnaire_theme_publie():
                "le carnet les emporte à tout moment.")
     afficher_reponses_questionnaire_feuillet(_an, _mo,
                                              prefixe_cle="dio_theme")
+
+
+def _galerie_plus_saisie():
+    """v7.9.2 — SAISIE / PUBLICATION de la Galerie + : l'onglet
+    « 🖼️ Galerie + » de « 📡 Communication » (le menu autonome du diocèse
+    disparaît ; la saisie rejoint le Service Communication, l'archive
+    après publication rejoint « 📋 Contenu existant »).
+    2 sous-rubriques : « 🏞️ Souvenirs » (photos des évènements) et
+    « 💬 Témoignages » (grâces reçues). Toute la communauté lit."""
+    st.caption("La rubrique « 🖼️ Galerie + » de l'Espace de Prière accueille 2 sous-rubriques : "
+               "**🏞️ Souvenirs** (les photos de notre marche ensemble — pèlerinages, prières "
+               "mensuelles, moments d'équipe) et **💬 Témoignages** (les grâces reçues, avec "
+               "l'accord de ceux qui les vivent). Vous publiez ici ; la communauté lit là.")
+    _vue_gal = st.radio("Sous-rubrique", ["🏞️ Souvenirs", "💬 Témoignages"],
+                        key="dio_galerie_vue", horizontal=True, label_visibility="collapsed")
+    _rub_gal = "souvenirs" if _vue_gal.startswith("🏞") else "temoignages"
+
+    with st.form("form_galerie_plus", clear_on_submit=False):
+        _g_gen = st.session_state.get("gal_gen", 0)
+        _t_gal = st.text_input("Titre *", key=f"gal_t_{_g_gen}",
+                               placeholder="Ex : Pèlerinage diocésain à Assinie"
+                               if _rub_gal == "souvenirs" else
+                               "Ex : Guérison de mon fils après 3 ans de prière")
+        _c_gal1, _c_gal2 = st.columns(2)
+        with _c_gal1:
+            _d_gal = st.date_input("Date de l'évènement (optionnelle)", value=None,
+                                   min_value=date(2015, 1, 1), max_value=date.today(),
+                                   key=f"gal_d_{_g_gen}")
+            _l_gal = st.text_input("Lieu (optionnel)", placeholder="Ex : Assinie-Mafia",
+                                   key=f"gal_l_{_g_gen}")
+        with _c_gal2:
+            _a_gal = st.text_input("Signé par (optionnel)",
+                                   placeholder="Ex : Équipe Sainte Marie" if _rub_gal == "souvenirs"
+                                   else "Ex : Marie, paroisse Saint-Joseph",
+                                   key=f"gal_a_{_g_gen}")
+            _i_gal = st.text_input("…ou collez un LIEN de photo (imgbb…)",
+                                   placeholder="https://i.ibb.co/…",
+                                   key=f"gal_i_{_g_gen}")
+            # v7.9.19 — LE « + » À CÔTÉ DU CHAMP LIEN : chaque clic ajoute un
+            # champ de lien supplémentaire, pour joindre d'autres photos déjà
+            # en ligne (imgbb…) à la même carte.
+            _n_liens = int(st.session_state.get("gal_nb_liens", 0) or 0)
+            _liens_sup = []
+            for _k_l in range(1, _n_liens + 1):
+                _liens_sup.append(st.text_input(
+                    "LIEN de photo " + str(_k_l + 1),
+                    placeholder="https://i.ibb.co/…",
+                    key=f"gal_lien_sup_{_k_l}"))
+            _bplus_gal, _bmoins_gal = st.columns(2)
+            with _bplus_gal:
+                _plus_gal = st.form_submit_button("➕ Ajouter un champ photo",
+                                                  width="stretch")
+            with _bmoins_gal:
+                _moins_gal = (st.form_submit_button("➖ Un champ de moins",
+                                                    width="stretch")
+                              if _n_liens else False)
+        # v7.9.18 — TÉLÉVERSEMENT DIRECT de plusieurs photos en un seul
+        # envoi (demande : Souvenirs / Témoignages). v7.9.19 — PLUS D'ÉCHEC
+        # QUI BLOQUE : si l'hébergement d'images (Cloudinary) n'est pas
+        # configuré ou indisponible, chaque photo est rangée DANS
+        # L'APPLICATION (static/galerie/…) et s'affiche exactement pareil ;
+        # le champ lien ci-dessus reste accepté pour une photo déjà en ligne.
+        _f_gal = st.file_uploader(
+            "📷 Téléverser une ou plusieurs photos (facultatif — JPG/PNG/WebP)",
+            accept_multiple_files=True, type=["jpg", "jpeg", "png", "webp"],
+            key=f"gal_upload_multi_{_g_gen}")
+        if _f_gal:
+            st.caption("📷 " + str(len(_f_gal)) + " photo(s) prête(s) : "
+                       + ", ".join(f.name for f in _f_gal[:6])
+                       + (" …" if len(_f_gal) > 6 else ""))
+        _x_gal = st.text_area("Texte" + (" *" if _rub_gal == "temoignages" else " (optionnel)"),
+                              height=110, key=f"gal_x_{_g_gen}",
+                              placeholder="Un mot qui raconte le moment…" if _rub_gal == "souvenirs"
+                              else "Racontez la grâce reçue, avec sobriété et reconnaissance…")
+        if _plus_gal:
+            st.session_state["gal_nb_liens"] = min(_n_liens + 1, 9)
+            st.rerun()
+        if _moins_gal:
+            st.session_state["gal_nb_liens"] = max(_n_liens - 1, 0)
+            st.rerun()
+        if st.form_submit_button("📢 Publier dans la Galerie +", type="primary", width="stretch"):
+            if not _t_gal.strip() or (_rub_gal == "temoignages" and not _x_gal.strip()):
+                st.error("Titre requis (et, pour un témoignage, le texte aussi).")
+            elif _i_gal.strip() and not _i_gal.strip().startswith("http"):
+                st.error("Le lien de la photo doit commencer par https://")
+            else:
+                # v7.9.18 — rassembler les photos : téléversées D'ABORD
+                # (l'ordre de l'album suit l'ordre des fichiers choisis),
+                # puis le(s) lien(s) collé(s) éventuel(s).
+                _urls_gal = []
+                if _f_gal:
+                    for _f in _f_gal:
+                        try:
+                            _u_env = sauvegarder_illustration(_f)
+                        except Exception:
+                            _u_env = None
+                        if not _u_env:
+                            # v7.9.19 — l'hébergeur est absent ou injoignable :
+                            # la photo est reçue quand même, rangée dans
+                            # l'application (static/galerie/…).
+                            try:
+                                _u_env = sauvegarder_photo_locale(_f)
+                            except Exception:
+                                _u_env = None
+                        if _u_env:
+                            _urls_gal.append(_u_env)
+                    if not _urls_gal:
+                        st.error("Aucune photo n'a pu être enregistrée (ni hébergement "
+                                 "d'images, ni rangement local). Vérifiez la connexion "
+                                 "et les droits du dossier « static » ; sinon utilisez "
+                                 "un lien imgbb dans le champ « LIEN de photo ».")
+                        st.stop()
+                    elif len(_urls_gal) < len(_f_gal):
+                        st.warning(str(len(_f_gal) - len(_urls_gal))
+                                   + " photo(s) n'ont pas pu être enregistrées ; "
+                                     "les autres sont publiées.")
+                if _i_gal.strip().startswith("http"):
+                    _urls_gal.append(_i_gal.strip())
+                for _ls in _liens_sup:
+                    if _ls and str(_ls).strip().startswith("http"):
+                        _urls_gal.append(str(_ls).strip())
+                _stock_gal = " | ".join(_urls_gal) if _urls_gal else None
+                c.execute("""INSERT INTO galerie_plus
+                             (rubrique, titre, texte, image_url, date_event, lieu,
+                              auteur_nom, date_publication)
+                             VALUES (?,?,?,?,?,?,?,?)""",
+                          (_rub_gal, _t_gal.strip(), _x_gal.strip() or None,
+                           _stock_gal,
+                           _d_gal.isoformat() if _d_gal else None,
+                           _l_gal.strip() or None, _a_gal.strip() or None,
+                           date.today().isoformat()))
+                commit_and_sync()
+                _n_photos = len(urls_galerie(_stock_gal or ""))
+                st.session_state["flash_success"] = (
+                    "✅ Publié dans « 🖼️ Galerie + → "
+                    + ("🏞️ Souvenirs" if _rub_gal == "souvenirs" else "💬 Témoignages")
+                    + " » (" + str(_n_photos) + " photo(s)) — visible immédiatement "
+                      "dans l'Espace de Prière.")
+                # les champs renaissent propres (génération suivante), y
+                # compris les champs de lien ajoutés par le +
+                st.session_state["gal_gen"] = _g_gen + 1
+                st.session_state.pop("gal_nb_liens", None)
+                st.rerun()
+
+    _publies = c.execute("""SELECT id, titre, image_url, date_event, lieu, auteur_nom, date_publication
+                            FROM galerie_plus WHERE rubrique=?
+                            ORDER BY COALESCE(date_event, date_publication) DESC, id DESC""",
+                         (_rub_gal,)).fetchall()
+    st.markdown("---")
+    _lbl_gal = "🏞️ Souvenirs publiés" if _rub_gal == "souvenirs" else "💬 Témoignages publiés"
+    st.markdown(f"#### {_lbl_gal} ({len(_publies)})")
+    if not _publies:
+        st.info("Aucun élément publié pour l'instant dans cette sous-rubrique.")
+    for (gid, gtitre, gimg, gdevt, glieu, gauteur, gdpub) in _publies:
+        _c_txt, _c_btn = st.columns([10, 2])
+        with _c_txt:
+            _d_aff = gdevt or gdpub
+            _n_gal = len(urls_galerie(gimg or ""))
+            st.write(f"📌 **{gtitre}** — {_d_aff or 'sans date'}"
+                     + (f" · 📍 {glieu}" if glieu else "")
+                     + (f" · ✍️ {gauteur}" if gauteur else ""))
+            if gimg:
+                # v7.9.18 — une entrée peut porter plusieurs photos
+                st.caption("🖼️ " + (str(_n_gal) + " photos"
+                                    if _n_gal > 1 else str(gimg)))
+        with _c_btn:
+            if st.button("🗑️", key=f"gal_del_{gid}"):
+                supprimer_photos_galerie(gimg)
+                c.execute("DELETE FROM galerie_plus WHERE id=?", (gid,))
+                commit_and_sync()
+                st.session_state["flash_success"] = "Élément retiré de la Galerie +. 🗑️"
+                st.rerun()
 
 
 def show_diocese():
@@ -1058,17 +1229,21 @@ def show_diocese():
                             key="dio_esprit_vue", horizontal=True, label_visibility="collapsed")
 
         if _vue_dio == "📡 Communication":
-            # v7.27.0 — LE SAS, ENTRÉE DIRECTE : la saisie de la Galerie +
-            # a rejoint le Service Communication (onglet « 🖼️ Galerie + »,
-            # AVANT « 🎵 Musique ») — la cellule prépare désormais aussi les
-            # Souvenirs 🏞️ et Témoignages 💬 ; VOUS seul validez ici et
-            # publiez. L'archive après publication vit dans
-            # « 📋 Contenu existant » (onglet « 🖼️ Galerie + »).
             st.caption("🕯️ Le SAS : la cellule Communication prépare et soumet — VOUS seul validez et publiez. "
-                       "Chaque contenu validé rejoint sa zone dédiée de l'Espace de Prière — les Souvenirs "
-                       "🏞️ et Témoignages 💬 de la Galerie + désormais aussi (v7.27.0).")
-            from views.view_communication_validation import show_validation_communication
-            show_validation_communication()
+                       "Chaque contenu validé rejoint sa zone dédiée de l'Espace de Prière. "
+                       "v7.8.5 : le feuillet mensuel en Équipe est désormais géré par le "
+                       "Service Communication (onglet 🕯️ Thème pastoral).")
+            # v7.9.2 — la SAISIE de la Galerie + rejoint le Service
+            # Communication (le menu autonome du diocèse disparaît) ;
+            # l'archive après publication vit dans « 📋 Contenu existant ».
+            _vue_comm = st.radio("Onglet", ["🕊️ Soumissions (SAS)", "🖼️ Galerie +"],
+                                 key="dio_comm_vue", horizontal=True,
+                                 label_visibility="collapsed")
+            if _vue_comm == "🕊️ Soumissions (SAS)":
+                from views.view_communication_validation import show_validation_communication
+                show_validation_communication()
+            else:
+                _galerie_plus_saisie()
 
         else:
             # v7.7 — libellés déclarés UNE SEULE FOIS : le radio et les

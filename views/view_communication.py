@@ -1,30 +1,20 @@
 # ====================================================================
 # views/view_communication.py — VERSION 2.0 (soumission pure)
 # La cellule prépare et SOUMET ; le diocèse valide au SAS et publie.
-# 7 onglets : 🙏 Prière/Méditation · 📺 Bandes défilantes · 🖼️ Affiches & B-A
-# (publication simple : actualités) · 🕯️ Thème pastoral · 🖼️ Galerie +
-# (Souvenirs 🏞️ / Témoignages 💬 — v7.27.0) · 🎵 Musique · 📔 Journal
+# 6 onglets : 🙏 Prière/Méditation · 📺 Bandes défilantes · 🖼️ Affiches & B-A
+# (publication simple : actualités) · 🕯️ Thème pastoral · 🎵 Musique · 📔 Journal
 # v2.1 (v7.8.5) : l'onglet 🕯️ Thème pastoral accueille aussi la zone
 # « Le feuillet mensuel en Équipe » (déplacée du SAS diocèse ; numérotée
 # « 1. » depuis la v7.10.2, avec « 1 Bis. » pour le questionnaire).
 # Les évènements avec Réponse de Communion relèvent EXCLUSIVEMENT de l'agenda
 # (canal des responsables d'équipe) — jamais de ce canal.
-# v7.27.0 : DEUX AVANCÉES — ① l'onglet « 🖼️ Galerie + » rejoint ce canal
-# (avant « 🎵 Musique ») : la cellule pose les Souvenirs et Témoignages,
-# le diocèse valide au SAS, la communauté lit dans l'Espace de Prière.
-# ② l'✨ Évangile (AELF) se prépare EN AVANCE : un curseur de date
-# (« ⬅️ Hier / Demain ➡️ », comme sur aelf.org) choisit le jour, et après
-# chaque soumission d'Évangile la date avance d'elle-même au lendemain —
-# le lendemain, le surlendemain, les jours suivants s'enchaînent, la date
-# ne revient JAMAIS en arrière ni à aujourd'hui tant qu'on programme.
 # Marqueurs : Ctrl+F → "VERSION 2.0", "_onglet_actualites".
 # ====================================================================
 import streamlit as st
 import html
-from datetime import date, timedelta
+from datetime import date
 from database import c, commit_and_sync
-from services import (sauvegarder_illustration, sauvegarder_photo_locale, urls_galerie,
-                      sauvegarder_audio, sauvegarder_video,
+from services import (sauvegarder_illustration, sauvegarder_audio, sauvegarder_video,
                       envoyer_notification_telegram, get_periode_pastorale,
                       afficher_messages_flash)
 from components import gerer_feuillet_mensuel, gerer_questionnaire_feuillet
@@ -68,11 +58,7 @@ LIBELLES = {"priere": "🙏 Prière", "meditation": "📖 Méditation",
             "actualite": "📰 Actualité (affiche/BA)",
             "theme_pastoral": "🕯️ Thème pastoral",
             "evenement": "📅 Évènement (historique)",
-            "feuillet": "📖 Feuillet mensuel de prière",
-            # v7.27.0 — la Galerie + passe par le SAS, comme le reste :
-            # les types portent les valeurs EXACTES de galerie_plus.rubrique
-            "souvenirs": "🖼️ Souvenir (Galerie +)",
-            "temoignages": "💬 Témoignage (Galerie +)"}
+            "feuillet": "📖 Feuillet mensuel de prière"}
 
 STATUTS = {"attente": "🟡 En attente de validation du diocèse",
            "programme": "🗓️ Programmée par le diocèse (publication auto à l'échéance)",
@@ -124,89 +110,27 @@ def _bandeau():
 
 # ---------------- 🙏 PRIÈRE / MÉDITATION ----------------
 def _onglet_priere_meditation():
-    # v7.18.4 — ✨ ÉVANGILE (AELF) : un clic pré-remplit Type, Titre et
-    # Contenu avec la messe du jour choisi (aelf.org — sous-titre, référence
+    # v7.18.4 — ✨ ÉVANGILE DU JOUR (AELF) : un clic pré-remplit Type, Titre
+    # et Contenu avec la messe du jour (aelf.org — sous-titre, référence
     # convertie « Lc 21, 20-28 » → « Luc 21, 20-28 », texte, © AELF).
     # La saisie manuelle reste la porte de secours ; le SAS diocèse est
     # inchangé : rien n'est publié automatiquement.
-    # v7.27.0 — L'ÉVANGILE EN AVANCE : la cellule programme les textes sur
-    # de longues périodes. Un curseur de date (« ⬅️ Hier / Demain ➡️ »,
-    # comme sur aelf.org) choisit le jour ; le bouton récupère CE jour-là.
-    # Après chaque soumission d'Évangile, la date avance d'elle-même au
-    # lendemain : on enchaîne lendemain, surlendemain, jours suivants —
-    # elle ne revient JAMAIS en arrière ni à aujourd'hui sans le demander.
-    _auj = date.today()
-    if "aelf_date_sel" not in st.session_state:
-        st.session_state["aelf_date_sel"] = _auj
-    # v7.27.0 — L'AVANCE DIFFÉRÉE : la soumission d'Évangile du run d'avant
-    # a laissé la demande « avance au lendemain » ; on l'applique ICI, avant
-    # que le moindre widget ne naisse — Streamlit interdit d'écrire la valeur
-    # d'un widget après sa naissance dans le même run.
-    _avance_req = st.session_state.pop("aelf_avance_demandee", None)
-    _suiv_aff = None
-    if _avance_req:
-        _suiv_aff = (st.session_state.get("aelf_date_sel") or _auj) + timedelta(days=1)
-        st.session_state["aelf_date_sel"] = _suiv_aff
-
-    def _aelf_reculer():
-        st.session_state["aelf_date_sel"] = (st.session_state.get("aelf_date_sel")
-                                             or date.today()) - timedelta(days=1)
-
-    def _aelf_avancer():
-        st.session_state["aelf_date_sel"] = (st.session_state.get("aelf_date_sel")
-                                             or date.today()) + timedelta(days=1)
-
-    def _aelf_aujourdhui():
-        st.session_state["aelf_date_sel"] = date.today()
-
-    _c_nav1, _c_nav2, _c_nav3, _c_nav4 = st.columns([1, 1.2, 1.8, 1.6])
-    with _c_nav1:
-        st.button("⬅️ Hier", key="btn_aelf_hier", use_container_width=True,
-                  on_click=_aelf_reculer,
-                  help="Reculer le curseur d'un jour (comme « Hier » sur aelf.org)")
-    with _c_nav2:
-        st.button("Demain ➡️", key="btn_aelf_demain", use_container_width=True,
-                  on_click=_aelf_avancer,
-                  help="Avancer le curseur d'un jour (comme « Demain » sur aelf.org)")
-    with _c_nav3:
-        st.button("🏠 Revenir à aujourd'hui", key="btn_aelf_auj",
-                  use_container_width=True, on_click=_aelf_aujourdhui)
-    with _c_nav4:
-        st.date_input("Date de l'Évangile à récupérer", key="aelf_date_sel",
-                      format="DD/MM/YYYY")
-    _date_sel = st.session_state.get("aelf_date_sel") or _auj
-    if _suiv_aff:
-        st.info("🗓️ La date avance au **" + aelf.date_en_francais(_suiv_aff)
-                + "** : le bouton ✨ y ramènera l'Évangile d'un clic — "
-                  "la programmation continue, la date ne revient jamais "
-                  "en arrière.")
-    if _date_sel == _auj:
-        _lbl_aelf = "✨ Évangile du jour (AELF)"
-    else:
-        _lbl_aelf = "✨ Évangile du " + aelf.date_en_francais(_date_sel) + " (AELF)"
     _col_aelf, _col_astuce = st.columns([1, 2])
     with _col_aelf:
-        _clic_aelf = st.button(_lbl_aelf, key="btn_aelf_pm",
+        _clic_aelf = st.button("✨ Évangile du jour (AELF)", key="btn_aelf_pm",
                                use_container_width=True)
     with _col_astuce:
-        st.caption("Un clic : le texte de la messe de la date choisie ci-dessus "
-                   "(sous-titre, référence convertie « Lc 21, 20-28 » → "
-                   "« Luc 21, 20-28 », © AELF) remplit le formulaire ci-dessous — "
-                   "relisez, ajustez image/PDF/cible, puis soumettez. Après chaque "
-                   "soumission d'Évangile, la date avance d'elle-même au lendemain : "
-                   "programmez le lendemain, le surlendemain… de longues périodes "
-                   "d'avance, sans jamais revenir en arrière.")
+        st.caption("Un clic : le texte de la messe du jour (sous-titre, référence "
+                   "convertie « Lc 21, 20-28 » → « Luc 21, 20-28 », © AELF) remplit "
+                   "le formulaire ci-dessous — relisez, ajustez image/PDF/cible, "
+                   "puis soumettez comme d'habitude.")
     if _clic_aelf:
         with st.spinner("Consultation d'AELF (aelf.org)…"):
             try:
-                _ev = aelf.evangile_du_jour(_date_sel)
+                _ev = aelf.evangile_du_jour()
                 st.session_state["type_pm_sel"] = "Méditation"
                 st.session_state["titre_pm"] = _ev["titre"]
                 st.session_state["contenu_pm"] = _ev["contenu"]
-                # v7.27.0 — la date de l'Évangile voyage avec la soumission :
-                # le SAS la relira pour proposer la programmation du bon jour.
-                st.session_state["aelf_en_attente"] = True
-                st.session_state["aelf_date_derniere"] = _date_sel.isoformat()
                 st.success("✨ Évangile du " + _ev["date_longue"] + " récupéré "
                            "— vérifiez puis soumettez.")
             except aelf.AelfError as _err:
@@ -253,24 +177,7 @@ def _onglet_priere_meditation():
                     "type_contenu": "priere" if type_pm == "Prière" else "meditation",
                     "titre": titre.strip(), "contenu_texte": contenu.strip(),
                     "image_url": img_url, "fichier_url": pdf_url.strip() or None,
-                    # v7.27.0 — l'Évangile préparé en avance porte SA date :
-                    # le SAS proposera de programmer la publication ce jour-là.
-                    "date_evenement": (st.session_state.get("aelf_date_derniere")
-                                       if st.session_state.get("aelf_en_attente") else None),
                     "paroisse_cible": _cible})
-                # v7.27.0 — L'ENCHAÎNEMENT : une méditation Évangile partie au
-                # diocèse, la DEMANDE d'avance est posée (jamais la mutation
-                # directe : le curseur avance au PROCHAIN run, avant que les
-                # widgets ne naissent). La programmation continue jour après
-                # jour — jamais en arrière, jamais à aujourd'hui sans le
-                # demander.
-                _etait_evangile = (st.session_state.get("aelf_en_attente")
-                                   and st.session_state.get("aelf_date_derniere")
-                                   and ("Textes liturgiques © AELF" in contenu
-                                        or titre.strip().startswith("Évangile du Jour")))
-                st.session_state.pop("aelf_en_attente", None)
-                if _etait_evangile:
-                    st.session_state["aelf_avance_demandee"] = True
 
 
 # ---------------- 📺 BANDES DÉFILANTES ----------------
@@ -380,138 +287,6 @@ def _onglet_theme():
     gerer_questionnaire_feuillet()
 
 
-# ---------------- 🖼️ GALERIE + (Souvenirs & Témoignages) ----------------
-def _onglet_galerie():
-    # v7.27.0 — LA GALERIE + REJOINT LE SERVICE COMMUNICATION (avant
-    # « 🎵 Musique ») : la cellule pose les Souvenirs 🏞️ (photos des
-    # évènements) et les Témoignages 💬 (grâces reçues, avec l'accord de
-    # ceux qui les vivent) ; le diocèse valide au SAS, puis la rubrique
-    # « 🖼️ Galerie + » de l'Espace de Prière les montre à toute la
-    # communauté. Convention de soumission : image_url porte les photos
-    # jointes par « | » ; fichier_url porte la signature (« Signé par »).
-    st.caption("🖼️ La rubrique « Galerie + » de l'Espace de Prière accueille 2 sous-rubriques : "
-               "**🏞️ Souvenirs** (les photos de notre marche ensemble — pèlerinages, prières "
-               "mensuelles, moments d'équipe) et **💬 Témoignages** (les grâces reçues, avec "
-               "l'accord de ceux qui les vivent). Vous préparez ici, le diocèse valide au SAS, "
-               "la communauté lit là.")
-    _vue_gal = st.radio("Sous-rubrique", ["🏞️ Souvenirs", "💬 Témoignages"],
-                        key="com_gal_vue", horizontal=True, label_visibility="collapsed")
-    _rub_gal = "souvenirs" if _vue_gal.startswith("🏞") else "temoignages"
-    with st.form("form_gal_comm", clear_on_submit=False):
-        _g_gen = st.session_state.get("com_gal_gen", 0)
-        _t_gal = st.text_input("Titre *", key=f"com_gal_t_{_g_gen}",
-                               placeholder="Ex : Pèlerinage diocésain à Assinie"
-                               if _rub_gal == "souvenirs" else
-                               "Ex : Guérison de mon fils après 3 ans de prière")
-        _c_gal1, _c_gal2 = st.columns(2)
-        with _c_gal1:
-            _d_gal = st.date_input("Date de l'évènement (optionnelle)", value=None,
-                                   min_value=date(2015, 1, 1), max_value=date.today(),
-                                   key=f"com_gal_d_{_g_gen}")
-            _l_gal = st.text_input("Lieu (optionnel)", placeholder="Ex : Assinie-Mafia",
-                                   key=f"com_gal_l_{_g_gen}")
-        with _c_gal2:
-            _a_gal = st.text_input("Signé par (optionnel)",
-                                   placeholder="Ex : Équipe Sainte Marie" if _rub_gal == "souvenirs"
-                                   else "Ex : Marie, paroisse Saint-Joseph",
-                                   key=f"com_gal_a_{_g_gen}")
-            _i_gal = st.text_input("…ou collez un LIEN de photo (imgbb…)",
-                                   placeholder="https://i.ibb.co/…",
-                                   key=f"com_gal_i_{_g_gen}")
-            # le « + » à côté du champ lien : chaque clic ajoute un champ
-            # de lien supplémentaire, pour joindre d'autres photos déjà en
-            # ligne à la même carte (même mécanique que la saisie diocèse).
-            _n_liens = int(st.session_state.get("com_gal_nb_liens", 0) or 0)
-            _liens_sup = []
-            for _k_l in range(1, _n_liens + 1):
-                _liens_sup.append(st.text_input(
-                    "LIEN de photo " + str(_k_l + 1),
-                    placeholder="https://i.ibb.co/…",
-                    key=f"com_gal_lien_sup_{_k_l}"))
-            _bplus_gal, _bmoins_gal = st.columns(2)
-            with _bplus_gal:
-                _plus_gal = st.form_submit_button("➕ Ajouter un champ photo",
-                                                  width="stretch")
-            with _bmoins_gal:
-                _moins_gal = (st.form_submit_button("➖ Un champ de moins",
-                                                    width="stretch")
-                              if _n_liens else False)
-        # téléversement direct de plusieurs photos en un seul envoi ; si
-        # l'hébergement d'images (Cloudinary) est absent ou indisponible,
-        # chaque photo est rangée DANS L'APPLICATION (static/galerie/…)
-        # et s'affiche exactement pareil — le lien collé reste accepté.
-        _f_gal = st.file_uploader(
-            "📷 Téléverser une ou plusieurs photos (facultatif — JPG/PNG/WebP)",
-            accept_multiple_files=True, type=["jpg", "jpeg", "png", "webp"],
-            key=f"com_gal_upload_multi_{_g_gen}")
-        if _f_gal:
-            st.caption("📷 " + str(len(_f_gal)) + " photo(s) prête(s) : "
-                       + ", ".join(f.name for f in _f_gal[:6])
-                       + (" …" if len(_f_gal) > 6 else ""))
-        _x_gal = st.text_area("Texte" + (" *" if _rub_gal == "temoignages" else " (optionnel)"),
-                              height=110, key=f"com_gal_x_{_g_gen}",
-                              placeholder="Un mot qui raconte le moment…" if _rub_gal == "souvenirs"
-                              else "Racontez la grâce reçue, avec sobriété et reconnaissance…")
-        if _plus_gal:
-            st.session_state["com_gal_nb_liens"] = min(_n_liens + 1, 9)
-            st.rerun()
-        if _moins_gal:
-            st.session_state["com_gal_nb_liens"] = max(_n_liens - 1, 0)
-            st.rerun()
-        if st.form_submit_button("📨 Soumettre au diocèse (SAS)", type="primary", width="stretch"):
-            if not _t_gal.strip() or (_rub_gal == "temoignages" and not _x_gal.strip()):
-                st.error("Titre requis (et, pour un témoignage, le texte aussi).")
-            elif _i_gal.strip() and not _i_gal.strip().startswith("http"):
-                st.error("Le lien de la photo doit commencer par https://")
-            else:
-                # rassembler les photos : téléversées D'ABORD (l'ordre de
-                # l'album suit l'ordre des fichiers choisis), puis le(s)
-                # lien(s) collé(s) éventuel(s).
-                _urls_gal = []
-                if _f_gal:
-                    for _f in _f_gal:
-                        try:
-                            _u_env = sauvegarder_illustration(_f)
-                        except Exception:
-                            _u_env = None
-                        if not _u_env:
-                            try:
-                                _u_env = sauvegarder_photo_locale(_f)
-                            except Exception:
-                                _u_env = None
-                        if _u_env:
-                            _urls_gal.append(_u_env)
-                    if not _urls_gal:
-                        st.error("Aucune photo n'a pu être enregistrée (ni hébergement "
-                                 "d'images, ni rangement local). Vérifiez la connexion "
-                                 "et les droits du dossier « static » ; sinon utilisez "
-                                 "un lien imgbb dans le champ « LIEN de photo ».")
-                        st.stop()
-                    elif len(_urls_gal) < len(_f_gal):
-                        st.warning(str(len(_f_gal) - len(_urls_gal))
-                                   + " photo(s) n'ont pas pu être enregistrées ; "
-                                     "les autres partent avec la soumission.")
-                if _i_gal.strip().startswith("http"):
-                    _urls_gal.append(_i_gal.strip())
-                for _ls in _liens_sup:
-                    if _ls and str(_ls).strip().startswith("http"):
-                        _urls_gal.append(str(_ls).strip())
-                _stock_gal = " | ".join(_urls_gal) if _urls_gal else None
-                _soumettre({
-                    "type_contenu": _rub_gal,
-                    "titre": _t_gal.strip(),
-                    "contenu_texte": _x_gal.strip() or None,
-                    "image_url": _stock_gal,
-                    # convention v7.27.0 : fichier_url porte la signature
-                    "fichier_url": _a_gal.strip() or None,
-                    "date_evenement": _d_gal.isoformat() if _d_gal else None,
-                    "lieu": _l_gal.strip() or None})
-                # les champs renaissent propres (génération suivante), y
-                # compris les champs de lien ajoutés par le +
-                st.session_state["com_gal_gen"] = _g_gen + 1
-                st.session_state.pop("com_gal_nb_liens", None)
-
-
 # ---------------- 🎵 MUSIQUE ----------------
 def _onglet_musique():
     st.caption("🎵 Deux façons de soumettre un morceau : fichier MP3 (hébergement diocèse) OU lien "
@@ -579,9 +354,8 @@ def show_communication():
     # n'ont AUCUNE mémoire entre rafraîchissements — chaque coche ou bouton,
     # « 💾 Enregistrer la couverture », « 📨 Soumettre »… ramenait à l'onglet
     # primaire. Le sélecteur, lui, retient la section active toute la session).
-    # v7.27.0 — 7 onglets : « 🖼️ Galerie + » s'insère AVANT « 🎵 Musique ».
     _onglets_com = ["🙏 Prière / Méditation", "📺 Bandes défilantes", "🖼️ Affiches & Bandes-annonces",
-                    "🕯️ Thème pastoral", "🖼️ Galerie +", "🎵 Musique", "📔 Journal des publications"]
+                    "🕯️ Thème pastoral", "🎵 Musique", "📔 Journal des publications"]
     _com_actif = st.radio("Section", _onglets_com, key="com_onglet",
                           horizontal=True, label_visibility="collapsed")
     st.markdown("---")
@@ -594,8 +368,6 @@ def show_communication():
     elif _com_actif == _onglets_com[3]:
         _onglet_theme()
     elif _com_actif == _onglets_com[4]:
-        _onglet_galerie()
-    elif _com_actif == _onglets_com[5]:
         _onglet_musique()
     else:
         _onglet_journal()
