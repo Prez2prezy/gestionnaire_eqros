@@ -261,7 +261,7 @@ from mysteres import get_mysteres_du_jour, COULEURS_TYPES, MYSTERES, get_mystere
 # v7.9.8 — UNE SEULE version pour TOUTE la vue : la carte d'accueil affichait
 # encore « v7.6 » (jamais suivie à chaque livraison) — désormais la carte et
 # le pied de page lisent la MÊME constante, mise à jour à chaque version.
-_VERSION_APPLI = "v7.27.0"
+_VERSION_APPLI = "v7.27.1"
 
 # v7.9.9 — la page Facebook du Mouvement / du diocèse : renseignée, l'icône
 # apparaît dans la barre de copyright du pied de page (même disposition que
@@ -5870,7 +5870,7 @@ def _carte_cotisation_membre(membre):
     try:
         _recu = c.execute("""SELECT numero_recu, montant, type_abonnement,
                                     date_paiement, mode_paiement, origine, enregistre_par,
-                                    montant_attendu
+                                    montant_attendu, cree_le
                              FROM abonnements
                              WHERE membre_id=? AND annee_debut=? AND statut='paye'""",
                           (_mid, _annee)).fetchone()
@@ -5899,7 +5899,7 @@ def _carte_cotisation_membre(membre):
             cotis_recu_numero_attribuer(_mid, _annee)
             _recu = c.execute("""SELECT numero_recu, montant, type_abonnement,
                                         date_paiement, mode_paiement, origine, enregistre_par,
-                                        montant_attendu
+                                        montant_attendu, cree_le
                                  FROM abonnements
                                  WHERE membre_id=? AND annee_debut=? AND statut='paye'""",
                               (_mid, _annee)).fetchone() or _recu
@@ -5929,6 +5929,23 @@ def _carte_cotisation_membre(membre):
             porteur=_reglages.get("cotis_porteur"),
             echeance_iso=str(_reglages.get(_ech_cle)))
             if _recu[0] else None)
+        # v7.27.1 — LA FENÊTRE DES SEPT JOURS (la demande de la maison) :
+        # la grande carte verte campe SEPT JOURS après l'émission du reçu
+        # (`cree_le`, sinon sa date), puis une ligne compacte prend le
+        # relais. Le versement partiel ne dort jamais : il attend son
+        # complément, la carte reste tant qu'il reste à régler.
+        _lim_carte = datetime.now() - timedelta(days=7)
+        _inst_carte = ((_recu[8] if len(_recu) > 8 and _recu[8] else _recu[3])
+                       or "")
+        try:
+            _fraiche_carte = (datetime.fromisoformat(str(_inst_carte))
+                              >= _lim_carte)
+        except Exception:
+            try:
+                _fraiche_carte = (date.fromisoformat(str(_inst_carte)[:10])
+                                  >= (date.today() - timedelta(days=7)))
+            except Exception:
+                _fraiche_carte = False
         if _partiel_carte:
             _reste_carte = int(_att_carte) - _vers_carte
             _att_txt = f"{int(_att_carte):,}".replace(",", " ")
@@ -5944,7 +5961,7 @@ def _carte_cotisation_membre(membre):
                 f' · dernier versement le {_d_aff}<br>'
                 f'{_ligne_recu}</div>'
                 '</div>', unsafe_allow_html=True)
-        else:
+        elif _fraiche_carte:
             st.markdown(
                 '<div style="background:linear-gradient(135deg,#e8f5e9 0%,#c8e6c9 100%);'
                 ' border:1.5px solid #66bb6a; border-radius:15px; padding:16px;'
@@ -5955,6 +5972,21 @@ def _carte_cotisation_membre(membre):
                 f' · {_mont_txt} FCFA · payée le {_d_aff}<br>'
                 f'{_ligne_recu}</div>'
                 '</div>', unsafe_allow_html=True)
+        else:
+            # v7.27.1 — LA LIGNE COMPACTE DES SEPT JOURS PASSÉS : la bonne
+            # nouvelle a fait son temps de vérification ; l'année reste dite,
+            # en une ligne fine, et le reçu ne quitte jamais la maison — il
+            # se télécharge ici comme avant, et vit dans « 💰 État de mes
+            # cotisations » (les archives le dorment versement par
+            # versement).
+            st.markdown(
+                '<div style="background:#e8f5e9; border:1px solid #a5d6a7;'
+                ' border-radius:10px; padding:8px 12px; margin:10px;'
+                ' color:#1b5e20; font-size:0.86rem; line-height:1.6;">'
+                f'✅ {_nature} — à jour · année pastorale '
+                f'{get_periode_pastorale()[0]}/{get_periode_pastorale()[0] + 1}'
+                f' · {_mont_txt} FCFA · payée le {_d_aff} · {_ligne_recu}</div>',
+                unsafe_allow_html=True)
         if _recu_pdf:
             st.download_button("🧾 Mon reçu numéroté (PDF)",
                                data=_recu_pdf,
@@ -5963,6 +5995,16 @@ def _carte_cotisation_membre(membre):
                                key=f"cotis_recu_pdf_{_annee}")
         st.caption("🧾 Scanne le QR du reçu (ou ouvre son lien) : l'écran public "
                    "confirme son authenticité — un reçu inventé ne vérifie rien.")
+        if not _partiel_carte:
+            if _fraiche_carte:
+                st.caption("🕊️ Cette carte campe sept jours après l'émission du "
+                           "reçu, le temps de vérifier tranquille — puis une ligne "
+                           "compacte prend le relais, ton reçu reste téléchargeable "
+                           "ici.")
+            else:
+                st.caption("🕊️ La grande carte des sept jours est passée : ton reçu "
+                           "reste téléchargeable ici, et le détail de l'année vit "
+                           "dans « 💰 État de mes cotisations ».")
     else:
         # v7.14.2 — LA PERSONNALISATION : une seule ligne de tarif par
         # carte, celle du membre qui la lit ; les deux échéances de
