@@ -66,7 +66,7 @@ def lire(chemin):
 
 print("\n=== 1. LA VERSION ET LA COMPILATION ===")
 _vue = lire("views/view_espace_membre.py")
-ok('_VERSION_APPLI = "v7.27.0"' in _vue, "la vue dit v7.27.0 (actualisée)")
+ok('_VERSION_APPLI = "v7.27.1"' in _vue, "la vue dit v7.27.1 (actualisée)")
 ok('v7.25.4">' not in _vue, "aucune vieille version n'affiche à l'écran")
 # Le livret et sa cache ne bougent PAS cette fois : rien à re-télécharger.
 _livret = lire("static/livret_dizaine.html")

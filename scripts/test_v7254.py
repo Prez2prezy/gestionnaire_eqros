@@ -77,7 +77,7 @@ print("\n=== 1. LA VERSION ET LA COMPILATION ===")
 _vue = lire("views/view_espace_membre.py")
 # v7.27.0 — la vue avance (le point des cotisations traverse le pont) ; le
 # livret et sa cache restent à la v7.25.4 : la page du pont n'a pas bougé.
-ok('_VERSION_APPLI = "v7.27.0"' in _vue, "la vue dit v7.27.0 (actualisée)")
+ok('_VERSION_APPLI = "v7.27.1"' in _vue, "la vue dit v7.27.1 (actualisée)")
 _livret = lire("static/livret_dizaine.html")
 ok('const VERSION = "v7.25.4"' in _livret, "le livret dit v7.25.4")
 ok('v7.25.3">' not in _livret, "aucune vieille version n'affiche à l'écran")
