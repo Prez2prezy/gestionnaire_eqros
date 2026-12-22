@@ -2764,6 +2764,42 @@ l'abonnement déclarables. »
   base de production n'est jamais touchée.
 - `_VERSION_APPLI = "v7.16.6"`.
 
+### 93. v7.27.1 — La carte verte des sept jours : le reçu campe, puis une ligne compacte prend le relais
+
+MOT DU USER (l'éclaircissement des captures, puis la demande) : « Je ne sais pas comment tu as
+pu avoir 2 captures différentes mais je t'assure qu'il n'y a qu'un et unique reçu... Il n'existe
+pas de "CCT-2026-00002". Quant à la carte verte du réabonnement, si elle n'avait pas de durée
+d'affichage (elle en a en réalité mais assez longue), il faut en mettre. Je préconise 7 jours
+après son émission. » — (le « CCT-2026-00002 · 9 000 · 18/11 » était une mauvaise lecture du
+zoom réduit de la capture par la description automatique ; la base ne porte qu'UN reçu :
+COT-2026-00002, 5 000 FCFA, 06/12/2026. Aucun doublon, rien à dédoublonner.)
+
+- **LA FENÊTRE DES SEPT JOURS** — la grande carte verte « ✅ Réabonnement / Abonnement — à
+  jour » (l'accueil, `_carte_cotisation_membre`) campe SEPT JOURS après l'émission du reçu :
+  l'instant porte par `cree_le` (l'ancienne route sans instant replie sur `date_paiement` —
+  le même repli que le fil). À l'issue du septième jour, elle laisse la place. La règle se
+  dit SOUS LA CARTE (« 🕊️ Cette carte campe sept jours après l'émission du reçu... ») — le
+  membre sait pourquoi sa carte rapetisse.
+- **LA LIGNE COMPACTE PREND LE RELAIS** — passé le septième jour, une ligne fine verte dit
+  l'essentiel (« ✅ Réabonnement — à jour · année pastorale 2026/2027 · 5 000 FCFA · payée le
+  06/12/2026 · 🧾 Reçu n° COT-2026-00002 ») et LE BOUTON « 🧾 Mon reçu numéroté (PDF) » reste
+  en dessous — le reçu ne quitte jamais la maison, il se télécharge comme avant ; le détail
+  de l'année vit dans « 💰 État de mes cotisations » (les archives le dorment versement par
+  versement). Le reçu du 06/12/2026, émis avant la mise en service, passe en compact DÈS la
+  livraison — c'est la réponse à la préoccupation « quand partira-t-il ? ».
+- **LE PARTIEL NE DORT PAS** — la carte jaune « 🟡 versement partiel » ignore la fenêtre :
+  tant qu'il reste à régler, la carte campe (une dette ne prend pas congé). Sans aucun reçu,
+  la carte violette « ⏳ Rappel » reste inchangée.
+- **RIEN AILLEURS** — le fil et l'encart gardent leur fenêtre de trois jours (« ✅ Réglés —
+  les dernières 24 heures ») ; le point du pont (`cotis`/`cotisan`) et MaDizaine ne bougent
+  pas : le point lit la dette, pas l'affichage.
+- **Banc d'épreuve** — `scripts/banc_carte_verte.py` (7 ✅ : reçu frais → grande, 7 jours -
+  60 s → grande encore, 8 jours → compacte avec le PDF proposé, repli `date_paiement`
+  frais/vieux, versement partiel → jaune, sans reçu → violette, captions de règle portés aux
+  deux éclats). Régressions repassées et actualisées (la version) : v7.27.0 (40 ✅), v7.26.0
+  (82 ✅), v7.25.4 (83 ✅). La base de production n'est jamais touchée.
+- `_VERSION_APPLI = "v7.27.1"`.
+
 ### 92. v7.27.0 — Le point des cotisations traverse le pont : la carte « 👤 Mon profil » du téléphone le porte
 
 MOT DU USER (la bénédiction des patches, puis la demande) : « Tout est comme souhaité et ça
@@ -2800,6 +2836,29 @@ informations elles se rendent sur le web. »
   cache (`livret-v7254`) restent intouchés — rien à re-télécharger pour les téléphones.
 - `_VERSION_APPLI = "v7.27.0"` · patch MA DIZAINE **v1.3** (`versionCode 4`, `versionName
   "1.3"`) — l'application se reconstruit sur place (Android Studio), aucun APK expédié.
+- **LA LEÇON DU MAIN (vécue le 22/12/2026, la maison la confirme)** — le patch « 2 fichiers »
+  de la v7.27.0 n'est qu'un extrait : l'application web n'exécute que ce que son point
+  d'entrée (le « main ») porte. Collé à côté, le patch ne vivait pas — l'Espace servait
+  l'ancien code, donc ni « ma dette » à l'écran ni le point de cotisations dans MaDizaine,
+  quel que soit le « 🔄 Actualiser depuis l'Espace ». La mise à jour du main par la maison a
+  tout aligné d'un coup (« ma dette » s'affiche ✅). LA RÈGLE : à chaque patch, le collage
+  atterrit dans le fichier que le main utilise réellement — ou le main est mis à jour —
+  avant tout essai sur le téléphone.
+- **LE REÇU NE S'EN VA PAS (vérifié le même jour par `scripts/banc_recu_permanent.py`,
+  5 ✅)** — le reçu du 06/12/2026 revu le 22/12 (fenêtre de trois jours dépassée depuis le
+  09/12) : les deux fenêtres « ✅ Réglés — les dernières 24 heures » (fil + encart) se
+  taisent, comme voulu ; mais la carte verte « ✅ Réabonnement — à jour » le porte toujours
+  (nature · année · montant · payée le 06/12/2026 · reçu n° · bouton « 🧾 Mon reçu numéroté
+  (PDF) » · QR d'authenticité), les « 📚 Les archives — versement par versement » de
+  l'encart le dorment avec son reçu n° (tiroir ouvert quand le registre porte aussi des
+  cotisations diverses), et la table `abonnements` le garde définitivement — le QR reste
+  vérifiable. Rien à faire : la fenêtre de trois jours RANGE la notification, elle n'efface
+  jamais le reçu. La carte verte vit le temps de l'année pastorale : à la prochaine année,
+  elle portera le nouveau reçu — l'ancien reste en base, vérifiable par son QR.
+  **Complément v7.27.1** (le même jour, section 93 ci-dessus) : la grande carte verte campe
+  désormais SEPT JOURS après l'émission du reçu, puis une ligne compacte prend le relais —
+  le reçu reste téléchargeable, en archives et en base ; seul l'AFFICHAGE change, jamais la
+  conservation.
 
 ### 91. v7.26.0 — Le grand chantier du Tutoriel : la fusion — une seule porte
 
