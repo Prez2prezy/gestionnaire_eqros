@@ -659,7 +659,7 @@ MYSTERES_THEMATIQUES = {
 
 
 # 🛒 VITRINE — où se procurer le livret (personnalisez librement) :
-OU_SE_PROCURER = ("Le livret de méditation du mois du Rosaire est disponible. ")
+OU_SE_PROCURER = ("Le livret de méditation du mois du Rosaire est en rupture. ")
 #                  "auprès des Équipes du Rosaire de votre paroisse, pendant tout "
  #                 "le mois du Rosaire, au prix de 500 FCFA.")
 
