@@ -1,5 +1,62 @@
 # ====================================================================
 # view_espace_membre.py — VERSION 7.8.11 (mise en page du feuillet)
+# v7.27.0 : LA GALERIE + DIT LA CHAÎNE VRAIE — les Souvenirs 🏞️ et
+#   Témoignages 💬 sont posés par le Service Communication (onglet
+#   « 🖼️ Galerie + » du canal 📡, avant « 🎵 Musique »), validés au
+#   SAS par le diocèse, puis montrés ici à toute la communauté.
+#   Et l'✨ Évangile (AELF) se prépare en avance : curseur de date
+#   « ⬅️ Hier / Demain ➡️ » + auto-avance après chaque soumission.
+# v7.26.4 : LA CARTE « 🔔 ME RAPPELER MA DIZAINE » VIT AU GRAND JOUR
+#   (le mot de la maison : « il faut revoir son fonctionnement — il m'est
+#   avis qu'il n'est pas opérationnel. Il vaut mieux traiter avant de
+#   filmer! »). Trois grains : ① LA PREUVE IMMÉDIATE — le téléphone qui
+#   dit oui reçoit TOUT DE SUITE sa notification de bienvenue (« C'est
+#   noté », posée dans app.py via services.push_bienvenue), plus jamais
+#   un oui lancé dans le noir qui ne prouve rien avant la prochaine ronde ;
+#   ② LA CHAÎNE EN DIRECT — la carte affiche l'état vivant des rondes
+#   (services.rondes_etat_texte : ronde servie, rappels partis, prochaine
+#   à venir) au lieu de laisser le fidèle deviner ; ③ LA VÉRITÉ SUR
+#   TELEGRAM — tant que le token n'est pas branché sur la maison, la carte
+#   le dit honnêtement (« pas encore branché sur cette maison ») au lieu
+#   d'envoyer attendre un rappel qui ne peut pas partir. Et le grelon
+#   scripts/rondes_cron.py (crontab) fait frapper les 4 rondes à l'heure
+#   même quand personne ne visite l'application.
+# v7.26.3 : LA RUBRIQUE « 🙏 VOS INTENTIONS À UNE ÉQUIPE » NE S'EFFACE PLUS
+#   (le mot de la maison, capture à l'appui : « n'est toujours pas
+#   disponible »). La cause vraie était SILENCIEUSE : un visiteur arrivé au
+#   niveau DIOCÈSE (sans QR de paroisse — ni ?p=, ni paroisse_origine)
+#   laissait pid=None et la carte se taisait (`if not pid: return`) — de
+#   même pour une paroisse sans équipe. Désormais : paroisse du contexte
+#   d'abord ; sinon TOUTES les équipes du diocèse, CHACUNE ÉTIQUETÉE DE SA
+#   PAROISSE (« Équipe Jean-Paul II — Saint-Joseph ») au sélecteur, dans le
+#   titre du choix et dans le message de succès ; et si la base ne compte
+#   aucune équipe du tout, la carte reste à l'œil avec sa bannière et un mot
+#   d'attente. L'intention part toujours chez l'équipe choisie : son
+#   responsable la reçoit dans « 📌 Suivi et Agenda → 🙏 », la Zone du jour
+#   de SA paroisse la recueille. Aucun autre pixel ne bouge.
+# v7.26.2 : LA RUBRIQUE « 🙏 VOS INTENTIONS À UNE ÉQUIPE » REPREND SA PLACE
+#   À L'ŒIL (le retour de la maison : « elle a disparu sinon a été aplatie »)
+#   : le dépliant « 📿 Découvrez les Équipes du Rosaire ! » — revenu dans le
+#   fil en v7.26.1 DÉPLIÉ (rentrée pastorale) — noyait sous ses ~3 500 px
+#   la rubrique des intentions (à ~3 600 px du haut de l'Accueil : plus
+#   rien à l'écran, la carte dorée écrasée entre le dépliant et « 🕯️ Un
+#   jour, une dizaine »). Le code du dépliant annonçait déjà le geste :
+#   « Repassez à False quand la période de présentation sera finie » — la
+#   période est finie : DEPLIANT_OUVERT repasse à False, le dépliant se
+#   présente PLIÉ À L'ARRIVÉE (une carte, qui s'ouvre d'un clic, comme en
+#   v7.25.3), et l'Accueil redevient court : bienvenue → dépliant plié →
+#   🙏 intentions → 🕯️ dizaine → fil. Aucun autre pixel ne bouge.
+# v7.26.1 : LE TUTORIEL TEXTUEL PREND SA RETRAITE (la demande : « retirer
+#   le tutoriel anciennement mis sur l'espace ») : la rubrique « 🎓
+#   Tutoriel » (v7.26.0) quitte les deux menus, le routage des deux espaces,
+#   le pied de page et le fil — l'enseignement vit désormais dans les VIDÉOS
+#   du tutoriel de la maison. Le dépliant « 📿 Découvrez les Équipes du
+#   Rosaire ! » reprend sa place d'antan dans le fil de l'actualité (plié à
+#   volonté, comme avant la fusion). ET LE « 💰 TOUT RÉGLER » DIT TOUT : le
+#   panneau de déclaration rassemble TOUTES les dettes du registre — les
+#   lignes d'expéditions dues, la mensuelle pas encore déclarée et le
+#   restant de l'abonnement — un seul geste, jamais une ligne oubliée
+#   derrière le total (avant : une seule ligne s'affichait).
 # v7.26.0 : LE GRAND CHANTIER DU TUTORIEL — LA FUSION (les réponses du 11
 #   décembre : « une rubrique, le contenu découverte absorbé, une seule
 #   porte ») : la rubrique « 🎓 Tutoriel » entre DERNIÈRE dans les menus
@@ -261,7 +318,9 @@ from mysteres import get_mysteres_du_jour, COULEURS_TYPES, MYSTERES, get_mystere
 # v7.9.8 — UNE SEULE version pour TOUTE la vue : la carte d'accueil affichait
 # encore « v7.6 » (jamais suivie à chaque livraison) — désormais la carte et
 # le pied de page lisent la MÊME constante, mise à jour à chaque version.
-_VERSION_APPLI = "v7.27.1"
+# v7.26.4 — la carte « 🔔 Me rappeler ma dizaine » vit au grand jour :
+# preuve immédiate au oui, état vivant des rondes, vérité sur Telegram.
+_VERSION_APPLI = "v7.27.3"
 
 # v7.9.9 — la page Facebook du Mouvement / du diocèse : renseignée, l'icône
 # apparaît dans la barre de copyright du pied de page (même disposition que
@@ -288,13 +347,13 @@ LIEN_YOUTUBE_CHAINE = "https://www.youtube.com/channel/UCK3pN76H1lTlIyjsIrYMTXw"
 # ====================================================================
 # NAVIGATION
 # ====================================================================
-# v7.26.0 — LE GRAND CHANTIER DU TUTORIEL : « 🎓 Tutoriel » entre
-# DERNIÈRE dans les deux menus — tous les indices existants (?r=0…4
-# public, ?r=0…5 membre, liens codés en dur ?r=1 et ?r=2 compris) ne
-# bougent pas d'un cran ; sans sous-rubriques : la page est une seule
-# suite d'étapes dorées.
-RUBRIQUES_MEMBRE = ["🏠 Actualités", "🕯️ Thème", "📿 Rosaire", "📅 Mes évènements", "🖼️ Galerie +", "📖 Archives", "🎓 Tutoriel"]
-RUBRIQUES_PUBLIC = ["🏠 Actualités", "📿 Rosaire", "🕯️ Thème", "🖼️ Galerie +", "📖 Archives", "🎓 Tutoriel"]
+# v7.26.1 — LE TUTORIEL TEXTUEL PREND SA RETRAITE : « 🎓 Tutoriel » quitte
+# les deux menus (la demande : « retirer le tutoriel anciennement mis sur
+# l'espace ») — les indices ?r=0…4 public et ?r=0…5 membre, les liens codés
+# en dur ?r=1 et ?r=2 restent exactement à leur place ; un vieux lien
+# ?r=5 / ?r=6 (l'ancienne rubrique) retombe paisiblement sur l'accueil.
+RUBRIQUES_MEMBRE = ["🏠 Actualités", "🕯️ Thème", "📿 Rosaire", "📅 Mes évènements", "🖼️ Galerie +", "📖 Archives"]
+RUBRIQUES_PUBLIC = ["🏠 Actualités", "📿 Rosaire", "🕯️ Thème", "🖼️ Galerie +", "📖 Archives"]
 SOUS_RUBRIQUES = {
     "🕯️ Thème": ["🔭 Vue d'ensemble", "🎓 Enseignements", "💬 Discussions"],
     "📿 Rosaire": ["Le Rosaire chez les Équipiers", "Le Rosaire thématique"],
@@ -4514,17 +4573,20 @@ def _render_coin_affiche(pid=None):
                 f'</div></div>', unsafe_allow_html=True)
 
 # ====================================================================
-# v7.26.0 — LE GRAND CHANTIER DU TUTORIEL — LA FUSION : le dépliant
-# « 📿 Découvrez les Équipes du Rosaire ! » quitte le fil de l'actualité
-# et vit désormais DANS la rubrique « 🎓 Tutoriel » (Partie 1), mot pour
-# mot — photos comprises. La rubrique est posée en DERNIER dans les deux
-# menus ; le fil garde la carte-porte dorée (_carte_porte_tutoriel).
+# v7.26.1 — LE DÉPLIANT REPREND SA PLACE DANS LE FIL (la demande :
+# « retirer le tutoriel anciennement mis sur l'espace ») : le corps du
+# dépliant « 📿 Découvrez les Équipes du Rosaire ! » (bandeau, sections,
+# carte « rejoindre une équipe ») redevient le dépliant pliable d'antan,
+# affiché dans le fil de l'actualité du public.
 # ====================================================================
-def _decouverte_briques(paroisse_id=None):
-    """📿 LES BRIQUES DE DÉCOUVERTE (v7.26.0 — la fusion) : tout le corps
-    du dépliant « Découvrez les Équipes du Rosaire ! » (bandeau, sections,
-    carte « rejoindre une équipe »), assemblé ici pour la Partie 1 du
-    Tutoriel — le contenu vit UNE fois, dans la rubrique.
+# 📿 v7.26.2 — la période de présentation (la rentrée pastorale) est finie :
+# le dépliant se présente PLIÉ À L'ARRIVÉE — l'Accueil redevient court et la
+# rubrique « 🙏 Vos intentions à une équipe » reprend sa place à l'œil.
+# Repassez à True pour une nouvelle campagne de présentation (dépliant
+# déplié à l'arrivée), puis à False une fois la campagne passée.
+DEPLIANT_OUVERT = False
+def _depliant_mouvement(paroisse_id=None):
+    """📿 Dépliant « vivant » du Mouvement — Espace COMMUNAUTAIRE uniquement.
     Toutes les images se configurent dans le bloc PHOTOS ci-dessous."""
     # ============ 📷 IMAGES DU DÉPLIANT — collez vos URLs ici ============
     PHOTO_BANDEAU    = "https://i.ibb.co/wZxs04Pn/Ekip0.jpg"   # grande photo sous le bandeau https://i.ibb.co/LdM54KB3/Ekip1.jpg(facultatif)
@@ -4650,232 +4712,30 @@ def _decouverte_briques(paroisse_id=None):
                 '@media (min-width:769px) { .dpl-photo { height:230px; } }'
                 '</style>', unsafe_allow_html=True)
 
-    # v7.26.0 — LA FUSION : les briques partent telles quelles dans la
-    # Partie 1 du Tutoriel (« 📿 Découvre les Équipes du Rosaire ») — plus
-    # de <details>, plus de consigne, plus de chapelet-de-pliage : la
-    # rubrique EST la porte, la page se lit du haut vers le bas.
-    return _corps
-
-#     st.markdown(
-#         '<details class="depliant-eq76" style="background:#121a45 !important; border:1px solid #FFD700; '
-#         'border-radius:15px; margin:12px 10px; overflow:hidden;">'
-#         '<summary style="cursor:pointer; padding:12px 14px; background:linear-gradient(135deg,#1A237E,#4527a0); text-align:center;">'
-#         '<div class="dpl-titre-g" style="font-size:clamp(0.95rem, 4.3vw, 1.25rem); '
-#         'white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">'
-#         '📿 Découvrez les Équipes du Rosaire !</div>'
-#         '<div style="color:#e8eaf6 !important; font-size:clamp(0.7rem, 3vw, 0.82rem); font-weight:normal; margin-top:2px;">'
-#         'cliquez pour déplier ▾</div></summary>' + _corps + '</details>', unsafe_allow_html=True)
-
-
-# ====================================================================
-# v7.26.0 — LE GRAND CHANTIER DU TUTORIEL — LES OUTILS DE LA RUBRIQUE
-# ====================================================================
-
-# 📷 La capture de la maison (images/tutoriel/) est cherchée à côté du
-# module d'abord (adresse certaine, où que la maison soit installée),
-# puis au coin habituel — comme le logo.
-_CHEMINS_TUTORIEL = (
-    os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir,
-                 "images", "tutoriel"),
-    os.path.join("images", "tutoriel"),
-)
-_CAPTURE_TUTORIEL_MEMORISE = {}
-
-
-def _capture_tutoriel_b64(nom_fichier):
-    """📷 LA CAPTURE DE LA MAISON (v7.26.0) : lit images/tutoriel/<nom>
-    et la rend en base64 — relevée UNE fois puis mémorisée (comme le
-    logo du pied de page). Chaîne vide si absente : la page ne casse
-    jamais pour une image."""
-    memo = _CAPTURE_TUTORIEL_MEMORISE.get(nom_fichier)
-    if memo is not None:
-        return memo
-    donnee = ""
-    for _dossier in _CHEMINS_TUTORIEL:
-        try:
-            chemin = os.path.join(_dossier, nom_fichier)
-            with open(chemin, "rb") as f:
-                donnee = base64.b64encode(f.read()).decode("ascii")
-            break
-        except Exception:
-            continue
-    _CAPTURE_TUTORIEL_MEMORISE[nom_fichier] = donnee
-    return donnee
-
-
-def _render_page_tutoriel(paroisse_id=None, est_membre=False, matloc=None):
-    """🎓 LE TUTORIEL (v7.26.0 — la fusion, une seule porte) :
-    Partie 1 — « 📿 Découvre les Équipes du Rosaire » : le dépliant du fil
-      de l'actualité vit ICI (mot pour mot, photos comprises) ;
-    Partie 2 — « 📲 Pose le raccourci Rosaire » : les gestes des pages
-      d'installation (install_rosaire*.html — qui restent au service des
-      QR et des flyers), rendus en étapes dorées 1→6 — l'avertissement des
-      veilles navigateurs (WhatsApp, Instagram…), Android ⋮, iPhone
-      Partager, la capture du diocèse, et la note du bouton « 📲 Installer
-      l'application » qui s'offre tout seul.
-    Style de la maison : bleu nuit #1A237E / #283593, liseré or #FFD700,
-    écriture Georgia. La page se lit du haut vers le bas — une seule
-    suite d'étapes, aucun dépliant à ouvrir."""
-    _base_retour = "?espace=1&nav=1&r=0"
-    if est_membre and matloc:
-        _base_retour += "&matloc=" + urllib.parse.quote(str(matloc))
-    if paroisse_id:
-        _base_retour += "&p=" + str(paroisse_id)
-
+    _attr_ouvert = " open" if DEPLIANT_OUVERT else ""
+    # v7.13.0 — la consigne VIT avec le dépliant : « cliquez pour replier ▴ »
+    # quand il est déplié, « cliquez pour déplier ▾ » quand il est plié.
+    _consigne = "cliquez pour replier ▴" if DEPLIANT_OUVERT else "cliquez pour déplier ▾"
     st.markdown(
-        '<style>'
-        '.tuto-etape { background:#1a2150; border:1px solid #27306b; border-left:5px solid #FFD700;'
-        ' border-radius:12px; padding:14px 16px; margin:10px 0; }'
-        '.tuto-num { display:flex; align-items:center; justify-content:center;'
-        ' width:34px; height:34px; border-radius:50%; background:linear-gradient(135deg,#FFD700,#C9A227);'
-        ' color:#1A237E; font-weight:bold; font-size:1.05rem; font-family:Georgia,serif;'
-        ' box-shadow:0 3px 10px rgba(0,0,0,.4); flex:0 0 34px; }'
-        '.tuto-fleche { display:flex; gap:12px; align-items:flex-start; }'
-        '.tuto-touche { display:inline-block; background:#121a45; border:1px solid #FFD700;'
-        ' border-radius:8px; padding:3px 12px; color:#FFD000; font-weight:bold;'
-        ' font-family:Georgia,serif; margin:2px; white-space:nowrap; }'
-        '</style>', unsafe_allow_html=True)
-
-    # ── LA BANNIÈRE ──
-    st.markdown(
-        '<div style="background:linear-gradient(135deg,#1A237E 0%,#283593 100%);'
-        ' border:2px solid #FFD700; border-radius:15px; padding:18px 16px;'
-        ' text-align:center; margin:2px 4px 12px 4px;">'
-        '<div class="dpl-titre-g" style="font-size:clamp(1.15rem, 5vw, 1.45rem);">'
-        '🎓 Tutoriel</div>'
-        '<div style="color:#ffffff; font-size:clamp(0.85rem, 3.6vw, 1rem);'
-        ' margin-top:6px; line-height:1.6;">Découvre les Équipes du Rosaire,<br>'
-        'pose le raccourci sur ton écran — et prie, plein écran, chaque jour.</div>'
-        '<div style="display:inline-block; margin-top:9px; background:rgba(255,215,0,0.14);'
-        ' border:1px solid #FFD700; border-radius:20px; padding:6px 16px; max-width:94%;'
-        ' color:#FFD000; font-size:0.78rem; line-height:1.65;">LES ÉQUIPES DU ROSAIRE — '
-        'DIOCÈSE DE GRAND-BASSAM · ' + _VERSION_APPLI + '</div></div>',
-        unsafe_allow_html=True)
-
-    # ── PARTIE 1 — DÉCOUVRE (le dépliant absorbé, mot pour mot) ──
-    st.markdown(
-        '<div style="background:linear-gradient(135deg,#1A237E,#4527a0); border:1px solid #FFD700;'
-        ' border-radius:14px; padding:10px 14px; text-align:center; margin:4px 4px 0 4px;">'
-        '<div class="dpl-titre-g" style="font-size:clamp(1.0rem, 4.5vw, 1.2rem);">'
-        '📿 Partie 1 — Découvre les Équipes du Rosaire</div>'
-        '<div style="color:#e8eaf6; font-size:clamp(0.75rem, 3.2vw, 0.9rem); margin-top:4px;">'
-        'Un Mouvement d&#8217;Église · Une École de Prière · Un Esprit Missionnaire</div></div>',
-        unsafe_allow_html=True)
+        '<details class="depliant-eq76"' + _attr_ouvert + ' style="background:#121a45 !important; border:1px solid #FFD700; '
+        'border-radius:15px; margin:12px 10px; overflow:hidden;">'
+        '<summary style="cursor:pointer; padding:12px 14px; background:linear-gradient(135deg,#1A237E,#4527a0); text-align:center;">'
+        '<div class="dpl-titre-g" style="font-size:clamp(0.95rem, 4.3vw, 1.25rem); '
+        'white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">'
+        '📿 Découvrez les Équipes du Rosaire !</div>'
+        '<div id="dpl-dec-consigne" style="color:#e8eaf6 !important; font-size:clamp(0.7rem, 3vw, 0.82rem); font-weight:normal; margin-top:2px;">'
+        + _consigne + '</div></summary>' + _corps + '</details>', unsafe_allow_html=True)
     try:
-        st.markdown(_decouverte_briques(paroisse_id), unsafe_allow_html=True)
-    except Exception as _e:
-        logger.warning("tutoriel: briques de découverte indisponibles (%r)", _e)
-        st.info("📿 La présentation des Équipes du Rosaire n'est pas disponible "
-                "pour l'instant — continue, l'installation t'attend juste en dessous.")
-
-    # ── PARTIE 2 — INSTALLE (les gestes des pages d'installation) ──
-    st.markdown(
-        '<div style="background:linear-gradient(135deg,#1A237E,#4527a0); border:1px solid #FFD700;'
-        ' border-radius:14px; padding:10px 14px; text-align:center; margin:14px 4px 2px 4px;">'
-        '<div class="dpl-titre-g" style="font-size:clamp(1.0rem, 4.5vw, 1.2rem);">'
-        '📲 Partie 2 — Pose le raccourci Rosaire sur ton écran d&#8217;accueil</div>'
-        '<div style="color:#e8eaf6; font-size:clamp(0.75rem, 3.2vw, 0.9rem); margin-top:4px;">'
-        'Deux minutes, une seule fois — et l&#8217;Espace de Prière s&#8217;ouvre plein écran,'
-        ' comme une vraie application.</div></div>',
-        unsafe_allow_html=True)
-
-    _etapes = [
-        (1, "🧭", "Ouvre cette page dans le navigateur",
-         "Chrome ou Safari — pas dans une autre application. Si tu as ouvert ce lien depuis "
-         "WhatsApp, Instagram ou Facebook, touche d&#8217;abord <b>⋮</b> (ou <b>⋯</b> en haut) "
-         "&#8594; <b>«&nbsp;Ouvrir dans le navigateur&nbsp;»</b> : le geste de la pose "
-         "n&#8217;existe que dans le navigateur."),
-        (2, "🤖", "Sur Android",
-         "Touche le menu <span class='tuto-touche'>&#8942;</span> du navigateur,"
-         " en haut à droite."),
-        (3, "🍎", "Sur iPhone",
-         "Touche <span class='tuto-touche'>Partager &#8593;</span> (le carré avec la flèche),"
-         " en bas de l&#8217;écran Safari."),
-        (4, "📌", "Choisis «&nbsp;Ajouter à l&#8217;écran d&#8217;accueil&nbsp;»",
-         "Dans la liste qui s&#8217;ouvre, touche <b>«&nbsp;Ajouter à l&#8217;écran"
-         " d&#8217;accueil&nbsp;»</b> — le téléphone connaît le geste."),
-        (5, "✨", "Valide — le raccourci prend son vrai visage",
-         "<b>Rosaire</b> et son chapelet doré se posent sur ton écran d&#8217;accueil —"
-         " comme une vraie application."),
-        (6, "🕊️", "C&#8217;est tout",
-         "À chaque ouverture, tu arrives directement dans ton Espace de Prière, plein écran —"
-         " ta «&nbsp;📿 Ta dizaine du jour&nbsp;» t&#8217;y attend."),
-    ]
-    for _n, _emo, _titre, _corps_etape in _etapes:
-        st.markdown(
-            '<div class="tuto-etape">'
-            '<div class="tuto-fleche"><div class="tuto-num">' + str(_n) + '</div>'
-            '<div style="flex:1;">'
-            '<div class="dpl-titre-g" style="font-size:clamp(0.95rem, 4vw, 1.05rem);'
-            ' margin-bottom:5px;">' + _emo + ' ' + _titre + '</div>'
-            '<div style="color:#e8eaf6; font-size:0.92rem; line-height:1.7;">'
-            + _corps_etape + '</div>'
-            '</div></div></div>', unsafe_allow_html=True)
-
-    # La capture du diocèse : ce que l'icône ouvre (images/tutoriel/).
-    _cap = _capture_tutoriel_b64("dizaine_du_jour.png")
-    if _cap:
-        st.markdown(
-            '<div style="background:#121a45; border:1px dashed #FFD700; border-radius:12px;'
-            ' padding:10px 12px; margin:0 4px 10px 4px; text-align:center;">'
-            '<img src="data:image/png;base64,' + _cap + '" alt="Ta dizaine du jour"'
-            ' style="max-width:100%; width:420px; border-radius:10px; border:1px solid #27306b;">'
-            '<div style="color:#8a93c9; font-size:0.78rem; margin-top:8px;">'
-            'Ce que l&#8217;icône ouvre : ta «&nbsp;📿 Ta dizaine du jour&nbsp;»,'
-            ' prête à égrener.</div></div>',
-            unsafe_allow_html=True)
-
-    # La note du « 📲 Installer l'application » (les pages d'installation
-    # l'offrent au geste beforeinstallprompt — le Tutoriel l'annonce).
-    st.markdown(
-        '<div style="background:rgba(255,213,79,0.12); border:1px solid #FFD54F; border-radius:12px;'
-        ' padding:12px 14px; margin:0 4px 12px 4px; text-align:center;">'
-        '<div style="color:#FFE082; font-size:0.85rem; line-height:1.7;">📲 Sur certains'
-        ' téléphones, un bouton doré <b>«&nbsp;Installer l&#8217;application&nbsp;»</b>'
-        ' s&#8217;offre tout seul — touche-le, accepte, c&#8217;est posé : plein écran,'
-        ' au bon visage.</div></div>', unsafe_allow_html=True)
-
-    # ── LA CLÔTURE — la porte de retour ──
-    st.markdown(
-        '<div style="text-align:center; margin:14px 4px 6px 4px;">'
-        '<a class="eqr-self" href="' + _base_retour + '" target="_self"'
-        ' style="display:inline-block; background:linear-gradient(135deg,#FFD700,#C9A227);'
-        ' color:#1A237E !important; padding:12px 30px; border-radius:30px; font-weight:bold;'
-        ' font-family:Georgia,serif; text-decoration:none; box-shadow:0 4px 16px rgba(0,0,0,.35);">'
-        '<span style="color:#1A237E !important;">📿 Entrer dans l&#8217;Espace de Prière</span></a>'
-        '<div style="color:#8a93c9; font-size:0.78rem; margin-top:10px;">'
-        'Une question ? Parle à ton responsable d&#8217;équipe — il t&#8217;accompagne. 🕊️</div></div>',
-        unsafe_allow_html=True)
-
-
-def _carte_porte_tutoriel(paroisse_id=None):
-    """🎓 LA CARTE-PORTE (v7.26.0 — la fusion) : le dépliant « Découvrez
-    les Équipes du Rosaire ! » a quitté le fil — à sa place, une carte
-    dorée compacte qui ouvre la rubrique « 🎓 Tutoriel » : la découverte
-    ET l'installation vivent dedans, une seule porte."""
-    try:
-        _idx = RUBRIQUES_PUBLIC.index("🎓 Tutoriel")
-    except ValueError:
-        _idx = len(RUBRIQUES_PUBLIC) - 1
-    _href = "?espace=1&nav=1&r=" + str(_idx)
-    if paroisse_id:
-        _href += "&p=" + str(paroisse_id)
-    st.markdown(
-        '<div style="background:linear-gradient(135deg,#1A237E 0%,#283593 100%);'
-        ' border:2px solid #FFD700; border-radius:15px; padding:16px;'
-        ' text-align:center; margin:2px 4px 10px 4px;">'
-        '<div class="dpl-titre-g" style="font-size:clamp(1.05rem, 4.5vw, 1.25rem);">'
-        '🎓 Le Tutoriel t&#8217;attend</div>'
-        '<div style="color:#ffffff; font-size:clamp(0.85rem, 3.6vw, 1rem);'
-        ' margin-top:6px; line-height:1.6;">Découvre les Équipes du Rosaire et pose le'
-        ' raccourci Rosaire sur ton écran d&#8217;accueil —<br>tout est dans la rubrique'
-        ' 🎓 <b>Tutoriel</b>, une seule porte.</div>'
-        '<a class="eqr-self" href="' + _href + '" target="_self"'
-        ' style="display:inline-block; background:linear-gradient(135deg,#FFD700,#C9A227);'
-        ' color:#1A237E !important; padding:10px 26px; border-radius:30px;'
-        ' font-weight:bold; font-family:Georgia,serif; text-decoration:none; margin-top:10px;">'
-        '<span style="color:#1A237E !important;">🎓 Ouvrir le Tutoriel</span></a>'
-        '</div>', unsafe_allow_html=True)
+        _comp_html(
+            "<script>(function(){"
+            "var d=window.parent.document;"
+            "var dt=d.querySelector('details.depliant-eq76'); if(!dt) return;"
+            "var c=d.getElementById('dpl-dec-consigne'); if(!c) return;"
+            "var maj=function(){c.textContent= dt.hasAttribute('open') ?"
+            " 'cliquez pour replier ▴' : 'cliquez pour déplier ▾';};"
+            "maj(); dt.addEventListener('toggle', maj);})();</script>", height=0)
+    except Exception:
+        pass
 
 
 def _render_actualites(pid=None):
@@ -5077,6 +4937,17 @@ def _carte_rappels_dizaine(est_membre=False, matloc=None, ouvert=False):
         st.caption("La chaîne fait sa ronde 4 fois par jour : **06h00 · "
                    "12h00 · 18h00 · 21h00**. Choisis comment ton téléphone "
                    "te réveille — les deux canaux peuvent vivre ensemble.")
+        # v7.26.4 — LA CHAÎNE EN DIRECT : l'état vivant des rondes, lu en
+        # base (la dernière servie aujourd'hui, les rappels partis, la
+        # prochaine à venir) — le fidèle voit que la chaîne respire, il ne
+        # devine plus dans le noir. Jamais d'exception vers la carte.
+        try:
+            from services import rondes_etat_texte as _etat_chaine
+            _etat_ch = (_etat_chaine() or "").strip()
+        except Exception:
+            _etat_ch = ""
+        if _etat_ch:
+            st.caption(_etat_ch)
         _c1, _c2 = st.columns(2)
         with _c1:
             st.markdown("**📅 Le rendez-vous du calendrier**")
@@ -5201,9 +5072,13 @@ async function activer_push_ro(){
                            "c\u2019est tout. Le rappel partira tout seul aux "
                            "4 rondes tant que ta dizaine attend.")
             else:
-                st.caption("✈️ Le rappel Telegram arrive dans un instant — "
-                           "reviens un peu plus tard, ou garde le "
-                           "rendez-vous du calendrier : il fait déjà le "
+                # v7.26.4 — LA VÉRITÉ SUR TELEGRAM : tant que le token du
+                # bot n'est pas branché sur la maison (st.secrets), la carte
+                # le dit honnêtement au lieu d'envoyer attendre un rappel
+                # qui ne peut pas partir.
+                st.caption("✈️ Le rappel Telegram n'est pas encore branché "
+                           "sur cette maison — le rendez-vous du calendrier "
+                           "et la notification de l'appli font déjà le "
                            "travail.")
         else:
             st.caption("✈️ Le rappel Telegram est offert aux membres de la "
@@ -5304,7 +5179,9 @@ def _render_page_galerie(sub):
       • « Souvenirs » — les photos de notre marche ensemble (pèlerinages,
         prières mensuelles, moments d'équipe) ;
       • « Témoignages » — les grâces reçues, racontées par ceux qui les vivent.
-    Le diocèse publie et retire (menu « 🖼️ Galerie + » du portail gestionnaire) ;
+    v7.27.0 — LA CHAÎNE VRAIE : le Service Communication pose (onglet
+    « 🖼️ Galerie + » de son canal, avant « 🎵 Musique »), le diocèse valide
+    au SAS et retire (« 📋 Contenu existant » du portail gestionnaire) ;
     ici la communauté lit. 🤫 Le principe « être une tombe » des intentions
     n'est pas touché : un témoignage n'entre ici qu'avec l'accord de celui
     qui le vit."""
@@ -5408,18 +5285,78 @@ def _render_intentions_equipes(pid=None, equipe_membre_id=None, auteur_nom=None)
     d'actualité et se place JUSTE AVANT « 🕯️ Un jour, une dizaine » ; sa
     bannière reprend EXACTEMENT le langage visuel de cette dernière
     (dégradé #1A237E→#283593, liseré or 2 px, mêmes marges) pour un Accueil
-    homogène."""
-    if not pid:
-        return
+    homogène.
+    v7.26.3 — LA RUBRIQUE NE S'EFFACE PLUS (le mot de la maison : « Vos
+    intentions à une équipe n'est toujours pas disponible », capture à
+    l'appui) : jusqu'ici, un visiteur arrivé au niveau DIOCÈSE (sans QR de
+    paroisse — ni ?p=, ni paroisse_origine) voyait la carte se taire en
+    silence (`if not pid: return`) — la rubrique semblait « disparue » bien
+    qu'elle fût dans le code. Désormais :
+    ① paroisse du contexte d'abord (entrée par QR paroissial : ses équipes
+       à elle, sans étiquette) ;
+    ② sinon — ou si cette paroisse n'a encore aucune équipe — TOUTES les
+       équipes du diocèse sont proposées, CHACUNE ÉTIQUETÉE DE SA PAROISSE
+       (« Équipe Jean-Paul II — Saint-Joseph ») : l'intention part toujours
+       chez l'équipe choisie, son responsable la reçoit dans « 📌 Suivi et
+       Agenda → 🙏 », et la Zone du jour de SA paroisse la recueille (le
+       sas paroissial lit l'équipe, jamais le lieu du visiteur) ;
+    ③ si la base ne compte AUCUNE équipe du tout, la carte reste à l'œil
+       avec sa bannière et un mot d'attente — elle ne s'efface plus jamais
+       en silence."""
     _assurer_table_intentions()
-    try:
-        equipes = c.execute("""SELECT id, nom_equipe, paroisse_id FROM equipes
-                               WHERE paroisse_id=? ORDER BY nom_equipe""",
-                            (pid,)).fetchall()
-    except Exception:
-        equipes = []
+    _eq_paroisse = []
+    if pid:
+        try:
+            _eq_paroisse = c.execute("""SELECT e.id, e.nom_equipe, e.paroisse_id, p.nom
+                                        FROM equipes e LEFT JOIN paroisses p
+                                          ON e.paroisse_id = p.id
+                                        WHERE e.paroisse_id=? ORDER BY e.nom_equipe""",
+                                     (pid,)).fetchall()
+        except Exception:
+            _eq_paroisse = []
+    equipes = _eq_paroisse
+    _liste_diocese = False  # True = la liste porte sur TOUT le diocèse
     if not equipes:
+        try:
+            equipes = c.execute("""SELECT e.id, e.nom_equipe, e.paroisse_id, p.nom
+                                   FROM equipes e LEFT JOIN paroisses p
+                                     ON e.paroisse_id = p.id
+                                   ORDER BY p.nom, e.nom_equipe""").fetchall()
+            _liste_diocese = bool(equipes)
+        except Exception:
+            equipes = []
+    if not equipes:
+        # v7.26.3 — AUCUNE équipe dans toute la base : la carte reste
+        # visible (la bannière d'or + le mot d'attente), fidèle à sa place
+        # entre le dépliant et « 🕯️ Un jour, une dizaine ».
+        st.markdown(
+            '<div id="int-bann-carte" style="background:linear-gradient(135deg,#1A237E 0%,#283593 100%);'
+            ' border:2px solid #FFD700; border-radius:15px; padding:16px;'
+            ' text-align:center; margin:12px 10px;">'
+            '<div class="dpl-titre-g" style="color:#FFD000 !important;'
+            ' font-family:Georgia,serif !important; font-weight:bold !important;'
+            ' font-size:clamp(1.05rem, 4.5vw, 1.25rem);">'
+            '🙏 Vos intentions à une équipe</div>'
+            '<div style="color:#ffffff; font-size:clamp(0.85rem, 3.6vw, 1rem);'
+            ' margin-top:6px; line-height:1.6;">'
+            'Confie à Notre Dame du Rosaire ton intention de prière<br>'
+            'par le canal d’une équipe</div>'
+            '<div style="display:inline-block; margin-top:9px; background:rgba(255,215,0,0.14);'
+            ' border:1px dashed #FFD700; border-radius:20px; padding:6px 16px; max-width:94%;'
+            ' color:#FFD000; font-size:0.78rem; line-height:1.65;">🕊️ Aucune équipe n’est '
+            'encore ouverte aux intentions — revenez bientôt, la chaîne de prière vous attend.</div></div>',
+            unsafe_allow_html=True)
         return
+    # v7.26.3 — l'ÉTIQUETTE PAROISSIALE : hors contexte paroissial, chaque
+    # équipe porte le nom de sa paroisse (le visiteur du diocèse choisit
+    # en connaissance de cause) ; dans le contexte d'une paroisse, le nom
+    # seul suffit — toutes viennent de la même maison.
+    def _etiquette_equipe(_i):
+        _e = equipes[_i]
+        _pnom = str(_e[3]).strip() if len(_e) > 3 and _e[3] else ""
+        if _liste_diocese and _pnom:
+            return f"{_e[1]} — {_pnom}"
+        return str(_e[1])
     # ── CSS du CADRE DORÉ (v7.8.15) : le container bordé (st.container
     # border=True) reçoit la classe .int-cadre-or par un mini-script (même
     # mécanisme que injecter_icone_pwa) — le CSS ne touche donc QUE ce cadre :
@@ -5520,12 +5457,14 @@ def _render_intentions_equipes(pid=None, equipe_membre_id=None, auteur_nom=None)
                 st.session_state.pop("int_eq_choix", None)  # index obsolète
                 _idx_choisi = _idx_def
             _titre_ex = "👥 Choix de l’équipe"
+            # v7.26.3 — le titre porte l'étiquette complète (nom + paroisse
+            # hors contexte paroissial) : le fidèle relit son choix d'un œil.
             if "int_eq_choix" in st.session_state:
-                _titre_ex += " — " + str(equipes[_idx_choisi][1])
+                _titre_ex += " — " + _etiquette_equipe(_idx_choisi)
             with st.expander(_titre_ex):
                 st.radio("À quelle équipe confier votre intention ?",
                          list(range(len(equipes))), index=_idx_choisi,
-                         format_func=lambda i: equipes[i][1],
+                         format_func=_etiquette_equipe,
                          key="int_eq_choix", label_visibility="collapsed")
             # ── v7.9.0 — CTA « à vous de prier » : après un envoi réussi, le
             # fidèle est invité à égrener SA dizaine immédiatement (la chaîne de
@@ -5729,7 +5668,9 @@ def _render_intentions_equipes(pid=None, equipe_membre_id=None, auteur_nom=None)
                                 st.session_state["vis_cle_nouvelle"] = _cle_vis
                             st.session_state["int_derniere"] = int(_jour)
                             st.session_state["flash_success"] = (
-                                "🙏 Votre intention a été confiée à " + str(_eq[1])
+                                # v7.26.3 — l'étiquette complète (nom + paroisse
+                                # hors contexte paroissial) dans le message.
+                                "🙏 Votre intention a été confiée à " + _etiquette_equipe(_i)
                                 + ". Elle arrive directement au responsable — elle sera portée "
                                 "en prière, en toute confidentialité. 📿 À vous maintenant : "
                                 "égrenez une dizaine et porter en prière votre prochain — c’est LA "
@@ -6502,13 +6443,17 @@ def _etat_cotisations_membre(membre, _du=None):
             ' margin-top:6px; text-align:center; color:#4A148C;'
             ' font-weight:bold;">💰 Total dû à ce jour : '
             + _fr(_du_tot) + ' FCFA</div>', unsafe_allow_html=True)
-    if _dues:
+    # v7.26.1 — le bouton campe dès qu'UNE dette existe (lignes, mensuelle
+    # ou abonnement) : le panneau d'en dessous rassemble l'ensemble.
+    if _dues or int(_du["mensuelle"]) > 0 or _abonnement_du:
         if st.button("💰 Tout régler", key="cotis_decl_tous_btn",
                      help="Tu as tout versé d'un coup (espèces, une Wave) ? "
-                          "Déclare-le — SEULEMENT tes propres lignes : ton "
-                          "geste ne touche jamais le dû d'un autre membre. "
-                          "Ta responsable d'équipe confirme chaque ligne "
-                          "dans sa caisse."):
+                          "Déclare-le — TES lignes à régler, ta mensuelle et "
+                          "ton abonnement s'ouvrent ENSEMBLE dans le panneau "
+                          "(v7.26.1 : le « Tout régler » dit tout). SEULEMENT "
+                          "tes propres dettes : ton geste ne touche jamais le "
+                          "dû d'un autre membre. Ta responsable d'équipe "
+                          "confirme chaque ligne dans sa caisse."):
             st.session_state['cotis_decl_tous'] = True
             st.rerun()
 
@@ -6827,7 +6772,12 @@ def _panneau_declaration_membre(membre):
     cotisations ») : le « Régler » de la mensuelle ouvre le même panneau
     — le membre choisit les mois qu'il règle, son mode, son « Reçu par »
     — et celui de l'abonnement porte le montant attendu (le reçu
-    numéroté naîtra à la confirmation de la trésorerie, pas avant)."""
+    numéroté naîtra à la confirmation de la trésorerie, pas avant).
+    v7.26.1 — LE « TOUT RÉGLER » DIT TOUT : le panneau du « Tout régler »
+    rassemble TOUTES les dettes du registre — les lignes d'expéditions
+    dues, la mensuelle pas encore déclarée (l'union de ses mois, jamais
+    une déclaration perdue) et le restant de l'abonnement — la
+    déclaration se pose sur l'ensemble d'un seul geste."""
     if not membre:
         return
     _mono = st.session_state.get('cotis_decl_id')
@@ -7034,6 +6984,16 @@ def _panneau_declaration_membre(membre):
         return
 
     _dues = _dues_expeditions_membre(cotis_div_lignes(_mid, _annee))
+    # v7.26.1 — LE « TOUT RÉGLER » DIT TOUT (le mot de la maison : «
+    # j'avais 2 lignes à régler, j'ai choisi 💰 Tout régler ; une seule
+    # ligne s'affichait ») : le geste rassemble TOUTES les dettes du
+    # registre — les lignes d'expéditions dues, ET la mensuelle pas encore
+    # déclarée, ET le restant de l'abonnement — la déclaration se pose sur
+    # l'ensemble d'un seul geste, jamais une ligne oubliée derrière le
+    # total. (_mens_geste / _abo_geste ne vivent que dans ce geste-là ; le
+    # « Régler » d'une seule ligne garde son mode d'antan, partiel compris.)
+    _mens_geste = None
+    _abo_geste = None
     if _mono:
         _cibles = [_l for _l in _dues if _l[0] == _mono]
         if not _cibles:
@@ -7043,7 +7003,35 @@ def _panneau_declaration_membre(membre):
             return
     else:
         _cibles = _dues
-        if not _cibles:
+        _du_t = cotis_div_total_du(_mid, _annee)
+        # LA MENSUELLE : les mois écoulés pas encore couverts, MOINS ceux
+        # qu'une déclaration en place porte déjà — l'union se re-pose
+        # (la déclaration se remplace, ses mois ne se perdent jamais),
+        # montant = le tarif réglé × le nombre de mois couverts.
+        if int(_du_t["tarif_mensuel"]) > 0 and int(_du_t["mois_ecoules"]) > 0:
+            _etat_t = cotis_div_etat(_mid, _annee)
+            _mois_dus_t = [_m for _m in
+                           (9, 10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8)
+                           [:int(_du_t["mois_ecoules"])]
+                           if int(_etat_t["mois"].get(_m, 0)) <= 0]
+            _decl_m_t = cotis_declaration_membre(_mid, _annee, "mensuelle")
+            _deja_t = list(_decl_m_t["mois"]) if _decl_m_t else []
+            _nouv_t = [_m for _m in _mois_dus_t if _m not in _deja_t]
+            if _nouv_t:
+                _mois_set_t = set(_deja_t) | set(_nouv_t)
+                _mois_t_t = [_m for _m in
+                             (9, 10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8)
+                             if _m in _mois_set_t]
+                _mens_geste = {
+                    "mois": _mois_t_t,
+                    "montant": (int(_du_t["tarif_mensuel"])
+                                * len(_mois_t_t))}
+        # L'ABONNEMENT : le restant entier, s'il en reste un à régler —
+        # le « Total dû à ce jour » l'y attendait, le geste l'y trouve.
+        if ((not _du_t["abonnement_paye"])
+                and int(_du_t["abonnement"] or 0) > 0):
+            _abo_geste = int(_du_t["abonnement"])
+        if not _cibles and _mens_geste is None and _abo_geste is None:
             del st.session_state['cotis_decl_tous']
             st.info("🕊️ Rien à régler — ton état est déjà à jour.")
             return
@@ -7055,14 +7043,25 @@ def _panneau_declaration_membre(membre):
                                  - (int(_l[17] or 0)
                                     if len(_l) > 17 else 0))
                  for _l in _cibles}
-    _tot_cibles = sum(_restants.values())
+    # v7.26.1 — le total du geste : les restants des lignes, PLUS la
+    # mensuelle déclarée ici, PLUS le restant de l'abonnement.
+    _tot_cibles = (sum(_restants.values())
+                   + (_mens_geste["montant"] if _mens_geste else 0)
+                   + (_abo_geste or 0))
+    _n_dettes = (len(_cibles) + (1 if _mens_geste else 0)
+                 + (1 if _abo_geste else 0))
+    if _mens_geste or _abo_geste:
+        _lbl_dettes = (f"{_n_dettes} dette{'s' if _n_dettes > 1 else ''}"
+                       f" · {_fr(_tot_cibles)} FCFA")
+    elif len(_cibles) > 1:
+        _lbl_dettes = f"{len(_cibles)} ligne(s) · {_fr(_tot_cibles)} FCFA"
+    else:
+        _lbl_dettes = f"{_fr(_tot_cibles)} FCFA"
     st.success(
-        "📮 Ta déclaration de versement — "
-        + (f"{len(_cibles)} ligne(s) · {_fr(_tot_cibles)} FCFA"
-           if len(_cibles) > 1 else f"{_fr(_tot_cibles)} FCFA")
+        "📮 Ta déclaration de versement — " + _lbl_dettes
         + ". Dis comment tu as versé et où : ta responsable d'équipe "
-          "confirme dans sa caisse (« 💰 Versement ») et ta ligne passe "
-          "réglée.")
+          "confirme dans sa caisse (« 💰 Versement ») et chaque dette "
+          "passe réglée.")
     for _l in _cibles:
         _d_l = safe_date(_l[3])
         _d_txt = _d_l.strftime("%d/%m/%Y") if _d_l else (_l[3] or "—")
@@ -7076,6 +7075,43 @@ def _panneau_declaration_membre(membre):
                        f"{_fr(int(_l[2] or 0) - _rest_l)})"
                        if _rest_l < int(_l[2] or 0) else "")
                     + "</span>", unsafe_allow_html=True)
+    # v7.26.1 — LES DETTES DU « TOUT RÉGLER » SE DISENT AUSSI : la
+    # mensuelle et l'abonnement portent leur chip, comme dans l'encart —
+    # le membre voit TOUT ce que le geste va déclarer.
+    if _mens_geste:
+        _mois_lbls_d = {1: "Janv.", 2: "Févr.", 3: "Mars", 4: "Avr.",
+                        5: "Mai", 6: "Juin", 7: "Juil.", 8: "Août",
+                        9: "Sept.", 10: "Oct.", 11: "Nov.", 12: "Déc."}
+        st.markdown(
+            "<span style='font-size:0.8rem; color:#1b5e20;"
+            " background:#e8f5e9; border:1px solid #a5d6a7;"
+            " border-radius:8px; padding:2px 8px; display:"
+            "inline-block; margin:1px 0;'>⏳ à régler · 🧮 Mensuelle — "
+            + ", ".join(_mois_lbls_d.get(_m, str(_m))
+                        for _m in _mens_geste["mois"])
+            + f" · {_fr(_mens_geste['montant'])} FCFA</span>",
+            unsafe_allow_html=True)
+    if _abo_geste:
+        _nat_d = ("Abonnement"
+                  if _du_t["abonnement_nature"] == "abonnement"
+                  else "Réabonnement")
+        _verse_d = int(_du_t.get("abonnement_verse") or 0)
+        _seg_verse_d = (f" · déjà versé {_fr(_verse_d)}"
+                        if _verse_d > 0 else "")
+        _ech_d = str(_du_t.get("abonnement_echeance") or "")
+        try:
+            _ech_d = date.fromisoformat(_ech_d).strftime("%d/%m/%Y")
+        except Exception:
+            pass
+        st.markdown(
+            "<span style='font-size:0.8rem; color:#1b5e20;"
+            " background:#e8f5e9; border:1px solid #a5d6a7;"
+            " border-radius:8px; padding:2px 8px; display:"
+            "inline-block; margin:1px 0;'>⏳ à régler · 📅 " + _nat_d
+            + f" {_annee} - {_annee + 1} · {_fr(_abo_geste)} FCFA"
+            + _seg_verse_d
+            + (f" · échéance le {_ech_d}" if _ech_d else "")
+            + "</span>", unsafe_allow_html=True)
     _mode_lbl = st.selectbox("Mode de paiement", list(_modes_lbls.values()),
                              key="cotis_decl_mode",
                              help="Comment ton versement est passé — "
@@ -7128,12 +7164,29 @@ def _panneau_declaration_membre(membre):
                                      destination=_dest_code,
                                      montant=_geste_l):
                     _ok_n += 1
+            # v7.26.1 — LE « TOUT RÉGLER » POSE TOUT : la mensuelle (ses
+            # mois) et l'abonnement (son restant) suivent les lignes, le
+            # même mode et le même « Reçu par » pour l'ensemble du geste.
+            if _mens_geste:
+                if cotis_declaration_poser(
+                        _mid, _annee, "mensuelle", _mens_geste["montant"],
+                        mois=_mens_geste["mois"], mode_paiement=_mode_code,
+                        destination=_dest_code):
+                    _ok_n += 1
+            if _abo_geste:
+                if cotis_declaration_poser(
+                        _mid, _annee, "abonnement", _abo_geste,
+                        mode_paiement=_mode_code, destination=_dest_code):
+                    _ok_n += 1
             if st.session_state.get('cotis_decl_id'):
                 del st.session_state['cotis_decl_id']
             if st.session_state.get('cotis_decl_tous'):
                 del st.session_state['cotis_decl_tous']
             if _ok_n:
                 _plur = "s" if _ok_n > 1 else ""
+                # v7.26.1 — le mot suit le geste : des dettes variées
+                # (mensuelle, abonnement) ne s'appellent plus « lignes ».
+                _lib_n = "dette" if (_mens_geste or _abo_geste) else "ligne"
                 # v7.18.0 — LE MOT JUSTE : au-delà de ta maison, la
                 # déclaration attend l'accord du responsable direct avant
                 # d'arriver à la caisse qui reçoit.
@@ -7154,7 +7207,7 @@ def _panneau_declaration_membre(membre):
                                  else "la caisse du diocèse")
                     st.session_state['cotis_decl_flash'] = (
                         "🕊️ Ton versement est déclaré à " + _caisse_n
-                        + f" ({_ok_n} ligne{_plur}) — il attend d'abord "
+                        + f" ({_ok_n} {_lib_n}{_plur}) — il attend d'abord "
                         + _qui_n + " : une fois les accords posés, "
                         + _caisse_n + " confirmera.")
                 else:
@@ -7168,7 +7221,7 @@ def _panneau_declaration_membre(membre):
                         + (_fr(int(_montant_decl_l)) if _montant_decl_l
                            else _fr(_tot_cibles))
                         + " FCFA) est déclaré — ta responsable d'équipe le "
-                        f"confirmera dans sa caisse ({_ok_n} ligne{_plur}). "
+                        f"confirmera dans sa caisse ({_ok_n} {_lib_n}{_plur}). "
                         + ("Le restant de la ligne reste à régler — le "
                            "membre le voit « ⏳ à régler »."
                            if _partiel_n else
@@ -7933,9 +7986,8 @@ def _render_pied_de_page(matloc_membre=None):
         « Contactez le responsable paroissial » (WhatsApp quand il est
         renseigné) ;
       • Colonne 3 — 🏠 Actualités · 📿 Rosaire · 🕯️ Thème · 🖼️ Galerie + ·
-        📖 Archives · 🎓 Tutoriel : les six rubriques de l'Espace, dans
-        l'ordre — le même menu que l'entête, naviguant dans l'onglet
-        courant.
+        📖 Archives : les cinq rubriques de l'Espace, dans l'ordre — le
+        même menu que l'entête, naviguant dans l'onglet courant.
     v7.9.11 — les trois phrases d'appel quittent le pied (la chaîne se
     montre, elle ne se raconte plus) : il reste l'essentiel. Fond violet
     nuit du badge « Bienvenue » (du haut jusqu'en bas), barre noire de
@@ -7994,20 +8046,20 @@ def _render_pied_de_page(matloc_membre=None):
             pass
     # v7.9.10 — la colonne 3 pilote le MÊME menu que l'entête (?r=index) :
     # l'ordre des six rubriques et l'index diffèrent (membre ≠ public).
+    # v7.26.1 — le Tutoriel quitte les portes du pied de page (retrait du
+    # tutoriel textuel — l'enseignement vit dans les vidéos de la maison).
     _rubriques_pied = [
         ("🏠 Actualités", "Actualités"),
         ("📿 Rosaire", "Rosaire"),
         ("🕯️ Thème", "Thème"),
         ("🖼️ Galerie +", "Galerie +"),
         ("📖 Archives", "Archives"),
-        # v7.26.0 — la sixième porte du pied de page : le Tutoriel.
-        ("🎓 Tutoriel", "Tutoriel"),
     ]
     _index_rub = {"🏠 Actualités": 0, "📿 Rosaire": 1, "🕯️ Thème": 2,
-                  "🖼️ Galerie +": 3, "📖 Archives": 4, "🎓 Tutoriel": 5}
+                  "🖼️ Galerie +": 3, "📖 Archives": 4}
     if _est_membre:
         _index_rub = {"🏠 Actualités": 0, "📿 Rosaire": 2, "🕯️ Thème": 1,
-                      "🖼️ Galerie +": 4, "📖 Archives": 5, "🎓 Tutoriel": 6}
+                      "🖼️ Galerie +": 4, "📖 Archives": 5}
     _base_lien = "?espace=1&nav=1"
     _p_ctx = None
     if _est_membre:
@@ -8605,16 +8657,11 @@ def _corps_espace_membre(matloc_membre=None):
         elif rub == "🖼️ Galerie +":
             # v7.9.1 — souvenirs (photos) et témoignages (grâces reçues).
             _render_page_galerie(sub)
-        elif rub == "🎓 Tutoriel":
-            # v7.26.0 — LE GRAND CHANTIER DU TUTORIEL : la rubrique qui dit
-            # tout — Découvre (le dépliant absorbé) puis Installe (les
-            # gestes dorés). Une seule porte, ouverte à chacun.
-            _render_page_tutoriel(paroisse_id=pid_pub, est_membre=False)
         else:
-            # v7.26.0 — LA FUSION : le dépliant vit dans le Tutoriel ; le
-            # fil garde la carte-porte dorée qui l'ouvre — une seule porte,
-            # posée à sa place, jamais deux contenus.
-            _carte_porte_tutoriel(st.session_state.get("paroisse_origine"))
+            # v7.26.1 — LE DÉPLIANT REPREND SA PLACE : la rubrique Tutoriel
+            # est retirée — le fil re-rend le dépliant pliable d'antan,
+            # mot pour mot, à sa place d'origine.
+            _depliant_mouvement(st.session_state.get("paroisse_origine"))
             # v7.9.3 — « 🙏 Vos intentions à une équipe » REMONTÉE : elle
             # précède désormais « 🕯️ Un jour, une dizaine » (et lui est
             # harmonisée). Le livre ouvert la masque pour garder l'écran
@@ -8934,12 +8981,9 @@ def _corps_espace_membre(matloc_membre=None):
         # identiques pour les membres et les visiteurs.
         _render_page_galerie(sub)
 
-    elif rub == "🎓 Tutoriel":
-        # v7.26.0 — la rubrique du Tutoriel, la même pour tous : Découvre
-        # (le dépliant absorbé) puis Installe (les gestes dorés). Une
-        # seule porte, deux berges — le retour emporte le matloc du fidèle.
-        _render_page_tutoriel(paroisse_id=membre[11], est_membre=True,
-                              matloc=membre[3])
+    # v7.26.1 — la rubrique « 🎓 Tutoriel » a pris sa retraite (retrait du
+    # tutoriel textuel) : plus aucune porte membre n'y mène — l'enseignement
+    # vit dans les vidéos du tutoriel de la maison.
 
     else:
         _render_dizaine_du_jour(numero_meditation=membre[7], est_membre=True,
