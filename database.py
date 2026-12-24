@@ -2201,6 +2201,137 @@ def _numero_med_normale(jour):
     return _n if 1 <= _n <= 20 else None
 
 
+# ── LA RÉSERVE DES N° MÉD. (v7.27.3, demande du diocèse) ─────────────
+# « Faire le point des N° méd. attribués aux membres de la paroisse,
+# créer une réserve des non attribués — moins les attribués. » Le N°
+# méd. porte la dizaine du jour (1–20) ; le numéro est stocké en TEXT
+# et la base d'antan a plusieurs visages (« 5 », « 05 », « 5 ») : le
+# point passe par une lecture propre avant de compter.
+
+def num_med_propre(valeur):
+    """N° méd. stocké en TEXT → int 1..20, ou None (vide, hors champ,
+    illisible). La seule lecture autorisée pour compter la réserve."""
+    if valeur is None:
+        return None
+    _s = str(valeur).strip()
+    if not _s:
+        return None
+    try:
+        _n = int(float(_s))
+    except ValueError:
+        return None
+    return _n if 1 <= _n <= 20 else None
+
+
+def reserve_numeros_equipe(equipe_id):
+    """Le point des N° méd. D'UNE ÉQUIPE — le tiroir où le responsable
+    puise (v7.27.3). Retourne (occupes, libres, hors_champ) :
+      • occupes    : {numéro: [(nom complet), …]} — un même numéro peut
+        porter deux noms si la base d'antan a doublé : le conflit se voit ;
+      • libres     : les numéros 1..20 qu'aucun membre ACTIF ne porte ;
+      • hors_champ : [(nom, prénom, valeur)] — du bruit hors 1..20, à
+        rectifier dans la fiche du membre, jamais compté."""
+    _rows = c.execute("""SELECT nom, prenom, numero_meditation FROM membres
+                         WHERE equipe_id=? AND statut='actif'""",
+                      (equipe_id,)).fetchall()
+    occupes, hors_champ = {}, []
+    for _nom, _prenom, _nm in _rows:
+        _n = num_med_propre(_nm)
+        if _n is None:
+            if _nm is not None and str(_nm).strip():
+                hors_champ.append(
+                    ((str(_nom or "") + " " + str(_prenom or "")).strip(),
+                     str(_nm).strip()))
+            continue
+        occupes.setdefault(_n, []).append(
+            (str(_nom or "") + " " + str(_prenom or "")).strip())
+    libres = [n for n in range(1, 21) if n not in occupes]
+    return occupes, libres, hors_champ
+
+
+def reserve_numeros_paroisse(paroisse_id):
+    """Le point de TOUTE LA PAROISSE (v7.27.3) — une ligne par équipe,
+    dans l'ordre des noms. Chaque équipe porte SES vingt numéros : le
+    point de la paroisse additionne les réserves, il ne les mélange pas.
+    Retourne [(id, nom_equipe, nb_attribues, libres, nb_conflits, hors_champ)]."""
+    _lignes = []
+    for _id, _nom in c.execute("""SELECT id, nom_equipe FROM equipes
+                                  WHERE paroisse_id=? ORDER BY nom_equipe""",
+                               (paroisse_id,)).fetchall():
+        _occ, _lib, _hc = reserve_numeros_equipe(_id)
+        _conf = sum(1 for _p in _occ.values() if len(_p) > 1)
+        _lignes.append((_id, _nom, len(_occ), _lib, _conf, _hc))
+    return _lignes
+
+
+def reserve_paroisse_usage(paroisse_id):
+    """L'usage PAROISSIAL des vingt numéros — toutes les équipes mêlées,
+    membres actifs (v7.27.3, l'esprit des chaînes : « sur la paroisse
+    qu'il y ait tel nombre de chaînes du Rosaire »). Les numéros qu'aucune
+    équipe ne porte encore sont LE PREMIER CHOIX ; puis viennent les moins
+    usités, toujours en repartant de 01 à 20 — ainsi la paroisse comble
+    d'abord sa première chaîne des vingt mystères, puis tisse les suivantes.
+    Retourne (usage, libres_par, chaines, prochain) :
+      • usage      : {numéro: nombre de porteurs actifs sur la paroisse} ;
+      • libres_par : les numéros sans porteur, de 01 à 20 ;
+      • chaines    : les chaînes complètes (le compte du numéro le moins
+        porté — zéro tant qu'un numéro attend son fidèle) ;
+      • prochain   : le N° méd. suggéré pour le prochain nouveau membre —
+        le premier libre, sinon le moins usité (à compte égal, le plus
+        petit)."""
+    _rows = c.execute("""SELECT m.numero_meditation FROM membres m
+                         JOIN equipes e ON e.id = m.equipe_id
+                         WHERE e.paroisse_id=? AND m.statut='actif'""",
+                      (paroisse_id,)).fetchall()
+    usage = {}
+    for (_nm,) in _rows:
+        _n = num_med_propre(_nm)
+        if _n is not None:
+            usage[_n] = usage.get(_n, 0) + 1
+    libres_par = [_n for _n in range(1, 21) if _n not in usage]
+    if libres_par:
+        prochain, chaines = libres_par[0], 0
+    elif usage:
+        chaines = min(usage.values())
+        prochain = min(_n for _n, _k in usage.items() if _k == chaines)
+    else:
+        chaines, prochain = 0, None
+    return usage, libres_par, chaines, prochain
+
+
+def reserve_ordre_paroisse(usage, libres_par):
+    """Les vingt numéros DANS L'ORDRE DU PUISAGE (v7.27.3) : d'abord les
+    libres de la paroisse (de 01 à 20), puis les portés du moins usité au
+    plus usité — à compte égal, on repart de 01 à 20. C'est l'ordre du
+    tiroir « N° méditation » : le premier choix d'abord, les moins usités
+    ensuite."""
+    _portes = sorted(usage.items(), key=lambda _kv: (_kv[1], _kv[0]))
+    return list(libres_par) + [_n for _n, _k in _portes]
+
+
+def reserve_etiquette(numero, usage):
+    """L'étiquette du tiroir (v7.27.3) : « N° 16 — libre sur la paroisse »
+    ou « N° 3 — porté 2 fois sur la paroisse » — le responsable voit le
+    compte avant de puiser."""
+    _k = usage.get(numero, 0)
+    return (f"N° {numero} — libre sur la paroisse" if _k == 0
+            else f"N° {numero} — porté {_k} fois sur la paroisse")
+
+
+def reserve_choix_valeur(choix):
+    """Le choix du tiroir → la valeur à poser en base (v7.27.3) :
+    « — (pas encore attribué) » ne pose rien (None) ; « N° 16 — … » pose
+    16 ; une valeur d'antan (« 05 », « 25 ») se garde telle quelle tant
+    qu'elle n'est pas corrigée. La même porte pour l'ajout et la
+    correction — la valeur posée est toujours propre."""
+    _s = str(choix or "").strip()
+    if _s.startswith("—"):
+        return None
+    if _s.startswith("N° "):
+        return _s[3:].split(" ")[0]
+    return _s
+
+
 def ajouter_intention_reserve(numero_med, texte, auteur_nom=None,
                               equipe_id=None, paroisse_id=None,
                               jour_naissance=None, qui=None, source=None):
@@ -4331,6 +4462,23 @@ def push_abonnement_de_cle(cle_lecteur):
     except Exception as e:
         logger.warning(f"push_abonnement_de_cle : {e!r}")
         return 0
+
+
+def push_abonnement_row_de_cle(cle_lecteur):
+    """v7.26.4 — la LIGNE COMPLÈTE de l'abonnement d'UN lecteur
+    (id, cle_lecteur, matloc, jrnais, endpoint, p256dh, auth), ou None.
+    C'est elle qui porte la preuve immédiate : le téléphone qui vient de
+    dire « oui » reçoit tout de suite sa notification de bienvenue, sans
+    attendre la prochaine ronde."""
+    _assurer_push_abonnements()
+    try:
+        return c.execute("""SELECT id, cle_lecteur, matloc, jrnais, endpoint,
+                                   p256dh, auth FROM push_abonnements
+                            WHERE cle_lecteur=? LIMIT 1""",
+                         (str(cle_lecteur or ""),)).fetchone()
+    except Exception as e:
+        logger.warning(f"push_abonnement_row_de_cle : {e!r}")
+        return None
 
 
 # ── LES LIAISONS TELEGRAM (le compte qui a dit oui au rappel) ────────────

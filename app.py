@@ -153,14 +153,25 @@ if espace_val:
     # l'adresse est nettoyée — le fidèle ne voit rien, une seule fois.
     _push_abo = params.get("push_abo", None)
     if _push_abo:
+        _abo_ok = False
         try:
             from database import push_abonnement_enregistrer
             from views.view_espace_membre import _cle_lecteur_pdr, abonnement_depuis_url
-            abonnement_depuis_url(
+            _abo_ok = abonnement_depuis_url(
                 _push_abo[0] if isinstance(_push_abo, list) else _push_abo,
                 _cle_lecteur_pdr(), matloc_val)
         except Exception:
-            pass
+            _abo_ok = False
+        # v7.26.4 — LA PREUVE IMMÉDIATE : le téléphone qui vient de dire oui
+        # reçoit TOUT DE SUITE sa notification de bienvenue (« C'est noté »),
+        # sans attendre la prochaine ronde — le oui n'est plus lancé dans le
+        # noir. Aucun échec de canal ne remonte vers la page.
+        if _abo_ok:
+            try:
+                from services import push_bienvenue
+                push_bienvenue(_cle_lecteur_pdr(), matloc_val)
+            except Exception:
+                pass
         try:
             del params["push_abo"]
         except Exception:
