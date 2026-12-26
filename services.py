@@ -1201,6 +1201,17 @@ def executer_rondes_dizaines(force=False):
                 _lien = URL_ESPACE_SPIRITUEL + "/?espace=1"
                 if _mat:
                     _lien += "&matloc=" + urllib.parse.quote(str(_mat))
+                # v7.27.4 — LE RAPPEL RAMÈNE CHEZ SOI : l'appareil du visiteur
+                # retient la clé de son espace (v7.27.4, table
+                # visiteur_appareils) — la notification porte ?vis=… et le
+                # téléphone s'ouvre SUR son espace personnel, pas sur le fil.
+                elif _jn:
+                    try:
+                        _vis_ronde = database.visiteur_appareil_cle_active(_cle)
+                        if _vis_ronde:
+                            _lien += "&vis=" + urllib.parse.quote(str(_vis_ronde))
+                    except Exception:
+                        pass
                 if push_envoyer_un(
                         _ab, "📿 Ta dizaine du jour t'attend",
                         "Un petit rappel fraternel : l'intention du prochain "
