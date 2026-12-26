@@ -2764,6 +2764,61 @@ l'abonnement déclarables. »
   base de production n'est jamais touchée.
 - `_VERSION_APPLI = "v7.16.6"`.
 
+### 101. v7.27.5 — Le retour du visiteur chez lui, à l'épreuve des versions : les constats du re-test V1
+
+CONSTATS DU USER (re-test de la v7.27.4 déployée) : « 1. Lorsque le choix de l'équipe est fait,
+le menu se replie — Toujours pas fonctionnel. 2. la page s'ouvre directement sur l'espace
+personnel du visiteur une fois l'envoi du formulaire effectué — Pas comme préconisé. 3. le
+nouveau livret ✅ mais après un 3ᵉ clic sur "Égrener ma dizaine maintenant", le livret
+s'affiche aussi avec le badge de "Bienvenue …" plus son intention alors qu'il ne devrait pas.
+4. "🔗 Remettre mes journées dans la chaîne" ramène à la page d'accueil de son espace puis un
+bouton pour le fil ✅ — mais la méditation n'est pas notée. 5. le lendemain ✅. 6. À retirer
+"📖 Retour à la couverture" de la dernière page. »
+
+- **LE CHOIX D'ÉQUIPE NE SE REPLIE PLUS, POUR DE BON (①)** — la v7.27.4 avait figé le TITRE de
+  l'expanseur ; le banc navigué (Streamlit 1.67 ET 1.69, le rerun prouvé par la caption) montre
+  qu'il restait ouvert ici — mais PAS chez l'hébergeur : certaines versions de Streamlit ne
+  mémorisent pas l'état ouvert d'un expanseur sans clé, et au premier rerun (le clic du radio)
+  il repartait fermé. L'état ouvert vit désormais en SESSION : le radio porte un callback
+  `on_change` qui pose `int_choix_fait` AVANT le rerun, et les deux expanders (« 🙏 Vos
+  intentions à une équipe » ET « 👥 Choix de l'équipe ») sont rendus avec
+  `expanded=int_choix_fait` — sur TOUTES les versions, le menu est ouvert quand le choix est
+  fait. Et la ligne dorée « 🕊️ Équipe choisie : … » SORT de l'expanseur intérieur : le choix
+  reste relu à l'œil même si une version refermait le tiroir.
+- **L'ESPACE S'OUVRE TOUT SEUL, MÊME SI L'ADRESSE PERD LA CLÉ (②)** — l'envoi pose toujours
+  `?espace=1&vis=…` dans l'adresse (favori, écran d'accueil), mais la clé vit AUSSI en session
+  (`vis_cle_nouvelle`) : au rerun suivant, si l'URL n'a pas suivi (versions où les
+  `st.query_params` écrits pendant une soumission de formulaire repartent perdus), c'est la
+  session qui ouvre l'espace ET repousse la clé dans l'adresse. « 📰 Aller au fil de
+  l'actualité » retire le drapeau avec la clé : le fidèle a choisi de sortir, on ne le ramène
+  plus chez lui à son insu. Et le badge « 📿 Ta dizaine du jour » de son espace porte désormais
+  LES MYSTÈRES DU JOUR (pastilles + titres) et SON N° méd. (le jour de naissance au-delà de 20
+  porte la dizaine correspondante : 21 → 1, 31 → 11) — la préconisation au mot près.
+- **LA PAGE DU LIVRET EST DEVENUE PURE (③)** — le bandeau « 🕊️ Bienvenue … » et la carte
+  « Ton intention confiée » se rendaient AVANT les portes du livre : la page du livret du
+  visiteur les affichait aussi — dès le premier clic (« 3ᵉ clic » : c'est là qu'on l'a vu).
+  Les portes du livre (`flt_ouvert` / `diz_ouvert`) passent AVANT le bandeau : entête, livre,
+  pied de page, rien d'autre — exactement comme chez les membres (v7.25.0).
+- **LE PONT ENTRE CHEZ LUI — LA MÉDITATION EST NOTÉE (④)** — le lien du livret embarqué
+  construit `/?espace=1&vis=…&jrnais=…&pont_jours=…`, mais le receveur du pont
+  (`_pont_visiteur_hors_ligne`) ne vivait que dans la branche PUBLIQUE de l'Accueil : arrivé
+  avec `?vis=…`, l'espace se rendait et REPARTAIT sans jamais importer les journées — la
+  chaîne ne comptait rien (constat au banc : `dizaines_journal` vide après le pont). Le
+  receveur vit désormais AUSSI dans `_render_espace_visiteur` (et sur l'écran d'achèvement) :
+  les journées entrent dans le journal (type='visiteur', contrôle (jrnais, jour) — jamais
+  deux fois), le mot doux se rend sous l'entête, et le badge du jour passe à « 📿 Merci Sainte
+  Mère de Dieu pour ton aide de ce jour ! — À demain! ».
+- **« 📖 RETOUR À LA COUVERTURE » RETIRÉ DE LA DERNIÈRE PAGE (⑥)** — la page du remerciement
+  du livret se termine sur le ✅, la mémoire du téléphone et le pont ; la porte qui remonte à
+  la couverture est retirée (demande de la maison) — la couverture attend derrière un simple
+  rechargement de la page.
+- **Banc d'épreuve** — `scripts/test_v7275.py` (les cinq portes du retour chez lui : le
+  drapeau d'ouverture au radio, la clé qui survit en session, le badge aux mystères du jour,
+  la page du livret pure, le pont reçu dans l'espace visiteur — journées réellement importées
+  sur laboratoire SQLite, le badge « À demain! » après le pont, la couverture sans porte) ;
+  les bancs v7.25.0 → v7.27.4 repassent au vert (versions rafraîchies).
+- `_VERSION_APPLI = "v7.27.5"`.
+
 ### 100. v7.27.4 — L'espace du visiteur qui ramène chez lui : les constats du tournage V1
 
 CONSTATS DU USER (en filmant V1_S05A) : « 1. Lorsque le choix de l'équipe est fait, le menu
