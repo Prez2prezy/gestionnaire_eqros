@@ -151,8 +151,8 @@ _vue_app = lire("app.py")
 _vue_services = lire("services.py")
 
 print("\n=== 1. LES SOURCES AU PEIGNE FIN : PLUS DE OUI DANS LE NOIR ===")
-ok('_VERSION_APPLI = "v7.27.3"' in _vue,
-   "la constante de version est v7.27.3 (au moins v7.27.0 — les bancs "
+ok('_VERSION_APPLI = "v7.27.4"' in _vue,
+   "la constante de version est v7.27.4 (au moins v7.27.0 — les bancs "
    "vieillissent en vert)")
 ok("v7.26.4 : LA CARTE « 🔔 ME RAPPELER MA DIZAINE » VIT AU GRAND JOUR" in _vue,
    "l'entête du fichier porte le journal de la version")

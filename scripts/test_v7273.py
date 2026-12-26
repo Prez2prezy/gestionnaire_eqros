@@ -118,8 +118,8 @@ _vue_mbr = lire("views/view_espace_membre.py")
 _readme = lire("README.md")
 
 print("\n=== 1. LE PARCHEMIN — la source unique gravée, les encarts posés ===")
-ok('_VERSION_APPLI = "v7.27.3"' in _vue_mbr,
-   "la constante de version est v7.27.3")
+ok('_VERSION_APPLI = "v7.27.4"' in _vue_mbr,
+   "la constante de version est v7.27.4")
 ok("def num_med_propre" in _db,
    "num_med_propre : la lecture propre du numéro TEXT (la seule autorisée)")
 ok("def reserve_numeros_equipe" in _db,
@@ -164,12 +164,12 @@ ok("reserve_numeros_paroisse" in _vue_par,
    "la page paroisse lit la source unique (pas un recompté local)")
 ok("### 99. v7.27.3" in _readme,
    "le README raconte la réserve (section 99)")
-ok('_VERSION_APPLI = "v7.27.3"' in lire("scripts/test_v7270.py"),
-   "le banc v7.27.0 accepte la maison v7.27.3 (les bancs vieillissent en vert)")
-ok('_VERSION_APPLI = "v7.27.3"' in lire("scripts/test_v7271.py"),
-   "le banc v7.27.1 accepte la maison v7.27.3")
-ok('_VERSION_APPLI = "v7.27.3"' in lire("scripts/test_v7272.py"),
-   "le banc v7.27.2 accepte la maison v7.27.3")
+ok('_VERSION_APPLI = "v7.27.4"' in lire("scripts/test_v7270.py"),
+   "le banc v7.27.0 accepte la maison v7.27.4 (les bancs vieillissent en vert)")
+ok('_VERSION_APPLI = "v7.27.4"' in lire("scripts/test_v7271.py"),
+   "le banc v7.27.1 accepte la maison v7.27.4")
+ok('_VERSION_APPLI = "v7.27.4"' in lire("scripts/test_v7272.py"),
+   "le banc v7.27.2 accepte la maison v7.27.4")
 
 print("\n=== 2. LA LECTURE PROPRE — les bordures du numéro TEXT ===")
 ok(num_med_propre("5") == 5, "« 5 » vaut 5")

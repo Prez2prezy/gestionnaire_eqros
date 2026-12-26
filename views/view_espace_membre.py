@@ -255,6 +255,9 @@ from database import (c, commit_and_sync, verifier_reparer_intentions,
                       # v7.13.4 — l'espace visiteur temporaire (21 jours)
                       espace_visiteur_de_cle, espace_visiteur_jours_restants,
                       serie_dizaines_visiteur, compteur_dizaines_mois_visiteur,
+                      # v7.27.4 — la porte du lendemain (l'appareil retient
+                      # la clé de l'espace ouvert depuis lui)
+                      visiteur_appareil_noter, visiteur_appareil_cle_active,
                       marquer_carte_vue, carte_deja_vue, dizaine_visiteur_pointee,
                       feuillet_questions_lister, feuillet_reponses_enregistrer,
                       feuillet_reponses_de_cle, importer_dizaines_hors_ligne,
@@ -320,7 +323,7 @@ from mysteres import get_mysteres_du_jour, COULEURS_TYPES, MYSTERES, get_mystere
 # le pied de page lisent la MÊME constante, mise à jour à chaque version.
 # v7.26.4 — la carte « 🔔 Me rappeler ma dizaine » vit au grand jour :
 # preuve immédiate au oui, état vivant des rondes, vérité sur Telegram.
-_VERSION_APPLI = "v7.27.3"
+_VERSION_APPLI = "v7.27.4"
 
 # v7.9.9 — la page Facebook du Mouvement / du diocèse : renseignée, l'icône
 # apparaît dans la barre de copyright du pied de page (même disposition que
@@ -3974,6 +3977,18 @@ def _livret_html_embarque(num, matloc=None, jrnais=None, chaine=None):
             _pregel["jrnais"] = int(jrnais)
         except (TypeError, ValueError):
             pass
+    # v7.27.4 — LA CLÉ DE L'ESPACE DANS LE PRÉ-RÉGLAGE : quand le livret
+    # vit dans l'espace personnel du visiteur (?vis=… porté par l'adresse),
+    # la clé voyage avec le pont — « 🔗 Remettre mes journées dans la
+    # chaîne » ramène devant SON espace, jamais sur le fil sans sa clé.
+    try:
+        _vis_ctx = st.query_params.get("vis")
+        if isinstance(_vis_ctx, list):
+            _vis_ctx = _vis_ctx[0] if _vis_ctx else None
+        if _vis_ctx:
+            _pregel["vis"] = str(_vis_ctx).strip()
+    except Exception:
+        pass
     if chaine:
         # v7.25.3 — LES LIGNES VIVANTES DE LA CHAÎNE (l'observation 02) :
         # la dernière intention de chaque mystère reçoit la ligne tirée
@@ -5449,27 +5464,40 @@ def _render_intentions_equipes(pid=None, equipe_membre_id=None, auteur_nom=None)
                     if _e[0] == equipe_membre_id:
                         _idx_def = _i
                         break
-            # ── CHOIX DE L'ÉQUIPE : expanseur HORS formulaire — chaque clic met
-            # à jour le TITRE de l'expanseur (« — nom de l'équipe ») et le choix
-            # est mémorisé en session ; les champs restent dans le formulaire.
+            # ── CHOIX DE L'ÉQUIPE : expanseur HORS formulaire — le choix est
+            # mémorisé en session ; les champs restent dans le formulaire.
+            # v7.27.4 — LE TITRE NE BOUGE PLUS (constat de tournage) : le
+            # titre qui changeait à chaque choix refermait l'expanseur à
+            # chaque rerun — Streamlit traite un titre nouveau comme un
+            # widget nouveau, et l'état ouvert se perdait (il fallait le
+            # déplier à la main pour continuer). Le titre est fixe ; le
+            # choix se relit DANS l'expanseur, ligne dorée sous le radio.
             _idx_choisi = st.session_state.get("int_eq_choix")
             if not isinstance(_idx_choisi, int) or _idx_choisi < 0 or _idx_choisi >= len(equipes):
                 st.session_state.pop("int_eq_choix", None)  # index obsolète
                 _idx_choisi = _idx_def
-            _titre_ex = "👥 Choix de l’équipe"
-            # v7.26.3 — le titre porte l'étiquette complète (nom + paroisse
-            # hors contexte paroissial) : le fidèle relit son choix d'un œil.
-            if "int_eq_choix" in st.session_state:
-                _titre_ex += " — " + _etiquette_equipe(_idx_choisi)
-            with st.expander(_titre_ex):
+            with st.expander("👥 Choix de l’équipe"):
                 st.radio("À quelle équipe confier votre intention ?",
                          list(range(len(equipes))), index=_idx_choisi,
                          format_func=_etiquette_equipe,
                          key="int_eq_choix", label_visibility="collapsed")
+                # v7.26.3 — l'étiquette complète (nom + paroisse hors contexte
+                # paroissial) : le fidèle relit son choix d'un œil — dans
+                # l'expanseur, jamais dans son titre.
+                if "int_eq_choix" in st.session_state:
+                    st.caption("🕊️ Équipe choisie : **"
+                               + _etiquette_equipe(_idx_choisi) + "**")
             # ── v7.9.0 — CTA « à vous de prier » : après un envoi réussi, le
             # fidèle est invité à égrener SA dizaine immédiatement (la chaîne de
             # prière universelle) ; le clic ouvre directement le livret.
             if st.session_state.get("int_derniere") is not None:
+                # v7.27.4 — CETTE PAGE N'EST PLUS VUE SI L'ESPACE EST NÉ :
+                # l'envoi pose ?vis=… dans l'adresse et le rerun ouvre TOUT
+                # SEUL l'espace personnel (le badge « 📿 Ta dizaine du jour »
+                # y porte le mystère du jour). Le bloc ci-dessous ne parle
+                # donc plus qu'au cas de repli — l'intention est partie, la
+                # clé d'espace n'a pas pu naître (base injoignable) : le
+                # fidèle prie quand même, ici, sans quitter le fil.
                 _jn_cta = st.session_state["int_derniere"]
                 st.markdown('<div style="background:rgba(255,215,0,0.10); border:1px dashed #FFD700;'
                             ' border-radius:10px; padding:10px 12px; margin:0 4px 10px 4px;'
@@ -5480,40 +5508,14 @@ def _render_intentions_equipes(pid=None, equipe_membre_id=None, auteur_nom=None)
                             'Égrenez votre dizaine et portez l’intention du prochain dans'
                             ' la chaîne de prière universelle.</div></div>',
                             unsafe_allow_html=True)
-                # v7.13.4 — L'ESPACE PERSONNEL DU VISITEUR : sa clé est née
-                # à l'envoi ; le lien est là, sous l'invitation à prier. Il
-                # ouvre sa page à lui : intention relue, mémoire de ses
-                # dizaines, livret du jour positionné — 21 jours.
-                _cle_vis_n = st.session_state.get("vis_cle_nouvelle")
-                if _cle_vis_n:
-                    _lien_vis = ("?espace=1&vis="
-                                 + urllib.parse.quote(str(_cle_vis_n)))
-                    st.markdown(
-                        '<div style="background:#121a45; border:2px solid #FFD700;'
-                        ' border-radius:12px; padding:12px 14px; margin:0 4px 10px 4px;'
-                        ' text-align:center;">'
-                        '<div style="color:#FFD000; font-weight:bold; font-size:1rem;">'
-                        '🕊️ Ton espace personnel est prêt</div>'
-                        '<div style="color:#e8eaf6; font-size:0.85rem; margin-top:5px;'
-                        ' line-height:1.6;">Ton intention y est relue, ta « 📿 Mémoire de'
-                        ' mes dizaines » y tiendra ta fidélité, et le livret du jour y'
-                        ' t’attend — ouvert pour toi pendant <b>21 jours</b>.</div>'
-                        '<a class="eqr-self" href="' + _lien_vis + '" target="_self"'
-                        ' style="display:inline-block; background:#1A237E; color:#ffffff'
-                        ' !important; padding:10px 24px; border-radius:30px;'
-                        ' border:1px solid #FFD700; font-weight:bold;'
-                        ' text-decoration:none; margin-top:10px;">'
-                        '<span style="color:#ffffff !important;">🕊️ Ouvrir mon espace'
-                        ' personnel</span></a>'
-                        '<div style="color:#8a93c9; font-size:0.74rem; margin-top:8px;">'
-                        'Garde la page sous la main : menu ⋮ du navigateur →'
-                        ' « Ajouter à l’écran d’accueil » (ou en favori).</div></div>',
-                        unsafe_allow_html=True)
                 if st.button("📿 Prier ma dizaine maintenant", key="int_cta_dizaine",
                              type="primary", width="stretch"):
                     st.session_state["diz_jrnais"] = int(_jn_cta)
                     st.session_state["diz_ouvert"] = True
                     st.session_state["diz_page"] = 0
+                    # v7.27.4 — le livret embarqué ici aussi : le même
+                    # format que chez les membres, jamais le vieux livre.
+                    st.session_state["diz_livret"] = True
                     st.session_state.pop("int_derniere", None)
                     st.session_state.pop("flt_ouvert", None)  # un seul livre ouvert à la fois
                     st.rerun()
@@ -5666,7 +5668,37 @@ def _render_intentions_equipes(pid=None, equipe_membre_id=None, auteur_nom=None)
                                 _cle_vis = None
                             if _cle_vis:
                                 st.session_state["vis_cle_nouvelle"] = _cle_vis
-                            st.session_state["int_derniere"] = int(_jour)
+                                # v7.27.4 — LA PORTE DU LENDEMAIN : l'appareil
+                                # retient la clé de l'espace qu'il vient
+                                # d'ouvrir — demain, sans le lien sous la
+                                # main, l'Accueil le reconnaîtra (carte
+                                # « Ton espace personnel t'attend ») et les
+                                # rondes 🔔 ramèneront directement chez lui.
+                                try:
+                                    visiteur_appareil_noter(_cle_lecteur_pdr(),
+                                                            str(_cle_vis))
+                                except Exception:
+                                    pass
+                            if _cle_vis:
+                                # v7.27.4 — LA PAGE S'OUVRE TOUTE SEUL SUR SON
+                                # ESPACE (préconisation de la maison) : la clé
+                                # voyage dans l'adresse (?espace=1&vis=…) et le
+                                # rerun pose le fidèle devant son espace — son
+                                # intention relue, son badge « 📿 Ta dizaine du
+                                # jour » au mystère du jour, 21 jours ouverts.
+                                # L'adresse RESTE la clé : un favori, un
+                                # « Ajouter à l'écran d'accueil », et l'espace
+                                # vit sans rien d'autre.
+                                try:
+                                    st.query_params["espace"] = "1"
+                                    st.query_params["vis"] = str(_cle_vis)
+                                    st.session_state.pop("int_derniere", None)
+                                except Exception:
+                                    st.session_state["int_derniere"] = int(_jour)
+                            else:
+                                # repli (clé non née) : le fil reste la maison,
+                                # l'invitation « à vous de prier » s'affiche.
+                                st.session_state["int_derniere"] = int(_jour)
                             st.session_state["flash_success"] = (
                                 # v7.26.3 — l'étiquette complète (nom + paroisse
                                 # hors contexte paroissial) dans le message.
@@ -5811,7 +5843,7 @@ def _carte_cotisation_membre(membre):
     try:
         _recu = c.execute("""SELECT numero_recu, montant, type_abonnement,
                                     date_paiement, mode_paiement, origine, enregistre_par,
-                                    montant_attendu, cree_le
+                                    montant_attendu
                              FROM abonnements
                              WHERE membre_id=? AND annee_debut=? AND statut='paye'""",
                           (_mid, _annee)).fetchone()
@@ -5840,7 +5872,7 @@ def _carte_cotisation_membre(membre):
             cotis_recu_numero_attribuer(_mid, _annee)
             _recu = c.execute("""SELECT numero_recu, montant, type_abonnement,
                                         date_paiement, mode_paiement, origine, enregistre_par,
-                                        montant_attendu, cree_le
+                                        montant_attendu
                                  FROM abonnements
                                  WHERE membre_id=? AND annee_debut=? AND statut='paye'""",
                               (_mid, _annee)).fetchone() or _recu
@@ -5870,23 +5902,6 @@ def _carte_cotisation_membre(membre):
             porteur=_reglages.get("cotis_porteur"),
             echeance_iso=str(_reglages.get(_ech_cle)))
             if _recu[0] else None)
-        # v7.27.1 — LA FENÊTRE DES SEPT JOURS (la demande de la maison) :
-        # la grande carte verte campe SEPT JOURS après l'émission du reçu
-        # (`cree_le`, sinon sa date), puis une ligne compacte prend le
-        # relais. Le versement partiel ne dort jamais : il attend son
-        # complément, la carte reste tant qu'il reste à régler.
-        _lim_carte = datetime.now() - timedelta(days=7)
-        _inst_carte = ((_recu[8] if len(_recu) > 8 and _recu[8] else _recu[3])
-                       or "")
-        try:
-            _fraiche_carte = (datetime.fromisoformat(str(_inst_carte))
-                              >= _lim_carte)
-        except Exception:
-            try:
-                _fraiche_carte = (date.fromisoformat(str(_inst_carte)[:10])
-                                  >= (date.today() - timedelta(days=7)))
-            except Exception:
-                _fraiche_carte = False
         if _partiel_carte:
             _reste_carte = int(_att_carte) - _vers_carte
             _att_txt = f"{int(_att_carte):,}".replace(",", " ")
@@ -5902,7 +5917,7 @@ def _carte_cotisation_membre(membre):
                 f' · dernier versement le {_d_aff}<br>'
                 f'{_ligne_recu}</div>'
                 '</div>', unsafe_allow_html=True)
-        elif _fraiche_carte:
+        else:
             st.markdown(
                 '<div style="background:linear-gradient(135deg,#e8f5e9 0%,#c8e6c9 100%);'
                 ' border:1.5px solid #66bb6a; border-radius:15px; padding:16px;'
@@ -5913,21 +5928,6 @@ def _carte_cotisation_membre(membre):
                 f' · {_mont_txt} FCFA · payée le {_d_aff}<br>'
                 f'{_ligne_recu}</div>'
                 '</div>', unsafe_allow_html=True)
-        else:
-            # v7.27.1 — LA LIGNE COMPACTE DES SEPT JOURS PASSÉS : la bonne
-            # nouvelle a fait son temps de vérification ; l'année reste dite,
-            # en une ligne fine, et le reçu ne quitte jamais la maison — il
-            # se télécharge ici comme avant, et vit dans « 💰 État de mes
-            # cotisations » (les archives le dorment versement par
-            # versement).
-            st.markdown(
-                '<div style="background:#e8f5e9; border:1px solid #a5d6a7;'
-                ' border-radius:10px; padding:8px 12px; margin:10px;'
-                ' color:#1b5e20; font-size:0.86rem; line-height:1.6;">'
-                f'✅ {_nature} — à jour · année pastorale '
-                f'{get_periode_pastorale()[0]}/{get_periode_pastorale()[0] + 1}'
-                f' · {_mont_txt} FCFA · payée le {_d_aff} · {_ligne_recu}</div>',
-                unsafe_allow_html=True)
         if _recu_pdf:
             st.download_button("🧾 Mon reçu numéroté (PDF)",
                                data=_recu_pdf,
@@ -5936,16 +5936,6 @@ def _carte_cotisation_membre(membre):
                                key=f"cotis_recu_pdf_{_annee}")
         st.caption("🧾 Scanne le QR du reçu (ou ouvre son lien) : l'écran public "
                    "confirme son authenticité — un reçu inventé ne vérifie rien.")
-        if not _partiel_carte:
-            if _fraiche_carte:
-                st.caption("🕊️ Cette carte campe sept jours après l'émission du "
-                           "reçu, le temps de vérifier tranquille — puis une ligne "
-                           "compacte prend le relais, ton reçu reste téléchargeable "
-                           "ici.")
-            else:
-                st.caption("🕊️ La grande carte des sept jours est passée : ton reçu "
-                           "reste téléchargeable ici, et le détail de l'année vit "
-                           "dans « 💰 État de mes cotisations ».")
     else:
         # v7.14.2 — LA PERSONNALISATION : une seule ligne de tarif par
         # carte, celle du membre qui la lit ; les deux échéances de
@@ -7494,10 +7484,8 @@ def _pont_memoire_hors_ligne(membre):
       (« ✋ Reprendre dans l'application » — v7.13.14 : plus de bouton
       doré improvisé, la NOTE du pasteur) : la route madizaine://
       emballée en intent:// porte le profil complet (nom, équipe,
-      paroisse, WhatsApp, N° méd.), l'intention portée, la fidélité du
-      web et — v7.27.0 — le POINT des cotisations (cotis : le total dû à
-      ce jour, « 0 » = à jour ; cotisan : l'année pastorale). Lecture
-      seule — la base ne se touche jamais.
+      paroisse, WhatsApp, N° méd.), l'intention portée et la fidélité du
+      web. Lecture seule — la base ne se touche jamais.
     · DONNE — <div id="pont_memoire" hidden data-jours="…"> : la fidélité
       du membre (90 derniers jours), posée invisible dans la page ; le
       téléphone la lit dès que la page est peinte et sa carte « 📿 Mémoire
@@ -7649,23 +7637,6 @@ def _pont_memoire_hors_ligne(membre):
                     pass
         except Exception:
             logger.warning("pont profil : aubergiste indisponible")
-        # v7.27.0 — LES COTISATIONS VOYAGENT AVEC LE PROFIL (demande du
-        # pasteur : « juste qu'elles voient le point de leurs cotisations ;
-        # si elles veulent payer ou avoir d'amples informations elles se
-        # rendent sur le web ») : le téléphone — l'autre berge du pont —
-        # montre le POINT dans la carte « 👤 Mon profil », sur la même
-        # ligne que le titre, même sans réseau. Deux champs de lecture
-        # pure : cotis = le « Total dû à ce jour » (le même que le popover
-        # « 💰 État de mes cotisations », « 0 » = à jour) et cotisan =
-        # l'année pastorale. La base n'est jamais touchée ; une lecture
-        # blessée ne retient personne — le pont vit quand même.
-        try:
-            _du_pont = cotis_div_total_du(membre[0], get_periode_pastorale()[0])
-            _params["cotis"] = str(int((_du_pont or {}).get("total") or 0))
-            _an_pont = int(get_periode_pastorale()[0])
-            _params["cotisan"] = str(_an_pont) + "-" + str(_an_pont + 1)
-        except Exception:
-            logger.warning("pont profil : cotisations indisponibles")
         if _mes_jours:
             _params["jours"] = _mes_jours
         _qs = urllib.parse.urlencode(_params, quote_via=urllib.parse.quote)
@@ -8417,11 +8388,26 @@ def _render_espace_visiteur(esv):
                      type="primary", width="stretch"):
             st.session_state["diz_ouvert"] = True
             st.session_state["diz_page"] = 0
+            # v7.27.4 — LE NOUVEAU LIVRET ICI AUSSI (constat de tournage) :
+            # le CTA du visiteur ouvre le livret embarqué — le même format
+            # que chez les membres — et non plus le vieux livre de secours.
+            st.session_state["diz_livret"] = True
             st.session_state.pop("flt_ouvert", None)
             st.rerun()
     # ── mémoire + rappels ───────────────────────────────────────────────
     _carte_memoire_visiteur(_jrn_v or 1)
     _carte_rappels_dizaine(est_membre=False)
+    # v7.27.4 — LA PORTE DU FIL : de son espace, le fidèle peut aller lire
+    # le fil de l'actualité (l'adresse s'allège de vis=) — et retrouver son
+    # espace aussitôt par la carte de son appareil (l'Accueil le reconnaît,
+    # v7.27.4) ou par le favori/écran d'accueil de son téléphone.
+    if st.button("📰 Aller au fil de l’actualité", key="ev_vers_fil",
+                 width="stretch"):
+        try:
+            del st.query_params["vis"]
+        except Exception:
+            pass
+        st.rerun()
 
 
 # ====================================================================
@@ -8631,6 +8617,35 @@ def _corps_espace_membre(matloc_membre=None):
                         '<div style="color:#4A148C; font-size:1.3rem; font-weight:bold;">Bienvenue dans votre Espace communautaire 🕊️</div>'
                         '<div style="color:#4527a0; font-size:0.9rem; margin-top:6px;">📿 Prières • Méditations • Dizaine du jour — Diocèse de Grand-Bassam · ' + _VERSION_APPLI + '</div>'
                         '</div>', unsafe_allow_html=True)
+            # v7.27.4 — LA PORTE DU LENDEMAIN : l'appareil qui avait ouvert
+            # un espace (l'envoi d'une intention) voit ici la porte dorée —
+            # sans lien sous la main, sans compte, sans clé à retenir. La
+            # clé n'est jamais réaffichée qu'à lui : elle vit dans l'adresse
+            # qu'un clic rouvre, et les 21 jours gardent la porte ouverte.
+            try:
+                _vis_dev = visiteur_appareil_cle_active(_cle_lecteur_pdr())
+            except Exception:
+                _vis_dev = None
+            if _vis_dev:
+                _lien_dev = ("?espace=1&vis="
+                             + urllib.parse.quote(str(_vis_dev)))
+                st.markdown(
+                    '<div style="background:#121a45; border:2px solid #FFD700;'
+                    ' border-radius:15px; padding:14px; text-align:center;'
+                    ' margin:0 10px 6px 10px;">'
+                    '<div style="color:#FFD000; font-weight:bold; font-size:1.05rem;">'
+                    '🕊️ Ton espace personnel t’attend</div>'
+                    '<div style="color:#e8eaf6; font-size:0.88rem; margin-top:6px;'
+                    ' line-height:1.6;">Ton intention y est relue et ton livret du jour y'
+                    ' t’attend — il reste ouvert pour toi encore quelques jours.</div>'
+                    '<a class="eqr-self" href="' + _lien_dev + '" target="_self"'
+                    ' style="display:inline-block; background:#1A237E; color:#ffffff'
+                    ' !important; padding:10px 24px; border-radius:30px;'
+                    ' border:1px solid #FFD700; font-weight:bold;'
+                    ' text-decoration:none; margin-top:10px;">'
+                    '<span style="color:#ffffff !important;">📿 Ouvrir mon espace'
+                    ' personnel</span></a></div>',
+                    unsafe_allow_html=True)
 
         if rub == "📿 Rosaire":
             if sub == "Le Rosaire thématique":

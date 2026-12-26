@@ -155,7 +155,7 @@ _dio = lire("views/view_diocese.py")
 _services = lire("services.py")
 
 print("\n=== 1. LE CANAL 📡 : L'ONGLET « 🖼️ GALERIE + » AVANT « 🎵 MUSIQUE » ===")
-ok('_VERSION_APPLI = "v7.27.3"' in _vue, "la constante de version est v7.27.3 (au moins v7.27.0)")
+ok('_VERSION_APPLI = "v7.27.4"' in _vue, "la constante de version est v7.27.4 (au moins v7.27.0)")
 ok('"🕯️ Thème pastoral", "🖼️ Galerie +", "🎵 Musique"' in _com,
    "l'onglet « 🖼️ Galerie + » s'insère ENTRE « 🕯️ Thème pastoral » et « 🎵 Musique »")
 ok("def _onglet_galerie" in _com and "_onglet_galerie()" in _com,
