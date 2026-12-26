@@ -76,7 +76,7 @@ ok("Repassez à True pour une nouvelle campagne" in _vue,
    "le mode d'emploi de la campagne suivante est écrit dans le code")
 
 print("\n=== 2. LA VERSION DIT v7.27.0 ET SE RACONTE ===")
-ok('_VERSION_APPLI = "v7.27.4"' in _vue,
+ok('_VERSION_APPLI = "v7.27.5"' in _vue,
    "la constante de version est v7.27.4 (au moins v7.27.0 — les bancs "
    "vieillissent en vert)")
 ok("v7.26.2 : LA RUBRIQUE « 🙏 VOS INTENTIONS À UNE ÉQUIPE » REPREND SA PLACE" in _vue,

@@ -115,7 +115,7 @@ _vue = lire("views/view_espace_membre.py")
 _readme = lire("README.md")
 
 print("\n=== 1. LE PARCHEMIN — la règle intacte, le durcissement NFC gravé ===")
-ok('_VERSION_APPLI = "v7.27.4"' in _vue, "la constante de version est v7.27.4")
+ok('_VERSION_APPLI = "v7.27.5"' in _vue, "la constante de version est v7.27.5")
 ok('elif "thérèse" in nom_paroisse or "therese" in nom_paroisse:' in _services,
    "la règle tolérante est intacte : « thérèse » ou « therese », écrite elif")
 ok("unicodedata.normalize('NFC', str(res[0] or ''))" in _services,
@@ -132,9 +132,9 @@ ok("(A or B) and C" in _services,
 _i = _services.find('elif "thérèse"')
 ok(_i != -1 and unicodedata.is_normalized("NFC", _services[_i:_i + 20]),
    "l'aiguille « thérèse » du parchemin est NFC (un seul visage d'accent)")
-ok('_VERSION_APPLI = "v7.27.4"' in lire("scripts/test_v7270.py"),
+ok('_VERSION_APPLI = "v7.27.5"' in lire("scripts/test_v7270.py"),
    "le banc v7.27.0 accepte la maison v7.27.4 (les bancs vieillissent en vert)")
-ok('_VERSION_APPLI = "v7.27.4"' in lire("scripts/test_v7271.py"),
+ok('_VERSION_APPLI = "v7.27.5"' in lire("scripts/test_v7271.py"),
    "le banc v7.27.1 accepte la maison v7.27.4 (les bancs vieillissent en vert)")
 ok("### 98. v7.27.2" in _readme, "le README raconte l'autopsie (section 98)")
 

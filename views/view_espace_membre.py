@@ -323,7 +323,7 @@ from mysteres import get_mysteres_du_jour, COULEURS_TYPES, MYSTERES, get_mystere
 # le pied de page lisent la MÊME constante, mise à jour à chaque version.
 # v7.26.4 — la carte « 🔔 Me rappeler ma dizaine » vit au grand jour :
 # preuve immédiate au oui, état vivant des rondes, vérité sur Telegram.
-_VERSION_APPLI = "v7.27.4"
+_VERSION_APPLI = "v7.27.5"
 
 # v7.9.9 — la page Facebook du Mouvement / du diocèse : renseignée, l'icône
 # apparaît dans la barre de copyright du pied de page (même disposition que
@@ -5431,8 +5431,19 @@ def _render_intentions_equipes(pid=None, equipe_membre_id=None, auteur_nom=None)
     # la retourne au clic) ; un formulaire soumis (messages de reprise
     # visibles) ou le CTA « 📿 Prier ma dizaine maintenant » la maintient
     # ouverte.
+    # v7.27.5 — L'OUVERTURE NE SE PERD PLUS (le constat du cloud : au
+    # choix de l'équipe, le menu se repliait ENCORE) : certaines versions
+    # de Streamlit ne mémorisent pas l'état ouvert d'un expanseur sans
+    # clé — au premier rerun (le clic du radio), il repartait fermé.
+    # L'état ouvert vit désormais en SESSION : le choix de l'équipe pose
+    # le drapeau int_choix_fait (callback on_change du radio, exécuté
+    # AVANT le rerun) et l'expanseur est rendu OUVERT tant que le fidèle
+    # n'a pas achevé son geste. Sur les versions qui mémorisent (1.67 et
+    # 1.69 éprouvés au banc), rien ne change : le drapeau confirme
+    # l'état déjà ouvert.
     _depl_int_ouvert = (bool(st.session_state.get("form_intention_equipe"))
-                        or (st.session_state.get("int_derniere") is not None))
+                        or (st.session_state.get("int_derniere") is not None)
+                        or bool(st.session_state.get("int_choix_fait")))
     with st.expander("🙏 Vos intentions à une équipe",
                      expanded=_depl_int_ouvert):
             st.markdown('<div id="int-or-marker"></div>', unsafe_allow_html=True)
@@ -5476,17 +5487,27 @@ def _render_intentions_equipes(pid=None, equipe_membre_id=None, auteur_nom=None)
             if not isinstance(_idx_choisi, int) or _idx_choisi < 0 or _idx_choisi >= len(equipes):
                 st.session_state.pop("int_eq_choix", None)  # index obsolète
                 _idx_choisi = _idx_def
-            with st.expander("👥 Choix de l’équipe"):
+
+            def _noter_choix_equipe():
+                # v7.27.5 — le drapeau d'ouverture : posé AVANT le rerun
+                # que déclenche le clic, il rouvre l'expanseur au tour
+                # suivant — sur TOUTES les versions de Streamlit.
+                st.session_state["int_choix_fait"] = True
+
+            with st.expander("👥 Choix de l’équipe",
+                             expanded=bool(st.session_state.get("int_choix_fait"))):
                 st.radio("À quelle équipe confier votre intention ?",
                          list(range(len(equipes))), index=_idx_choisi,
                          format_func=_etiquette_equipe,
-                         key="int_eq_choix", label_visibility="collapsed")
-                # v7.26.3 — l'étiquette complète (nom + paroisse hors contexte
-                # paroissial) : le fidèle relit son choix d'un œil — dans
-                # l'expanseur, jamais dans son titre.
-                if "int_eq_choix" in st.session_state:
-                    st.caption("🕊️ Équipe choisie : **"
-                               + _etiquette_equipe(_idx_choisi) + "**")
+                         key="int_eq_choix", label_visibility="collapsed",
+                         on_change=_noter_choix_equipe)
+            # v7.26.3/v7.27.5 — l'étiquette complète (nom + paroisse hors
+            # contexte paroissial) SORT de l'expanseur : le fidèle relit
+            # son choix d'un œil, même si sa version de Streamlit referme
+            # le « 👥 Choix de l'équipe » au rerun.
+            if "int_eq_choix" in st.session_state:
+                st.caption("🕊️ Équipe choisie : **"
+                           + _etiquette_equipe(_idx_choisi) + "**")
             # ── v7.9.0 — CTA « à vous de prier » : après un envoi réussi, le
             # fidèle est invité à égrener SA dizaine immédiatement (la chaîne de
             # prière universelle) ; le clic ouvre directement le livret.
@@ -5516,6 +5537,11 @@ def _render_intentions_equipes(pid=None, equipe_membre_id=None, auteur_nom=None)
                     # v7.27.4 — le livret embarqué ici aussi : le même
                     # format que chez les membres, jamais le vieux livre.
                     st.session_state["diz_livret"] = True
+                    # v7.27.5 — le N° méd. posé d'avance : le livret s'ouvre
+                    # DIRECTEMENT au clic, sans passer par la couverture.
+                    st.session_state["diz_num"] = (int(_jn_cta) - 20
+                                                   if int(_jn_cta) > 20
+                                                   else int(_jn_cta))
                     st.session_state.pop("int_derniere", None)
                     st.session_state.pop("flt_ouvert", None)  # un seul livre ouvert à la fois
                     st.rerun()
@@ -8290,6 +8316,13 @@ def _render_espace_visiteur(esv):
     # ── 21 jours achevés : l'écran doux de l'achèvement ────────────────
     if _jrs <= 0:
         _render_header(masquer_bandes=True, rubriques=None, pid=_par_v)
+        # v7.27.5 — LE PONT CHEZ LUI, MÊME ACHEVÉ : les journées priées
+        # hors ligne (livret du téléphone) entrent dans la chaîne quoi
+        # qu'il arrive — on ne refuse jamais une prière offerte.
+        try:
+            _pont_visiteur_hors_ligne()
+        except Exception:
+            pass
         st.markdown(
             '<div style="background:#121a45; border:2px solid #FFD700; border-radius:15px;'
             ' padding:18px; text-align:center; margin:12px;">'
@@ -8316,6 +8349,36 @@ def _render_espace_visiteur(esv):
         _fin_aff = str(_df_v or "")[:10]
     _bienvenue = ("🕊️ Bienvenue, " + str(_nom_v or "ami de la chaîne") + " !")
     _render_header(masquer_bandes=True, rubriques=None, pid=_par_v)
+    # v7.27.5 — LE PONT CHEZ LUI (la méditation enfin notée — le constat
+    # ④ du user) : le lien « 🔗 Remettre mes journées dans la chaîne » du
+    # livret embarqué porte désormais ?espace=1&vis=…&jrnais=…&pont_jours=…
+    # — mais le receveur du pont (_pont_visiteur_hors_ligne) ne vivait que
+    # dans la branche PUBLIQUE de l'Accueil : arrivé avec ?vis=…, l'espace
+    # se rendait et REPARTAIT sans jamais importer les journées. Le
+    # receveur vit ICI aussi : les journées entrent dans le journal
+    # (type='visiteur'), le mot doux se rend sous l'entête, et le badge du
+    # jour passe à « Merci … À demain! » — la méditation EST notée.
+    try:
+        _pont_visiteur_hors_ligne()
+    except Exception:
+        pass
+    # ── le livre ouvert (CTA cliqué) : la page entière au livre, RIEN
+    # d'autre (v7.27.5 — le constat ③ du user : le bandeau « Bienvenue »
+    # et la carte d'intention s'affichaient AUSSI sur la page du livret —
+    # ils vivent désormais SOUS les portes du livre, comme chez les
+    # membres : entête, livre, pied de page, rien d'autre) ──────
+    if st.session_state.get("flt_ouvert"):
+        _render_feuillet_autonome(lecteur={"est_membre": False,
+                                           "paroisse_id": _par_v})
+        return
+    if st.session_state.get("diz_ouvert"):
+        _render_dizaine_du_jour(est_membre=False, paroisse_id=_par_v)
+        return
+    # ── bandeau de l'espace ───────────────────────────────────────
+    try:
+        _fin_aff = date.fromisoformat(str(_fin_iso)[:10]).strftime("%d/%m/%Y")
+    except Exception:
+        _fin_aff = str(_df_v or "")[:10]
     st.markdown(
         '<div style="background:linear-gradient(135deg,#1A237E 0%,#283593 100%);'
         ' border:2px solid #FFD700; border-radius:15px; padding:16px;'
@@ -8358,15 +8421,37 @@ def _render_espace_visiteur(esv):
                 ' line-height:1.6; font-style:italic;">« '
                 + html.escape(str(_itn[0] or "")) + ' »</div></div>',
                 unsafe_allow_html=True)
-    # ── le livre ouvert (CTA cliqué) : la page entière au livret ───────
-    if st.session_state.get("flt_ouvert"):
-        _render_feuillet_autonome(lecteur={"est_membre": False,
-                                           "paroisse_id": _par_v})
-        return
-    if st.session_state.get("diz_ouvert"):
-        _render_dizaine_du_jour(est_membre=False, paroisse_id=_par_v)
-        return
     # ── le CTA du jour : le livret s'ouvre au mystère du jour ─────────
+    # v7.27.5 — LE BADGE DIT LE MYSTÈRE DU JOUR (la préconisation de la
+    # maison) : les pastilles du jour, leurs titres et le N° méd. du
+    # fidèle — le jour de naissance au-delà de 20 porte la dizaine
+    # correspondante (21 → 1, 31 → 11), comme au sas et dans le livret.
+    # Le même visage que la couverture du livret et que le pack du membre.
+    _num_vis = int(_jrn_v or 1)
+    if _num_vis > 20:
+        _num_vis -= 20
+    _badge_mys = ""
+    try:
+        _mys_vis = get_mysteres_du_jour(_num_vis)
+        if _mys_vis:
+            _pastilles_vis = "".join(
+                f'<div style="width:44px; height:44px; border-radius:50%;'
+                f' background:#FFD700; color:#1A237E; font-weight:bold;'
+                f' font-size:1.05rem; display:flex; align-items:center;'
+                f' justify-content:center;">{m["id"]:02d}</div>'
+                for m in _mys_vis)
+            _titres_vis = " • ".join((m.get("titre") or "").title()
+                                     for m in _mys_vis)
+            _badge_mys = (
+                '<div style="display:flex; justify-content:center; gap:8px;'
+                ' margin:12px 0 6px 0;">' + _pastilles_vis + '</div>'
+                '<div style="color:#ffffff; font-size:0.95rem;">'
+                + html.escape(_titres_vis) + '</div>'
+                '<div style="color:#9fa6d8; font-size:0.82rem; margin-top:6px;">'
+                'N° méd. ' + str(_num_vis) + ' — '
+                + date.today().strftime("%d/%m/%Y") + '</div>')
+    except Exception:
+        _badge_mys = ""
     st.markdown('<div id="ev-cta-zone"></div>', unsafe_allow_html=True)
     st.markdown(
         '<div style="background:linear-gradient(135deg,#1A237E 0%,#283593 100%);'
@@ -8375,6 +8460,7 @@ def _render_espace_visiteur(esv):
         '<div class="dpl-titre-g" style="color:#FFD000 !important;'
         ' font-family:Georgia,serif !important; font-weight:bold !important;'
         ' font-size:clamp(1.05rem, 4.5vw, 1.25rem);">📿 Ta dizaine du jour</div>'
+        + _badge_mys +
         '<div style="color:#ffffff; font-size:0.88rem; margin-top:6px; line-height:1.6;">'
         'Ton livret t’attend, déjà positionné au mystère du jour — égrene ta dizaine,'
         ' porte ton prochain dans la chaîne.</div></div>',
@@ -8392,6 +8478,12 @@ def _render_espace_visiteur(esv):
             # le CTA du visiteur ouvre le livret embarqué — le même format
             # que chez les membres — et non plus le vieux livre de secours.
             st.session_state["diz_livret"] = True
+            # v7.27.5 — DÈS QU'IL CLIQUE (le constat ③ du re-test) : le N°
+            # méd. est déjà posé, la couverture ne referme plus le livre —
+            # le clic ouvre DIRECTEMENT le livret. (Sans cela, le premier
+            # clic atterrissait sur la couverture et un SECOND clic
+            # « 📿 Égrener la dizaine » était réclamé avant le livret.)
+            st.session_state["diz_num"] = _num_vis
             st.session_state.pop("flt_ouvert", None)
             st.rerun()
     # ── mémoire + rappels ───────────────────────────────────────────────
@@ -8403,6 +8495,9 @@ def _render_espace_visiteur(esv):
     # v7.27.4) ou par le favori/écran d'accueil de son téléphone.
     if st.button("📰 Aller au fil de l’actualité", key="ev_vers_fil",
                  width="stretch"):
+        # v7.27.5 — le drapeau de session repart avec la clé : le fidèle
+        # a choisi de lire le fil, on ne le ramène plus chez lui.
+        st.session_state.pop("vis_cle_nouvelle", None)
         try:
             del st.query_params["vis"]
         except Exception:
@@ -8542,9 +8637,25 @@ def _corps_espace_membre(matloc_membre=None):
     # ====== ÉTAT 1 BIS : L'ESPACE VISITEUR TEMPORAIRE (v7.13.4) ======
     # Arrivé par le lien reçu à l'envoi de son intention (?espace=1&vis=CLÉ)
     # : sa page à lui, épurée. Inconnu ou achevé : un mot doux, puis rien.
+    # v7.27.5 — LA CLÉ QUI NE SE PERD PLUS (le constat du cloud : après
+    # l'envoi, la page restait sur le fil) : posée dans l'adresse pendant
+    # le tour du formulaire, la clé peut repartir perdue selon la version
+    # de Streamlit (l'URL du navigateur ne suit pas toujours les
+    # st.query_params écrits au milieu d'une soumission). La SESSION la
+    # garde : c'est elle qui ouvre l'espace au rerun suivant — et elle
+    # repousse la clé dans l'adresse, pour le favori / « Ajouter à
+    # l'écran d'accueil ». « 📰 Aller au fil de l'actualité » retire le
+    # drapeau avec la clé : le fidèle a choisi de sortir.
     _vis_brut = st.query_params.get("vis")
     if isinstance(_vis_brut, list):
         _vis_brut = _vis_brut[0] if _vis_brut else None
+    if not _vis_brut and st.session_state.get("vis_cle_nouvelle"):
+        _vis_brut = str(st.session_state["vis_cle_nouvelle"])
+        try:
+            st.query_params["espace"] = "1"
+            st.query_params["vis"] = _vis_brut
+        except Exception:
+            pass
     if _vis_brut:
         _esv = espace_visiteur_de_cle(_vis_brut)
         if not _esv:

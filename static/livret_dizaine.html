@@ -604,9 +604,11 @@ function pageHtml(p) {
         + ' Hors ligne, tes journées attendent ici — la chaîne ne compte jamais deux'
         + ' fois la même journée.</div>';
     }
-    h += '<div style="text-align:center; margin-top:14px;">'
-      + '<button class="btn btn-doux" onclick="retourAccueil()">📖 Retour à la couverture</button></div>'
-      + '</div>';
+    /* v7.27.5 — « 📖 Retour à la couverture » retiré de la dernière page
+       (demande de la maison) : la page se termine sur le ✅, la mémoire
+       du téléphone et le pont — plus de porte qui remonte. La couverture
+       attend derrière un simple rechargement de la page. */
+    h += '</div>';
     return h;
   }
   const m = p.m;

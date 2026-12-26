@@ -115,20 +115,23 @@ _livret = lire("static/livret_dizaine.html")
 _readme = lire("README.md")
 
 print("\n=== 1. LE PARCHEMIN — la source gravée, la version montée ===")
-ok('_VERSION_APPLI = "v7.27.4"' in _vue,
-   "la constante de version est v7.27.4")
+ok('_VERSION_APPLI = "v7.27.5"' in _vue,
+   "la constante de version est v7.27.5")
 ok("### 100. v7.27.4" in _readme,
    "le journal porte l'entrée 100 (v7.27.4)")
 ok("visiteur_appareil_noter, visiteur_appareil_cle_active" in _vue,
    "la vue importe la porte du lendemain (la source unique)")
 
 print("\n=== 2. LE CHOIX D'ÉQUIPE NE SE REPLIE PLUS (constat ①) ===")
-ok('with st.expander("👥 Choix de l\u2019équipe")' in _vue,
-   "le titre de l'expanseur est FIXE (« 👥 Choix de l'équipe »)")
+ok('with st.expander("👥 Choix de l\u2019équipe",\n'
+   '                             expanded=bool(st.session_state.get('
+   '"int_choix_fait")))' in _vue,
+   "le titre du tiroir est FIXE et son état ouvert vit en session "
+   "(drapeau v7.27.5)")
 ok("_titre_ex" not in _vue,
    "l'ancien titre mouvant (« — nom de l'équipe ») a disparu du source")
 ok("Équipe choisie : **" in _vue,
-   "le choix se relit DANS l'expanseur (ligne dorée sous le radio)")
+   "le choix se relit dans la ligne dorée (hors du tiroir, v7.27.5)")
 
 print("\n=== 3. L'ESPACE S'OUVRE TOUT SEUL À L'ENVOI (constat ②) ===")
 ok('st.query_params["vis"] = str(_cle_vis)' in _vue
