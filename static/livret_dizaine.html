@@ -132,7 +132,10 @@ const VERSION = "v7.25.4";
                  pas de saisie à refaire, le livre s'ouvre tout seul.
    ?matloc=…   : le membre qui prie — le pont verse SES journées.
    ?jrnais=…   : le jour de naissance du visiteur — le pont verse LES
-                 siennes (la même porte, côté public). */
+                 siennes (la même porte, côté public).
+   ?vis=…      : v7.27.4 — la clé de l'espace personnel du visiteur —
+                 le pont ramène CHEZ LUI (/?espace=1&vis=…), jamais sur
+                 le fil sans sa clé. */
 const _Q = new URLSearchParams(window.location.search);
 /* v7.24.1 — le pré-réglage incorporé : la fenêtre parle d'abord. */
 try {
@@ -145,6 +148,11 @@ const EMBARQUE = _Q.get("embarque") === "1";
 const PARAM_NUM = parseInt(_Q.get("num") || "", 10);
 const PARAM_MATLOC = (_Q.get("matloc") || "").trim();
 const PARAM_JRNAIS = parseInt(_Q.get("jrnais") || "", 10);
+/* v7.27.4 — LA CLÉ DE L'ESPACE DU VISITEUR : posée par l'application dans
+   le pré-réglage quand le fidèle prie depuis SON espace (?vis=… porté par
+   l'adresse). Elle voyage avec le pont : le retour des journées se fait
+   devant son espace personnel. */
+const PARAM_VIS = (_Q.get("vis") || "").trim();
 /* v7.25.3 — LES LIGNES VIVANTES DE LA CHAÎNE (l'observation 02) : quand
    le livret vit dans l'Espace, l'application dépose dans le pré-réglage
    les lignes de la réserve (⛓️ Chaîne de la dernière séance → 📚 réserve
@@ -281,6 +289,9 @@ function ajusterCadre() {
    DANS LE MÊME ONGLET (la demande de la maison). ── */
 function pontHref() {
   let u = "/?espace=1";
+  /* v7.27.4 — le pont connaît la maison du visiteur : la clé de SON
+     espace voyage dans l'adresse, le versement se fait chez lui. */
+  if (PARAM_VIS) u += "&vis=" + encodeURIComponent(PARAM_VIS);
   if (PARAM_MATLOC) u += "&matloc=" + encodeURIComponent(PARAM_MATLOC);
   else if (PARAM_JRNAIS >= 1 && PARAM_JRNAIS <= 31) u += "&jrnais=" + PARAM_JRNAIS;
   return u + "&pont_jours=" + encodeURIComponent(joursPries().join(","));
@@ -593,9 +604,11 @@ function pageHtml(p) {
         + ' Hors ligne, tes journées attendent ici — la chaîne ne compte jamais deux'
         + ' fois la même journée.</div>';
     }
-    h += '<div style="text-align:center; margin-top:14px;">'
-      + '<button class="btn btn-doux" onclick="retourAccueil()">📖 Retour à la couverture</button></div>'
-      + '</div>';
+    /* v7.27.5 — « 📖 Retour à la couverture » retiré de la dernière page
+       (demande de la maison) : la page se termine sur le ✅, la mémoire
+       du téléphone et le pont — plus de porte qui remonte. La couverture
+       attend derrière un simple rechargement de la page. */
+    h += '</div>';
     return h;
   }
   const m = p.m;

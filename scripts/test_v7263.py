@@ -205,8 +205,8 @@ ok("_liste_diocese" in _vue,
    "le drapeau de liste diocésaine existe (étiquettes seulement hors contexte)")
 ok("Aucune équipe n’est" in _vue and "la chaîne de prière vous attend" in _vue,
    "la base sans aucune équipe affiche la bannière + le mot d'attente")
-ok('_VERSION_APPLI = "v7.27.3"' in _vue,
-   "la constante de version est v7.27.3 (au moins v7.27.0 — les bancs "
+ok('_VERSION_APPLI = "v7.27.5"' in _vue,
+   "la constante de version est v7.27.4 (au moins v7.27.0 — les bancs "
    "vieillissent en vert)")
 ok("v7.26.3 : LA RUBRIQUE « 🙏 VOS INTENTIONS À UNE ÉQUIPE » NE S'EFFACE PLUS" in _vue,
    "l'entête du fichier porte le journal de la version")
