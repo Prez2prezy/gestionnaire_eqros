@@ -2764,6 +2764,112 @@ l'abonnement déclarables. »
   base de production n'est jamais touchée.
 - `_VERSION_APPLI = "v7.16.6"`.
 
+### 101. v7.27.5 — Le retour du visiteur chez lui, à l'épreuve des versions : les constats du re-test V1
+
+CONSTATS DU USER (re-test de la v7.27.4 déployée) : « 1. Lorsque le choix de l'équipe est fait,
+le menu se replie — Toujours pas fonctionnel. 2. la page s'ouvre directement sur l'espace
+personnel du visiteur une fois l'envoi du formulaire effectué — Pas comme préconisé. 3. le
+nouveau livret ✅ mais après un 3ᵉ clic sur "Égrener ma dizaine maintenant", le livret
+s'affiche aussi avec le badge de "Bienvenue …" plus son intention alors qu'il ne devrait pas.
+4. "🔗 Remettre mes journées dans la chaîne" ramène à la page d'accueil de son espace puis un
+bouton pour le fil ✅ — mais la méditation n'est pas notée. 5. le lendemain ✅. 6. À retirer
+"📖 Retour à la couverture" de la dernière page. »
+
+- **LE CHOIX D'ÉQUIPE NE SE REPLIE PLUS, POUR DE BON (①)** — la v7.27.4 avait figé le TITRE de
+  l'expanseur ; le banc navigué (Streamlit 1.67 ET 1.69, le rerun prouvé par la caption) montre
+  qu'il restait ouvert ici — mais PAS chez l'hébergeur : certaines versions de Streamlit ne
+  mémorisent pas l'état ouvert d'un expanseur sans clé, et au premier rerun (le clic du radio)
+  il repartait fermé. L'état ouvert vit désormais en SESSION : le radio porte un callback
+  `on_change` qui pose `int_choix_fait` AVANT le rerun, et les deux expanders (« 🙏 Vos
+  intentions à une équipe » ET « 👥 Choix de l'équipe ») sont rendus avec
+  `expanded=int_choix_fait` — sur TOUTES les versions, le menu est ouvert quand le choix est
+  fait. Et la ligne dorée « 🕊️ Équipe choisie : … » SORT de l'expanseur intérieur : le choix
+  reste relu à l'œil même si une version refermait le tiroir.
+- **L'ESPACE S'OUVRE TOUT SEUL, MÊME SI L'ADRESSE PERD LA CLÉ (②)** — l'envoi pose toujours
+  `?espace=1&vis=…` dans l'adresse (favori, écran d'accueil), mais la clé vit AUSSI en session
+  (`vis_cle_nouvelle`) : au rerun suivant, si l'URL n'a pas suivi (versions où les
+  `st.query_params` écrits pendant une soumission de formulaire repartent perdus), c'est la
+  session qui ouvre l'espace ET repousse la clé dans l'adresse. « 📰 Aller au fil de
+  l'actualité » retire le drapeau avec la clé : le fidèle a choisi de sortir, on ne le ramène
+  plus chez lui à son insu. Et le badge « 📿 Ta dizaine du jour » de son espace porte désormais
+  LES MYSTÈRES DU JOUR (pastilles + titres) et SON N° méd. (le jour de naissance au-delà de 20
+  porte la dizaine correspondante : 21 → 1, 31 → 11) — la préconisation au mot près.
+- **LA PAGE DU LIVRET EST DEVENUE PURE (③)** — le bandeau « 🕊️ Bienvenue … » et la carte
+  « Ton intention confiée » se rendaient AVANT les portes du livre : la page du livret du
+  visiteur les affichait aussi — dès le premier clic (« 3ᵉ clic » : c'est là qu'on l'a vu).
+  Les portes du livre (`flt_ouvert` / `diz_ouvert`) passent AVANT le bandeau : entête, livre,
+  pied de page, rien d'autre — exactement comme chez les membres (v7.25.0).
+- **LE PONT ENTRE CHEZ LUI — LA MÉDITATION EST NOTÉE (④)** — le lien du livret embarqué
+  construit `/?espace=1&vis=…&jrnais=…&pont_jours=…`, mais le receveur du pont
+  (`_pont_visiteur_hors_ligne`) ne vivait que dans la branche PUBLIQUE de l'Accueil : arrivé
+  avec `?vis=…`, l'espace se rendait et REPARTAIT sans jamais importer les journées — la
+  chaîne ne comptait rien (constat au banc : `dizaines_journal` vide après le pont). Le
+  receveur vit désormais AUSSI dans `_render_espace_visiteur` (et sur l'écran d'achèvement) :
+  les journées entrent dans le journal (type='visiteur', contrôle (jrnais, jour) — jamais
+  deux fois), le mot doux se rend sous l'entête, et le badge du jour passe à « 📿 Merci Sainte
+  Mère de Dieu pour ton aide de ce jour ! — À demain! ».
+- **« 📖 RETOUR À LA COUVERTURE » RETIRÉ DE LA DERNIÈRE PAGE (⑥)** — la page du remerciement
+  du livret se termine sur le ✅, la mémoire du téléphone et le pont ; la porte qui remonte à
+  la couverture est retirée (demande de la maison) — la couverture attend derrière un simple
+  rechargement de la page.
+- **Banc d'épreuve** — `scripts/test_v7275.py` (les cinq portes du retour chez lui : le
+  drapeau d'ouverture au radio, la clé qui survit en session, le badge aux mystères du jour,
+  la page du livret pure, le pont reçu dans l'espace visiteur — journées réellement importées
+  sur laboratoire SQLite, le badge « À demain! » après le pont, la couverture sans porte) ;
+  les bancs v7.25.0 → v7.27.4 repassent au vert (versions rafraîchies).
+- `_VERSION_APPLI = "v7.27.5"`.
+
+### 100. v7.27.4 — L'espace du visiteur qui ramène chez lui : les constats du tournage V1
+
+CONSTATS DU USER (en filmant V1_S05A) : « 1. Lorsque le choix de l'équipe est fait, le menu
+se replie. Il faut le déplier à nouveau pour continuer le remplissage du formulaire. 2. Je
+préconise que la page s'ouvre directement sur l'espace personnel du visiteur une fois
+l'envoi du formulaire de l'intention effectué avec le numéro de son mystère du jour dans le
+badge "📿 Ta dizaine du jour". 3. Le nouveau format du livret comme chez les membres dès
+qu'il clique sur "Égrener ma dizaine maintenant". 4. "x Terminer" doit le ramener à la page
+d'accueil de son espace personnel puis un bouton pour le fil de l'actualité. 5. Le
+lendemain et les jours suivants, comment accède-t-il à son espace personnel ? »
+
+- **LE CHOIX D'ÉQUIPE NE SE REPLIE PLUS (①)** — l'expanseur « 👥 Choix de l'équipe » portait
+  le nom choisi dans son TITRE (« — nom de l'équipe », v7.26.3) : à chaque clic, Streamlit
+  reçoit un titre nouveau, traite l'expanseur comme un widget nouveau, et l'état ouvert se
+  perdait — il fallait le déplier à la main pour continuer le formulaire. Le titre est FIXE ;
+  l'étiquette complète (nom + paroisse) se relit DANS l'expanseur, ligne dorée sous le radio.
+- **L'ESPACE S'OUVRE TOUT SEUL À L'ENVOI (②)** — l'intention partie, la clé de l'espace
+  voyage dans l'adresse (`st.query_params` : `?espace=1&vis=…`) et le rerun pose le fidèle
+  DEVANT SON ESPACE : intention relue, badge « 📿 Ta dizaine du jour » au mystère du jour,
+  livret prêt — 21 jours. L'adresse RESTE la clé : favori, « Ajouter à l'écran d'accueil ».
+  La carte-lien « Ton espace personnel est prêt » (le deuxième clic) prend sa retraite ;
+  en repli (clé non née, base injoignable), l'invitation « à vous de prier » reste au fil
+  avec son CTA — qui ouvre lui aussi le nouveau livret.
+- **LE NOUVEAU LIVRET CHEZ LE VISITEUR (③)** — « 📿 Égrener ma dizaine maintenant » (espace
+  visiteur) posait `diz_ouvert` sans `diz_livret` : le vieux livre de secours s'ouvrait
+  au lieu du livret hors-ligne embarqué (v7.24.1). Le CTA pose désormais les DEUX — le
+  même format que chez les membres, les mêmes pages, le même décompte des grains.
+- **LE PONT CONNAÎT LA MAISON (④)** — le pré-réglage du livret porte désormais `vis`
+  (lu dans l'adresse au moment de l'incrustation) et `pontHref()` construit
+  `/?espace=1&vis=…&jrnais=…&pont_jours=…` : « 🔗 Remettre mes journées dans la chaîne »
+  verse les journées ET rouvre l'espace personnel — avant, le versement renvoyait au fil
+  sans la clé. Et sous les cartes de son espace, un bouton « 📰 Aller au fil de
+  l'actualité » allège l'adresse de `vis=` — le fil retrouvé, la clé restée en base.
+- **LA PORTE DU LENDEMAIN (⑤)** — trois portes, une mémoire : la table douce
+  `visiteur_appareils` (clé du lecteur v7.9.20 ↔ clé d'espace, INSERT OR REPLACE — la
+  dernière gagne, l'achevé n'ouvre plus, `visiteur_appareil_cle_active` joint les 21 jours)
+  ① l'appareil qui vient d'ouvrir un espace retient sa clé (posée à l'envoi) ;
+  ② l'Accueil communautaire interroge l'appareil à chaque arrivée — un espace vivant ?
+  carte dorée « 🕊️ Ton espace personnel t'attend » + lien (la clé ne se réaffiche qu'à
+  lui, le fil garde sa place) ; ③ les rondes 🔔 (06h00 · 12h00 · 18h00 · 21h00) portent
+  désormais `?vis=…` dans le lien du rappel du visiteur connu : la notification ouvre SON
+  espace, pas le fil. Notification, carte de l'Accueil, adresse gardée en favori : le
+  lendemain ne dépend plus de la mémoire du lien.
+- **Banc d'épreuve** — `scripts/test_v7274.py` (37 vérifications : le titre fixe de
+  l'expanseur et le titre mouvant banni, la clé posée dans l'adresse et la carte-lien
+  retraitée, l'appareil qui retient — la dernière gagne, l'achevé qui n'ouvre plus,
+  l'inconnu qui reste dehors —, le livret embarqué aux deux CTA du visiteur, `PARAM_VIS`
+  et le pont qui ramène chez lui, les rondes qui portent la clé, la carte de l'Accueil et
+  la compile ×8, sur laboratoire sqlite). La base de production n'est jamais touchée.
+- `_VERSION_APPLI = "v7.27.4"`.
+
 ### 99. v7.27.3 — La réserve des N° méd. : le point de la paroisse, le tiroir de l'équipe
 
 DEMANDE DU DIOCÈSE : « Réserve N° méd — faire le point des N° méd. attribués aux membres
@@ -4788,37 +4894,3 @@ certains), "expédie" — le membre le voit à l'instant même. »
   confirmation par saisie du mot « SUPPRIMER ».
 - Sauvegarde : pour Turso utilisez `turso db export` ; en local copiez
   `gestion_religieuse.db`.
-
-### 100. La fusion des deux lignes de vie — « v7.27.1_integre » rencontre v7.27.3
-
-LES DEUX VIES : le kit « v7.27.1_integre » (les ateliers d'intégration, sur une
-base d'ancienne souche) et la lignée v7.27.3 (l'application de la maison) ont
-vécu des vies différentes : le même numéro « v7.27.1 » y nomme deux travaux
-distincts (l'exception « Ste Thérèse d'Avila » côté maison, §97 ; la carte verte
-des sept jours côté atelier), et le Tutoriel textuel — retiré volontairement en
-v7.26.1 côté maison (§92) — vivait encore côté atelier.
-
-LA RÈGLE DE FUSION : la lignée v7.27.3 est la base intégrale (elle porte toutes
-les avancées des deux mondes : v7.26.4, la Galerie + au SAS, la réserve des
-N° méd., NFC…). Les DEUX fonctionnalités de l'atelier qui lui manquaient sont
-greffées dans `views/view_espace_membre.py` :
-- LA CARTE VERTE DES SEPT JOURS (v7.27.1-atelier) : la grande carte verte campe
-  SEPT JOURS après l'émission du reçu (`cree_le`, sinon sa date), puis une ligne
-  compacte prend le relais — l'année reste dite, le reçu reste téléchargeable
-  ici et vit dans « 💰 État de mes cotisations ». Le versement partiel ne dort
-  jamais : la carte reste tant qu'il reste à régler. Deux colombes 🕊️ expliquent
-  la fenêtre.
-- LE POINT DES COTISATIONS TRAVERSE LE PONT (v7.27.0-atelier, la demande du
-  pasteur) : la carte « 👤 Mon profil » de l'Espace porte le POINT vers
-  l'application (la route madizaine://) — deux champs de lecture pure :
-  `cotis` = le total dû à ce jour (« 0 » = à jour) et `cotisan` = l'année
-  pastorale. La base n'est jamais touchée.
-LE TUTORIEL TEXTUEL NE REVIENDRA PAS : son retrait est une décision de la
-maison (v7.26.1) — l'enseignement vit dans les vidéos de la maison.
-- LE BANC (fonctionnel, sur le texte et la compilation — la base de production
-  n'est jamais touchée) — `scripts/test_fusion.py` : les greffes (fenêtre des
-  sept jours, ligne compacte, cotis/cotisan), la version de la vue, les gardes
-  de la lignée maison (Ste Thérèse, NFC, la réserve des N° méd.), et
-  l'absence du Tutoriel dans les menus.
-- `_VERSION_APPLI = "v7.27.3"` (la lignée de la maison garde son numéro ; la
-  fusion est documentée ici, section 100).

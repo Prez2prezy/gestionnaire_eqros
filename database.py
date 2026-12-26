@@ -4707,6 +4707,69 @@ def espace_visiteur_jours_restants(date_expiration):
         return (0, None)
 
 
+def _assurer_visiteur_appareils():
+    """v7.27.4 — LA TABLE DES APPAREILS DU VISITEUR (création douce, comme
+    espaces_visiteurs) : un appareil reconnu (clé du lecteur, v7.9.20)
+    ↔ la clé de SON espace (la dernière ouverte depuis cet appareil).
+    C'est la mémoire qui rend le lendemain possible : le fidèle retrouve
+    son espace sans son lien sous la main."""
+    if _table_reconnue("visiteur_appareils"):
+        return
+    try:
+        c.execute("SELECT cle_lecteur FROM visiteur_appareils LIMIT 1")
+    except Exception:
+        c.execute("""CREATE TABLE IF NOT EXISTS visiteur_appareils (
+                        cle_lecteur TEXT PRIMARY KEY,
+                        cle_visiteur TEXT NOT NULL,
+                        note_le TEXT NOT NULL)""")
+        commit_and_sync()
+    _table_averee("visiteur_appareils")
+
+
+def visiteur_appareil_noter(cle_lecteur, cle_visiteur):
+    """v7.27.4 — L'APPAREIL RETIENT SON ESPACE : l'appareil (clé du lecteur)
+    qui vient d'ouvrir l'espace d'une intention retient sa clé. Un appareil
+    ne porte qu'UNE ligne — la dernière gagne (INSERT OR REPLACE). Rien ne
+    casse la page : False si l'écriture a manqué."""
+    _assurer_visiteur_appareils()
+    _cl = str(cle_lecteur or "").strip()
+    _cv = str(cle_visiteur or "").strip()
+    if not _cl or not _cv:
+        return False
+    try:
+        c.execute("""INSERT OR REPLACE INTO visiteur_appareils
+                     (cle_lecteur, cle_visiteur, note_le)
+                     VALUES (?, ?, ?)""",
+                  (_cl, _cv, date.today().isoformat()))
+        commit_and_sync()
+        return True
+    except Exception as e:
+        logger.warning(f"visiteur_appareil_noter : {e!r}")
+        return False
+
+
+def visiteur_appareil_cle_active(cle_lecteur):
+    """v7.27.4 — LA PORTE DU LENDEMAIN : la clé d'espace que CET appareil
+    retient, si l'espace vit encore (date_expiration dépassée = None).
+    None aussi si l'appareil est inconnu ou si la lecture trébuche."""
+    _assurer_visiteur_appareils()
+    _cl = str(cle_lecteur or "").strip()
+    if not _cl:
+        return None
+    try:
+        _r = c.execute("""SELECT ev.cle
+                          FROM visiteur_appareils va
+                          JOIN espaces_visiteurs ev ON ev.cle = va.cle_visiteur
+                          WHERE va.cle_lecteur=?
+                            AND ev.date_expiration > ?
+                          ORDER BY ev.id DESC LIMIT 1""",
+                       (_cl, date.today().isoformat())).fetchone()
+        return str(_r[0]).strip() if _r else None
+    except Exception as e:
+        logger.warning(f"visiteur_appareil_cle_active : {e!r}")
+        return None
+
+
 def serie_dizaines_visiteur(jrnais, nb_jours=14):
     """v7.13.4 — LA MÉMOIRE DU VISITEUR : [(jour ISO, 1/0)] de ses dizaines
     pointées (type='visiteur', jour de naissance) sur les nb_jours derniers
