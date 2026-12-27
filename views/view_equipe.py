@@ -266,6 +266,34 @@ def _bloc_reserve_equipe(eid):
             st.markdown("---")
 
 
+def _corriger_intention(iid, cle_edit, cle_zone, texte_avant):
+    """v7.27.6 — ✏️ LE CALLBACK DE LA CORRECTION — une faute ou une coquille
+    glissée dans une intention reçue (VISITEUR comme MEMBRE) ne doit pas
+    rester pour toujours : le responsable harmonise le texte à la main,
+    sans toucher au reste (statut, dates de soumission et de prise en
+    prière, auteur, contact — être une tombe, c'est aussi corriger sans
+    raconter). Le callback tourne AVANT le rerun : y modifier l'état du
+    checkbox est permis (le widget du nouveau run n'est pas encore
+    instancié) — la zone d'édition se referme toute seule après l'envoi."""
+    _propre = str(st.session_state.get(cle_zone, "") or "").strip()
+    if not _propre:
+        st.session_state["flash_warning"] = ("La zone est vide — rien à "
+            "enregistrer ; pour sortir une intention de la boîte, servez-vous "
+            "de 🗄️ Archiver.")
+        return
+    if _propre == str(texte_avant or "").strip():
+        st.session_state["flash_warning"] = ("Le texte est identique — rien à "
+            "corriger.")
+        st.session_state[cle_edit] = False
+        return
+    c.execute("UPDATE intentions_equipes SET texte=? WHERE id=?",
+              (_propre, iid))
+    commit_and_sync()
+    st.session_state[cle_edit] = False
+    st.session_state["flash_success"] = ("✏️ Texte de l'intention harmonisé — "
+        "le statut, les dates et l'auteur sont intacts.")
+
+
 def _onglet_intentions_equipe(eid):
     """🙏 VOS INTENTIONS À UNE ÉQUIPE (v7.8.14) — onglet de « 📌 Suivi et
     Agenda » : la boîte de réception du responsable. Compteur, 🕊️ Prise en
@@ -276,6 +304,9 @@ def _onglet_intentions_equipe(eid):
     # « en prière » pour 20 jours, sans action du responsable (qui garde le
     # bouton pour une prise en charge IMMÉDIATE le jour même).
     prise_en_charge_automatique()
+    # v7.27.6 — le mot doux de la correction (✏️) s'affiche ici, en tête
+    # d'onglet, APRÈS le rerun du bouton 💾.
+    afficher_messages_flash()
     st.caption("🙏 Les intentions confiées à votre équipe depuis l’**Espace "
                "communautaire** (« 🙏 Vos intentions à une équipe », juste avant "
                "📰 Actualités de la Paroisse) arrivent ICI, directement à vous. "
@@ -359,6 +390,18 @@ def _onglet_intentions_equipe(eid):
                               (date.today().isoformat(), iid))
                     commit_and_sync()
                     st.rerun()
+            # v7.27.6 — ✏️ CORRIGER LE TEXTE (visiteurs comme membres) : la
+            # boîte de réception ne proposait que 🕊️ et 🗄️ — une coquille
+            # restait pour toujours. La correction vit dans un checkbox :
+            # elle s'ouvre sans cliquer dans le texte, le 💾 enregistre via
+            # le callback (statut et dates intacts) et referme la zone.
+            if st.checkbox("✏️ Corriger le texte", key=f"int_ed_{iid}"):
+                st.text_area("Texte corrigé — relisez avant d'enregistrer :",
+                             value=texte, key=f"int_txt_{iid}", height=150)
+                st.button("💾 Enregistrer la correction", key=f"int_sav_{iid}",
+                          width="stretch", type="primary",
+                          on_click=_corriger_intention,
+                          args=(iid, f"int_ed_{iid}", f"int_txt_{iid}", texte))
     if archivees:
         st.markdown("---")
         with st.expander(f"🗄️ Archives des intentions ({len(archivees)})"):
