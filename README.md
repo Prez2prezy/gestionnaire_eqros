@@ -2764,6 +2764,34 @@ l'abonnement déclarables. »
   base de production n'est jamais touchée.
 - `_VERSION_APPLI = "v7.16.6"`.
 
+### 102. v7.27.6 — ✏️ La correction des intentions reçues : le responsable harmonise le texte, visiteurs comme membres
+
+CONSTAT DU USER (au retour du tournage V1) : « Je constate que les intentions des visiteurs
+que reçoit le responsable ne sont pas "modifiables" et ne peuvent être corrigées si elles
+contenaient des fautes ou des coquilles et cela contrairement aux membres. »
+
+- **LA BOÎTE DE RÉCEPTION SE DOTE D'UNE ZONE ✏️ (onglet « 🙏 Vos intentions à une équipe » de
+  « 📌 Suivi et Agenda »)** — chaque intention reçue ou en prière porte désormais un checkbox
+  « ✏️ Corriger le texte » : la zone de saisie s'ouvre pré-remplie avec le texte d'origine,
+  le bouton « 💾 Enregistrer la correction » enregistre via un callback `on_click`
+  (`_corriger_intention`) qui tourne AVANT le rerun — l'`UPDATE intentions_equipes SET
+  texte=?` ne touche QUE le texte : statut (🆕/🕊️), date de soumission, date de prise en
+  prière, auteur et contact restent intacts. Le mot doux « ✏️ Texte de l'intention harmonisé »
+  s'affiche en tête d'onglet au rerun (messages flash), et la zone d'édition se referme toute
+  seule.
+- **LE VIDE ET LE DOUBLE SONT REFUSÉS** — zone vide → avertissement (« rien à enregistrer ;
+  pour sortir une intention, servez-vous de 🗄️ Archiver ») ; texte identique (aux espaces
+  près) → avertissement et la zone se referme sans écriture : jamais de rerun pour rien.
+- **LA CORRECTION EST UNE AFFAIRE DE RESPONSABLE** — le texte corrigé est celui que l'équipe
+  porte en prière et relit dans son onglet ; le fidèle n'est pas noté de la retouche (être
+  une tombe, c'est aussi corriger sans raconter). Les 🗄️ archives restent en lecture seule.
+- **Banc d'épreuve** — `scripts/test_v7276.py` (la version montée et le journal gravé, la
+  zone ✏️ dans la boîte de réception, le callback qui enregistre / refuse le vide et
+  l'identique / referme l'édition / pose le flash, et le banc fonctionnel SQLite : insertion
+  → correction → relecture, statut et dates intacts) ; les bancs v7.25.0 → v7.27.5 repassent
+  au vert (assertions de version rafraîchies).
+- `_VERSION_APPLI = "v7.27.6"`.
+
 ### 101. v7.27.5 — Le retour du visiteur chez lui, à l'épreuve des versions : les constats du re-test V1
 
 CONSTATS DU USER (re-test de la v7.27.4 déployée) : « 1. Lorsque le choix de l'équipe est fait,
