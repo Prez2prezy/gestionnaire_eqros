@@ -323,7 +323,7 @@ from mysteres import get_mysteres_du_jour, COULEURS_TYPES, MYSTERES, get_mystere
 # le pied de page lisent la MÊME constante, mise à jour à chaque version.
 # v7.26.4 — la carte « 🔔 Me rappeler ma dizaine » vit au grand jour :
 # preuve immédiate au oui, état vivant des rondes, vérité sur Telegram.
-_VERSION_APPLI = "v7.27.6"
+_VERSION_APPLI = "v7.28.0"
 
 # v7.9.9 — la page Facebook du Mouvement / du diocèse : renseignée, l'icône
 # apparaît dans la barre de copyright du pied de page (même disposition que

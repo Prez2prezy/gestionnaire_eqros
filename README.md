@@ -2764,6 +2764,40 @@ l'abonnement déclarables. »
   base de production n'est jamais touchée.
 - `_VERSION_APPLI = "v7.16.6"`.
 
+### 103. v7.28.0 — Le Statut au 1er rang : l'habitude garde son numéro — les N° méd. ne s'imposent qu'aux nouveaux
+
+CONSTAT DU USER (la préoccupation du 28 décembre) : « Une préoccupation à propos de
+l'attribution des N° méd., il avait été suggéré que cela ne concernerait que les nouveaux
+membres. L'ajout d'un membre est vu par la plateforme comme un nouveau membre et oblige ce
+dernier à un autre N° méd., ce qui fait des grincements de dents ; l'habitude ayant pris le
+dessus. Je préconise que le champ "Statut" soit déplacé au 1er rang du formulaire au-dessus
+des champs "Nom" et "WhatsApp" et qu'il serve de repère pour l'attribution des N° méd. de
+sorte que si Statut = Ancien ===> champ N° méd. libre par défaut. »
+
+- **LE « STATUT » OUVRE LA FICHE « ➕ Nouveau membre »** (« 👤 Mes membres », portail de
+  l'équipe) — il monte du bas du formulaire au 1er rang, AU-DESSUS de « Nom » et de
+  « WhatsApp ». Il vit juste au-dessus du formulaire : un champ qui en dirige un autre doit
+  se redessiner à son change — et dans un st.form, les widgets ne se parlent qu'au bouton
+  final.
+- **STATUT « ANCIEN » ===> LE CHAMP « N° MÉDITATION » EST LIBRE PAR DÉFAUT** — un champ
+  texte où s'écrit le N° que le membre porte déjà : l'habitude est respectée, plus jamais de
+  re-numérotage de force. La saisie reste une porte propre : un nombre de 1 à 20 (sinon
+  erreur douce), « 05 » se pose 5, le vide ne pose rien (comme le « — (pas encore
+  attribué) » du tiroir).
+- **STATUT « NOUVEAU » ===> L'ATTRIBUTION NE CONCERNE QUE LUI** — le tiroir de la réserve
+  (v7.27.3) reprend son rang à côté de « WhatsApp » : le premier choix paroissial étoilé,
+  puis les moins usités. L'abonnement du diocèse (v7.14.2) suit le même Statut, inchangé ;
+  la mention porte une année, puis retombe d'elle-même.
+- **LA CORRECTION (✏️ Modification) GARDE SA PORTE** — le numéro actuel du membre reste
+  posé en premier choix, l'ordre du puisage suit, les valeurs d'antan se gardent tant
+  qu'elles ne sont pas corrigées (v7.27.3, inchangé).
+- **Banc d'épreuve** — `scripts/test_v7280.py` (la version montée et le journal gravé, le
+  Statut au-dessus du formulaire, les deux branches du champ N° méd., la validation 1-20 et
+  la pose propre, et le banc fonctionnel SQLite : l'Ancien garde son N°, le Nouveau puise la
+  réserve) ; les bancs v7.25.0 → v7.27.6 repassent au vert (assertions de version
+  rafraîchies).
+- `_VERSION_APPLI = "v7.28.0"`.
+
 ### 102. v7.27.6 — ✏️ La correction des intentions reçues : le responsable harmonise le texte, visiteurs comme membres
 
 CONSTAT DU USER (au retour du tournage V1) : « Je constate que les intentions des visiteurs

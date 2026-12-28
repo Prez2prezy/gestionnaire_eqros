@@ -151,7 +151,7 @@ _vue_app = lire("app.py")
 _vue_services = lire("services.py")
 
 print("\n=== 1. LES SOURCES AU PEIGNE FIN : PLUS DE OUI DANS LE NOIR ===")
-ok('_VERSION_APPLI = "v7.27.6"' in _vue,
+ok('_VERSION_APPLI = "v7.28.0"' in _vue,
    "la constante de version est v7.27.4 (au moins v7.27.0 — les bancs "
    "vieillissent en vert)")
 ok("v7.26.4 : LA CARTE « 🔔 ME RAPPELER MA DIZAINE » VIT AU GRAND JOUR" in _vue,
@@ -175,8 +175,8 @@ ok("os.path.dirname(os.path.dirname(os.path.abspath(__file__)))" in lire("script
 
 print("\n=== 2. LA VUE VIVANTE S'IMPORTE ===")
 VUE = importer_vue()
-ok(str(VUE._VERSION_APPLI).startswith("v7.27"),
-   "la vue vivante lit la ligne v7.27 (au moins v7.27.0)")
+ok(str(VUE._VERSION_APPLI).startswith("v7.28"),
+   "la vue vivante lit la ligne v7.28 (au moins v7.28.0)")
 ok(callable(VUE._carte_rappels_dizaine), "_carte_rappels_dizaine vit")
 
 print("\n=== 3. ÉPREUVE A — LA LIGNE COMPLÈTE DE L'ABONNEMENT ===")
