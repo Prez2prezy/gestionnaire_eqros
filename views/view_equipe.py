@@ -1464,7 +1464,10 @@ def show_equipe():
             
             if st.session_state.get('open_form_eq') == "ajout":
                 with st.container():
-                    st.markdown("---\n#### ➕ Nouveau membre")
+                    st.markdown("---\n#### ➕ Ajout membre")
+                    # v7.28.1 — la fiche s'appelle « ➕ Ajout membre » :
+                    # ajouter un membre n'est plus le prendre pour un
+                    # « nouveau » — l'Ancien comme le Nouveau s'ajoutent ici.
                     # v7.28.0 — LE STATUT AU 1er RANG (la demande de la maison) :
                     # l'ajout d'un membre ne doit plus le prendre de force pour
                     # un « nouveau » — l'habitude a pris le dessus, chacun garde

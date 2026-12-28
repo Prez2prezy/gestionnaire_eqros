@@ -144,7 +144,7 @@ _esv = lire("views/view_espace_membre.py")
 _readme = lire("README.md")
 
 print("\n=== 1. LE PARCHEMIN — la version montée, le journal gravé ===")
-ok('_VERSION_APPLI = "v7.28.0"' in _esv,
+ok('_VERSION_APPLI = "v7.28.1"' in _esv,
    "la constante de version est v7.27.6")
 ok("### 102. v7.27.6" in _readme,
    "le journal porte l'entrée 102 (v7.27.6)")

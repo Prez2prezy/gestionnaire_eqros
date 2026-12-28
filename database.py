@@ -4926,7 +4926,7 @@ def cotis_membre_nouveau(membre_id, annee_debut=None):
     """Le membre porte-t-il ENCORE la mention « NOUVEAU » pour l'année
     pastorale en cours (v7.14.2) ? La mention vit une seule année : le
     responsable la pose dans le champ « Statut » des formulaires de
-    membres (« ➕ Nouveau membre » / « 👤 Mes membres ») et elle retombe
+    membres (« ➕ Ajout membre » / « 👤 Mes membres ») et elle retombe
     d'elle-même quand l'année pastorale change — aucun travail de nuit,
     aucune écriture cachée. Ancienne base sans colonnes : Ancien."""
     if annee_debut is None:

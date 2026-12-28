@@ -138,8 +138,8 @@ _vue = lire("views/view_equipe.py")
 _esv = lire("views/view_espace_membre.py")
 _readme = lire("README.md")
 
-# La fiche « ➕ Nouveau membre » entière (du titre à la pose en base)
-_i_deb = _vue.find('st.markdown("---\\n#### ➕ Nouveau membre")')
+# La fiche « ➕ Ajout membre » entière (du titre à la pose en base)
+_i_deb = _vue.find('st.markdown("---\\n#### ➕ Ajout membre")')
 _i_fin = _vue.find('st.success(f"Ajouté ! MatLoc', _i_deb)
 _ajout = _vue[_i_deb:_i_fin]
 _i_form = _ajout.find('st.form("form_ajout_eq")')
@@ -147,13 +147,13 @@ _form_bas = _ajout[_i_form:]
 _i_boutons = _form_bas.find("col1, col2 = st.columns(2)")
 
 print("\n=== 1. LE PARCHEMIN — la version montée, le journal gravé ===")
-ok('_VERSION_APPLI = "v7.28.0"' in _esv,
+ok('_VERSION_APPLI = "v7.28.1"' in _esv,
    "la constante de version est v7.28.0")
 ok("### 103. v7.28.0" in _readme,
    "le journal porte l'entrée 103 (v7.28.0)")
 
 print("\n=== 2. LE STATUT AU 1er RANG — au-dessus du formulaire ===")
-ok(_i_deb >= 0 and _i_form > 0, "la fiche « ➕ Nouveau membre » est localisée")
+ok(_i_deb >= 0 and _i_form > 0, "la fiche « ➕ Ajout membre » est localisée")
 _i_statut = _ajout.find("statut_mention = st.selectbox(")
 ok(_i_statut >= 0 and _i_statut < _i_form,
    "le « Statut » vit AU-DESSUS de st.form (1er rang de la fiche)")

@@ -2201,7 +2201,7 @@ maison.*
     **« ⏳ Information - Abonnement »** · 📝 Abonnement (5 000 adulte /
     3 500 Jeune) · 🗓️ À régler au plus tard le 31/12/2026 — la différence
     entre les dates d'échéance est normale.
-- **Le champ « Statut »** — posé dans « ➕ Nouveau membre » (espace équipe),
+- **Le champ « Statut »** — posé dans « ➕ Ajout membre » (espace équipe),
   « ✏️ Modification » de « 👤 Mes membres » et le formulaire d'ajout de
   l'espace paroisse : options **Ancien / Nouveau**. Le membre porte la
   mention « Nouveau » pour **une année pastorale** : deux colonnes posées
@@ -2763,6 +2763,27 @@ l'abonnement déclarables. »
   v7.16.3 (42 ✅) + vue, v7.16.4 (65 ✅) + vue, v7.16.5 (57 ✅) + vue. La
   base de production n'est jamais touchée.
 - `_VERSION_APPLI = "v7.16.6"`.
+
+### 104. v7.28.1 — La fiche d'ajout s'appelle « ➕ Ajout membre » : ajouter n'est plus naître « nouveau »
+
+LA RETOUCHE (la note du 28 décembre, juste après la v7.28.0) : la section du
+portail de l'équipe s'appelait « ➕ Nouveau membre » — alors que la v7.28.0 vient
+de séparer durablement l'AJOUT (tout membre, Ancien comme Nouveau) de la mention
+« Nouveau » (première année pastorale). Le nom d'hier contredisait la règle du
+jour : chaque ajout passait pour une naissance de « nouveau ».
+
+- **LE TITRE DE LA FICHE** (« 👤 Mes membres », portail de l'équipe) —
+  « ➕ Nouveau membre » devient « ➕ Ajout membre ». Le bouton « ➕ Ajouter un
+  membre », le « Statut » au 1er rang (v7.28.0) et les deux branches du champ
+  « N° méditation » restent exactement en place : seul le nom change.
+- **LES DOCUMENTS SUIVENT** — la capsule M3 du portail (« ajouter un membre »)
+  dit désormais la fiche « Ajout membre » ; le docstring de `database.py` et la
+  fiche du champ « Statut » dans ce README portent le nouveau nom. L'entrée 103
+  ci-dessous garde le nom d'alors : le journal ne réécrit pas l'histoire.
+- **Banc d'épreuve** — `scripts/test_v7281.py` (le nouveau nom posé, l'ancien
+  nom parti, la structure v7.28.0 intacte) ; les bancs v7.19.0 → v7.28.0
+  repassent au vert (assertions de version rafraîchies).
+- `_VERSION_APPLI = "v7.28.1"`.
 
 ### 103. v7.28.0 — Le Statut au 1er rang : l'habitude garde son numéro — les N° méd. ne s'imposent qu'aux nouveaux
 
