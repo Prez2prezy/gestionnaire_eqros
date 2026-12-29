@@ -2764,6 +2764,39 @@ l'abonnement déclarables. »
   base de production n'est jamais touchée.
 - `_VERSION_APPLI = "v7.16.6"`.
 
+### 105. v7.28.2 — Les deux greffons de la fusion rentrent au kit : le point des cotisations voyage, la carte verte sait s'effacer
+
+CONSTAT DU USER (les captures du 29 décembre) : « le montant des dus côté profil
+(téléphone) ne s'affiche plus » — la carte « 👤 Mon profil » de l'application MA
+DIZAINE montrait « 💰 — » quoi qu'on fasse, tandis que l'Espace web disait bien
+« Total dû à ce jour : 3 000 FCFA ».
+
+- **LA CAUSE (la fusion du 24/12 n'avait pas voyagé)** — la fusion v7.27.3 avait
+  posé deux greffes de l'atelier ; chaque kit depuis v7.27.4 en est reparti sans
+  elles (`views/view_espace_membre.py`) :
+  ① LE PONT DES COTISATIONS (v7.27.0) : la porte du profil (?pont=profil) ne
+    glissait plus cotis/cotisan dans la route madizaine://pont?p=1&… — le
+    téléphone ne recevait jamais le montant, et le point restait « 💰 — »
+    (l'application, elle, retenait déjà : EspacePont.kt v1.4).
+  ② LA FENÊTRE DES SEPT JOURS (v7.27.1) : la grande carte verte du reçu campait
+    à jamais — la ligne compacte des sept jours passés n'existait plus.
+- **LE RETOUR DES GREFFONS** — les deux blocs sont reposés au mot près sur la
+  base v7.28.1 (le surensemble) : la porte redit le montant (le popover web
+  « — doit : N FCFA » reste inchangé), et la carte verte campe sept jours
+  (`cree_le`, sinon sa date) puis une ligne compacte prend le relais ; le
+  versement partiel ne dort jamais. Le kit reste v7.28.1 pour tout le reste
+  (« ➕ Ajout membre », le Statut au 1er rang, les six rubriques).
+- **LE VOYAGE DU POINT (le geste du membre)** — « 🔄 Actualiser depuis
+  l'Espace » sur le téléphone → la page du lien personnel porte le bouton
+  « ✋ Reprendre dans l'application » → l'application retient cotis/cotisan →
+  la ligne du titre dit « 💰 ✅ À jour » (or) ou « 💰 🔴 N F » (rouge doux).
+  Aucun geste nouveau : le même bouton qu'avant.
+- **Banc d'épreuve** — `scripts/test_v7282.py` (49 vérifications : la porte
+  éprouvée au bout du bouton — cotis=2000, cotis=0, lecture blessée, sans
+  ?pont=profil ; la fenêtre des sept jours au source ; les régressions v7.28.1
+  — le « ➕ Ajout membre », les rubriques, la berge ; la compile ×8).
+- `_VERSION_APPLI = "v7.28.2"`.
+
 ### 104. v7.28.1 — La fiche d'ajout s'appelle « ➕ Ajout membre » : ajouter n'est plus naître « nouveau »
 
 LA RETOUCHE (la note du 28 décembre, juste après la v7.28.0) : la section du
