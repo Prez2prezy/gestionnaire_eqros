@@ -1464,7 +1464,33 @@ def show_equipe():
             
             if st.session_state.get('open_form_eq') == "ajout":
                 with st.container():
-                    st.markdown("---\n#### ➕ Nouveau membre")
+                    st.markdown("---\n#### ➕ Ajout membre")
+                    # v7.28.1 — la fiche s'appelle « ➕ Ajout membre » :
+                    # ajouter un membre n'est plus le prendre pour un
+                    # « nouveau » — l'Ancien comme le Nouveau s'ajoutent ici.
+                    # v7.28.0 — LE STATUT AU 1er RANG (la demande de la maison) :
+                    # l'ajout d'un membre ne doit plus le prendre de force pour
+                    # un « nouveau » — l'habitude a pris le dessus, chacun garde
+                    # son N°. Le « Statut » ouvre donc la fiche, AU-DESSUS de
+                    # « Nom » et de « WhatsApp », et sert de repère à
+                    # l'attribution des N° méd. : Statut « Ancien » ===> le champ
+                    # « N° méditation » est LIBRE par défaut (on y écrit le N°
+                    # que le membre porte déjà) ; Statut « Nouveau » ===>
+                    # l'attribution ne concerne que lui — le tiroir de la
+                    # réserve (v7.27.3) attend. Le « Statut » vit juste
+                    # au-dessus du formulaire : un champ qui en dirige un autre
+                    # doit se redessiner à son change — et dans un st.form, les
+                    # widgets ne se parlent qu'au bouton final.
+                    statut_mention = st.selectbox(
+                        "Statut",
+                        ["Ancien", "Nouveau"],
+                        help="« Ancien » : le champ « N° méditation » reste LIBRE — "
+                             "entre le N° que le membre porte déjà, "
+                             "l'habitude est respectée. « Nouveau » : première année "
+                             "pastorale dans la base — il s'abonne (abonnement) et "
+                             "puise son N° méd. dans la réserve (tiroir ci-dessous). "
+                             "La mention porte une année pastorale, puis retombe "
+                             "d'elle-même.")
                     # v7.27.3 — LA RÉSERVE D'AVANT LA FORME : l'ordre du
                     # puisage se calcule une fois, hors du form — d'abord les
                     # numéros que la PAROISSE entière ne porte pas encore (de
@@ -1482,33 +1508,36 @@ def show_equipe():
                         naissance = st.date_input("Date de naissance", min_value=date(1950,1,1), max_value=date.today())
                         with c2:
                             whatsapp = st.text_input("WhatsApp")
-                            numero_meditation = st.selectbox(
-                                "N° méditation (dans la réserve)", _choix_aj,
-                                help="L'ordre du puisage sur la PAROISSE : d'abord les "
-                                     "numéros qu'aucune équipe ne porte encore (de 01 à 20), "
-                                     "puis les moins usités — à compte égal, on repart de 01 "
-                                     "à 20. L'esprit : que la paroisse tisse ses chaînes des "
-                                     "vingt mystères. Voir « 🔢 Réserve des N° méd. » en bas "
-                                     "de page. Le N° méd. porte la dizaine du jour qui "
-                                     "revient à la prière du membre.")
+                            if statut_mention == "Ancien":
+                                # v7.28.0 — Statut « Ancien » : champ LIBRE par
+                                # défaut — le N° que le membre porte déjà
+                                # s'écrit ici, et la chaîne le reconnaît.
+                                numero_meditation = st.text_input(
+                                    "N° méditation", max_chars=2,
+                                    help="Statut « Ancien » : champ libre — entre le "
+                                         "N° que le membre porte déjà (1 à 20). La "
+                                         "réserve du bas de page montre qui porte quoi.")
+                            else:
+                                numero_meditation = st.selectbox(
+                                    "N° méditation (dans la réserve)", _choix_aj,
+                                    help="L'ordre du puisage sur la PAROISSE : d'abord les "
+                                         "numéros qu'aucune équipe ne porte encore (de 01 à 20), "
+                                         "puis les moins usités — à compte égal, on repart de 01 "
+                                         "à 20. L'esprit : que la paroisse tisse ses chaînes des "
+                                         "vingt mystères. Voir « 🔢 Réserve des N° méd. » en bas "
+                                         "de page. Le N° méd. porte la dizaine du jour qui "
+                                         "revient à la prière du membre.")
                         photo = st.file_uploader("Photo", type=['jpg','png','jpeg','webp'])
                         # COHABITATION : lien imgbb prioritaire, sinon fichier
                         photo_lien = st.text_input("…ou lien de photo (https://... — ex. imgbb : i.ibb.co/…)")
                         col_date, col_mle = st.columns(2)
                         with col_date: date_adhesion = st.date_input("Date d'adhésion", min_value=date(1950,1,1), max_value=date.today(), value=date.today())
                         with col_mle: matricule_nat = st.text_input("Matricule")
-                        # v7.14.2 — LE CHAMP « STATUT » demandé par le diocèse :
-                        # la mention « Nouveau » (première année pastorale dans
-                        # la base) ouvre l'ABONNEMENT (adulte 5 000 / nouveau
-                        # Jeune 3 500) ; tout autre membre se RÉABONNE (5 000 /
-                        # 2 000). La mention porte une année, puis retombe
-                        # d'elle-même — comme sur les listes d'antan.
-                        statut_mention = st.selectbox(
-                            "Statut",
-                            ["Ancien", "Nouveau"],
-                            help="« Nouveau » : première année pastorale dans la base — "
-                                 "il s'abonne (abonnement). La mention porte une année "
-                                 "pastorale, puis retombe d'elle-même.")
+                        # v7.28.0 — le « Statut » (v7.14.2 : la mention du
+                        # diocèse qui ouvre l'ABONNEMENT — adulte 5 000 /
+                        # nouveau Jeune 3 500 — tout autre membre se RÉABONNE,
+                        # une année puis retombée d'elle-même) a monté au
+                        # 1er rang, au-dessus du formulaire.
                         col1, col2 = st.columns(2)
                         with col1:
                             if st.form_submit_button("❌ Annuler"): st.session_state['open_form_eq'] = None; st.rerun()
@@ -1518,6 +1547,11 @@ def show_equipe():
                                     st.error("Le nom et le prénom sont requis.")
                                 elif c.execute("SELECT id FROM membres WHERE nom=? AND prenom=? AND date_naissance=? AND statut=?", (nom, prenom, naissance.isoformat(), 'actif')).fetchone():
                                     st.error("Membre déjà actif")
+                                elif statut_mention == "Ancien" and numero_meditation.strip() and (not numero_meditation.strip().isdigit() or not 1 <= int(numero_meditation.strip()) <= 20):
+                                    # v7.28.0 — le champ libre reste une porte
+                                    # propre : un N° méd. se pose en nombre
+                                    # (1 à 20).
+                                    st.error("Le N° méd. doit être un nombre de 1 à 20.")
                                 elif photo_lien.strip() and not photo_lien.strip().startswith("http"):
                                     st.error("Le lien de photo doit commencer par https://")
                                 else:
@@ -1526,7 +1560,15 @@ def show_equipe():
                                     # encore de numéro (None, pas une chaîne) ;
                                     # l'étiquette « N° 16 — … » pose 16 — la même
                                     # porte propre pour tous les choix.
-                                    _num_med_val = reserve_choix_valeur(numero_meditation)
+                                    # v7.28.0 — Statut « Ancien » : le N° libre
+                                    # s'écrit propre (« 05 » se pose 5 ; le vide
+                                    # ne pose rien) ; Statut « Nouveau » : la
+                                    # réserve pose, porte inchangée.
+                                    if statut_mention == "Ancien":
+                                        _num_med_val = (str(int(numero_meditation.strip()))
+                                                        if numero_meditation.strip() else None)
+                                    else:
+                                        _num_med_val = reserve_choix_valeur(numero_meditation)
                                     c.execute("""INSERT INTO membres (matloc, nom, prenom, date_naissance, whatsapp, date_adhesion, paroisse_id, equipe_id, statut, numero_meditation, matricule, mention_nouveau, mention_annee) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""", (matloc, nom, prenom, naissance.isoformat(), whatsapp, date_adhesion.isoformat(), pid, eid, 'actif', _num_med_val, matricule_nat, ('Nouveau' if statut_mention == "Nouveau" else None), (get_periode_pastorale()[0] if statut_mention == "Nouveau" else None)))
                                     mid = c.lastrowid
                                     # COHABITATION : lien imgbb prioritaire, sinon upload Cloudinary/local

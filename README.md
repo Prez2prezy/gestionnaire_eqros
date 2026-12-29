@@ -2201,7 +2201,7 @@ maison.*
     **« ⏳ Information - Abonnement »** · 📝 Abonnement (5 000 adulte /
     3 500 Jeune) · 🗓️ À régler au plus tard le 31/12/2026 — la différence
     entre les dates d'échéance est normale.
-- **Le champ « Statut »** — posé dans « ➕ Nouveau membre » (espace équipe),
+- **Le champ « Statut »** — posé dans « ➕ Ajout membre » (espace équipe),
   « ✏️ Modification » de « 👤 Mes membres » et le formulaire d'ajout de
   l'espace paroisse : options **Ancien / Nouveau**. Le membre porte la
   mention « Nouveau » pour **une année pastorale** : deux colonnes posées
@@ -2763,6 +2763,94 @@ l'abonnement déclarables. »
   v7.16.3 (42 ✅) + vue, v7.16.4 (65 ✅) + vue, v7.16.5 (57 ✅) + vue. La
   base de production n'est jamais touchée.
 - `_VERSION_APPLI = "v7.16.6"`.
+
+### 105. v7.28.2 — Les deux greffons de la fusion rentrent au kit : le point des cotisations voyage, la carte verte sait s'effacer
+
+CONSTAT DU USER (les captures du 29 décembre) : « le montant des dus côté profil
+(téléphone) ne s'affiche plus » — la carte « 👤 Mon profil » de l'application MA
+DIZAINE montrait « 💰 — » quoi qu'on fasse, tandis que l'Espace web disait bien
+« Total dû à ce jour : 3 000 FCFA ».
+
+- **LA CAUSE (la fusion du 24/12 n'avait pas voyagé)** — la fusion v7.27.3 avait
+  posé deux greffes de l'atelier ; chaque kit depuis v7.27.4 en est reparti sans
+  elles (`views/view_espace_membre.py`) :
+  ① LE PONT DES COTISATIONS (v7.27.0) : la porte du profil (?pont=profil) ne
+    glissait plus cotis/cotisan dans la route madizaine://pont?p=1&… — le
+    téléphone ne recevait jamais le montant, et le point restait « 💰 — »
+    (l'application, elle, retenait déjà : EspacePont.kt v1.4).
+  ② LA FENÊTRE DES SEPT JOURS (v7.27.1) : la grande carte verte du reçu campait
+    à jamais — la ligne compacte des sept jours passés n'existait plus.
+- **LE RETOUR DES GREFFONS** — les deux blocs sont reposés au mot près sur la
+  base v7.28.1 (le surensemble) : la porte redit le montant (le popover web
+  « — doit : N FCFA » reste inchangé), et la carte verte campe sept jours
+  (`cree_le`, sinon sa date) puis une ligne compacte prend le relais ; le
+  versement partiel ne dort jamais. Le kit reste v7.28.1 pour tout le reste
+  (« ➕ Ajout membre », le Statut au 1er rang, les six rubriques).
+- **LE VOYAGE DU POINT (le geste du membre)** — « 🔄 Actualiser depuis
+  l'Espace » sur le téléphone → la page du lien personnel porte le bouton
+  « ✋ Reprendre dans l'application » → l'application retient cotis/cotisan →
+  la ligne du titre dit « 💰 ✅ À jour » (or) ou « 💰 🔴 N F » (rouge doux).
+  Aucun geste nouveau : le même bouton qu'avant.
+- **Banc d'épreuve** — `scripts/test_v7282.py` (49 vérifications : la porte
+  éprouvée au bout du bouton — cotis=2000, cotis=0, lecture blessée, sans
+  ?pont=profil ; la fenêtre des sept jours au source ; les régressions v7.28.1
+  — le « ➕ Ajout membre », les rubriques, la berge ; la compile ×8).
+- `_VERSION_APPLI = "v7.28.2"`.
+
+### 104. v7.28.1 — La fiche d'ajout s'appelle « ➕ Ajout membre » : ajouter n'est plus naître « nouveau »
+
+LA RETOUCHE (la note du 28 décembre, juste après la v7.28.0) : la section du
+portail de l'équipe s'appelait « ➕ Nouveau membre » — alors que la v7.28.0 vient
+de séparer durablement l'AJOUT (tout membre, Ancien comme Nouveau) de la mention
+« Nouveau » (première année pastorale). Le nom d'hier contredisait la règle du
+jour : chaque ajout passait pour une naissance de « nouveau ».
+
+- **LE TITRE DE LA FICHE** (« 👤 Mes membres », portail de l'équipe) —
+  « ➕ Nouveau membre » devient « ➕ Ajout membre ». Le bouton « ➕ Ajouter un
+  membre », le « Statut » au 1er rang (v7.28.0) et les deux branches du champ
+  « N° méditation » restent exactement en place : seul le nom change.
+- **LES DOCUMENTS SUIVENT** — la capsule M3 du portail (« ajouter un membre »)
+  dit désormais la fiche « Ajout membre » ; le docstring de `database.py` et la
+  fiche du champ « Statut » dans ce README portent le nouveau nom. L'entrée 103
+  ci-dessous garde le nom d'alors : le journal ne réécrit pas l'histoire.
+- **Banc d'épreuve** — `scripts/test_v7281.py` (le nouveau nom posé, l'ancien
+  nom parti, la structure v7.28.0 intacte) ; les bancs v7.19.0 → v7.28.0
+  repassent au vert (assertions de version rafraîchies).
+- `_VERSION_APPLI = "v7.28.1"`.
+
+### 103. v7.28.0 — Le Statut au 1er rang : l'habitude garde son numéro — les N° méd. ne s'imposent qu'aux nouveaux
+
+CONSTAT DU USER (la préoccupation du 28 décembre) : « Une préoccupation à propos de
+l'attribution des N° méd., il avait été suggéré que cela ne concernerait que les nouveaux
+membres. L'ajout d'un membre est vu par la plateforme comme un nouveau membre et oblige ce
+dernier à un autre N° méd., ce qui fait des grincements de dents ; l'habitude ayant pris le
+dessus. Je préconise que le champ "Statut" soit déplacé au 1er rang du formulaire au-dessus
+des champs "Nom" et "WhatsApp" et qu'il serve de repère pour l'attribution des N° méd. de
+sorte que si Statut = Ancien ===> champ N° méd. libre par défaut. »
+
+- **LE « STATUT » OUVRE LA FICHE « ➕ Nouveau membre »** (« 👤 Mes membres », portail de
+  l'équipe) — il monte du bas du formulaire au 1er rang, AU-DESSUS de « Nom » et de
+  « WhatsApp ». Il vit juste au-dessus du formulaire : un champ qui en dirige un autre doit
+  se redessiner à son change — et dans un st.form, les widgets ne se parlent qu'au bouton
+  final.
+- **STATUT « ANCIEN » ===> LE CHAMP « N° MÉDITATION » EST LIBRE PAR DÉFAUT** — un champ
+  texte où s'écrit le N° que le membre porte déjà : l'habitude est respectée, plus jamais de
+  re-numérotage de force. La saisie reste une porte propre : un nombre de 1 à 20 (sinon
+  erreur douce), « 05 » se pose 5, le vide ne pose rien (comme le « — (pas encore
+  attribué) » du tiroir).
+- **STATUT « NOUVEAU » ===> L'ATTRIBUTION NE CONCERNE QUE LUI** — le tiroir de la réserve
+  (v7.27.3) reprend son rang à côté de « WhatsApp » : le premier choix paroissial étoilé,
+  puis les moins usités. L'abonnement du diocèse (v7.14.2) suit le même Statut, inchangé ;
+  la mention porte une année, puis retombe d'elle-même.
+- **LA CORRECTION (✏️ Modification) GARDE SA PORTE** — le numéro actuel du membre reste
+  posé en premier choix, l'ordre du puisage suit, les valeurs d'antan se gardent tant
+  qu'elles ne sont pas corrigées (v7.27.3, inchangé).
+- **Banc d'épreuve** — `scripts/test_v7280.py` (la version montée et le journal gravé, le
+  Statut au-dessus du formulaire, les deux branches du champ N° méd., la validation 1-20 et
+  la pose propre, et le banc fonctionnel SQLite : l'Ancien garde son N°, le Nouveau puise la
+  réserve) ; les bancs v7.25.0 → v7.27.6 repassent au vert (assertions de version
+  rafraîchies).
+- `_VERSION_APPLI = "v7.28.0"`.
 
 ### 102. v7.27.6 — ✏️ La correction des intentions reçues : le responsable harmonise le texte, visiteurs comme membres
 

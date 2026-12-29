@@ -115,7 +115,7 @@ _livret = lire("static/livret_dizaine.html")
 _readme = lire("README.md")
 
 print("\n=== 1. LE PARCHEMIN — la source gravée, la version montée ===")
-ok('_VERSION_APPLI = "v7.27.6"' in _vue,
+ok('_VERSION_APPLI = "v7.28.1"' in _vue,
    "la constante de version est v7.27.5")
 ok("### 100. v7.27.4" in _readme,
    "le journal porte l'entrée 100 (v7.27.4)")

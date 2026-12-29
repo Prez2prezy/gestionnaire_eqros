@@ -76,7 +76,7 @@ ok("Repassez à True pour une nouvelle campagne" in _vue,
    "le mode d'emploi de la campagne suivante est écrit dans le code")
 
 print("\n=== 2. LA VERSION DIT v7.27.0 ET SE RACONTE ===")
-ok('_VERSION_APPLI = "v7.27.6"' in _vue,
+ok('_VERSION_APPLI = "v7.28.1"' in _vue,
    "la constante de version est v7.27.4 (au moins v7.27.0 — les bancs "
    "vieillissent en vert)")
 ok("v7.26.2 : LA RUBRIQUE « 🙏 VOS INTENTIONS À UNE ÉQUIPE » REPREND SA PLACE" in _vue,
@@ -108,8 +108,8 @@ try:
     _spec.loader.exec_module(_vue_vivante)
     ok(_vue_vivante.DEPLIANT_OUVERT is False,
        "la vue vivante lit DEPLIANT_OUVERT = False")
-    ok(str(_vue_vivante._VERSION_APPLI).startswith("v7.27"),
-       "la vue vivante lit la ligne v7.27 (au moins v7.27.0)")
+    ok(str(_vue_vivante._VERSION_APPLI).startswith("v7.28"),
+       "la vue vivante lit la ligne v7.28 (au moins v7.28.0)")
     ok(callable(_vue_vivante._render_intentions_equipes),
        "_render_intentions_equipes vit toujours")
     ok(callable(_vue_vivante._depliant_mouvement),
